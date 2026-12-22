@@ -50,7 +50,7 @@ location.reload();
 
 `index.html`의 `GAME_CONFIG`에서 인스타그램 ID(`instagramId`), 문제 유형(`questionTypes`), 진행 순서별 미리보기 시간(`previewSeconds`), 라운드 제한 시간(`roundSeconds`), 그림 카드 수(`roundCardCounts`)를 수정할 수 있습니다. 인스타그램 ID를 비우면 화면에서 숨깁니다.
 
-시작 화면의 제목 위에는 [images/logo.png](images/logo.png)를 표시합니다. 로고를 바꾸려면 이 파일을 교체합니다. 화면 높이에 맞게 원본 비율로 표시됩니다.
+시작 화면과 클리어·탈락 화면의 제목 위에 같은 [images/logo.png](images/logo.png)를 표시합니다. 이 파일 하나를 교체하면 두 곳에 함께 반영됩니다. 힌트와 카드 선택 화면에서는 로고를 숨깁니다.
 
 ### 캐릭터 추가와 교체
 

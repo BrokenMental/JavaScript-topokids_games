@@ -47,38 +47,89 @@
     }
 
     h1, h2, p, dl { margin: 0; }
-    h1, #result-title { font-size: clamp(1.65rem, 7vw, 2.4rem); letter-spacing: -.055em; }
+    h1, #result-title { letter-spacing: -.055em; }
+    body:has(#intro:not([hidden])) {
+      background:
+        radial-gradient(ellipse at 50% 38%, #fffce5, transparent 72%),
+        repeating-linear-gradient(90deg, #63c2ab21 0 16px, transparent 16px 32px),
+        repeating-linear-gradient(#63c2ab21 0 16px, transparent 16px 32px), #e5fbef;
+    }
     #intro {
+      --ink: #173f3a;
       display: grid;
-      background: white;
+      color: var(--ink);
+      background: linear-gradient(white 50%, #f2fff9 50%);
+      border: 2px solid var(--ink);
+      border-radius: 30px;
+      padding: clamp(14px, 4.8vw, 22px);
+      box-shadow: 0 6px 0 #75cdb2, 0 8px 0 var(--ink), 0 20px 32px #346c5824;
       grid-template-rows: 1fr auto 1fr;
       justify-items: center;
       align-items: center;
-      gap: 20px;
+      gap: 16px;
       text-align: center;
+    }
+    .brand { width: 100%; position: relative; }
+    .brand svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
     #intro-logo {
       display: block;
-      margin: 0 auto 8px;
+      margin: 0 auto;
       width: auto;
       height: 150px;
-      height: clamp(110px, 50dvh - 150px, 192px);
+      height: clamp(104px, 50dvh - 156px, 186px);
     }
-    #intro p { color: var(--muted); line-height: 1.7; font-size: clamp(.9rem, 4vw, 1rem); }
-    #intro strong { color: var(--purple); }
-    #cast { width: 100%; }
-    #cast-rule { margin-top: 18px; }
+    #intro > div { width: 100%; }
+    #intro-title {
+      margin-top: 8px;
+      font-size: clamp(2rem, 9vw, 2.7rem);
+      font-weight: 900;
+      line-height: 1.23;
+      -webkit-text-stroke: .035em;
+      text-shadow: 0 3px 0 #b4eed5;
+    }
+    #intro-title span { color: #e34d42; text-shadow: 0 3px 0 #ffcf9a; }
+    #intro p { line-height: 1.6; font-size: clamp(.87rem, 3.9vw, 1.04rem); }
+    #intro strong { color: #00634c; background: linear-gradient(transparent 56%, #ffe67a 56%); }
+    #cast-rule {
+      margin-top: clamp(12px, 3dvh, 24px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #346357;
+      font-weight: 650;
+    }
+    #cast-rule::before, #cast-rule::after {
+      content: "";
+      flex: 1;
+      border-top: 2px dotted #92cbb7;
+    }
     #friends {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 4px;
+      gap: clamp(4px, 1.5vw, 8px);
       margin-top: 12px;
       font-size: clamp(.75rem, 3.5vw, .9rem);
       font-weight: 700;
       overflow-wrap: anywhere;
     }
-    #friends img { display: block; width: 100%; height: clamp(48px, 15vw, 72px); object-fit: contain; margin-bottom: 5px; }
-    #start { max-width: 264px; }
+    #friends img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: contain;
+      margin-bottom: 7px;
+      padding: 3px;
+      background: white;
+      border-radius: 30%;
+      border: 1px solid #c4e7db;
+      box-shadow: 0 3px 0 #d5f0e6;
+    }
 
     button {
       font: inherit;
@@ -90,17 +141,34 @@
     :focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
 
     .action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
       width: 100%;
-      min-height: 54px;
+      max-width: 284px;
+      min-height: 56px;
       padding: 10px 14px;
-      border: 1px solid transparent;
-      border-radius: 15px;
-      background: var(--purple);
-      color: white;
-      font-weight: 750;
+      border: 2px solid var(--ink);
+      border-radius: 30px;
+      background: linear-gradient(#ffe679, #ffca39);
+      box-shadow: inset 0 3px #fff4b7, 0 5px var(--ink);
+      color: var(--ink);
+      font-size: 1.18rem;
+      font-weight: 850;
+      letter-spacing: -.03em;
     }
-
-    .action:active:not(:disabled) { filter: brightness(.9); }
+    .action::before {
+      content: "";
+      width: 14px;
+      height: 16px;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    .action:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: inset 0 3px #fff4b7, 0 2px var(--ink);
+    }
     .action:disabled { opacity: .6; cursor: default; }
 
     .art {
@@ -262,13 +330,20 @@
         repeating-conic-gradient(from 8deg at 50% 38%, #ffffff0a 0deg 10deg, transparent 10deg 20deg),
         var(--banner);
     }
-    .banner svg {
-      width: 100%;
-      height: clamp(108px, 22dvh, 162px);
+    .banner .brand { max-width: 340px; margin: 0 auto 12px; }
+    #result-logo {
       display: block;
-      filter: drop-shadow(0 6px 0 #2b10492e);
+      margin: auto;
+      width: auto;
+      height: clamp(108px, 22dvh, 162px);
+      border: 4px solid #ffc1b6;
+      border-radius: 22%;
+      background: white;
+      padding: 5px;
+      box-shadow: 0 5px 0 #2b104933;
     }
-    [data-outcome="clear"] .cloud, [data-outcome="miss"] .cup { display: none; }
+    [data-outcome="clear"] #result-logo { border-color: #ffdf62; }
+    [data-outcome="clear"] .storm, [data-outcome="miss"] .confetti { display: none; }
     #result-title {
       font-size: clamp(1.85rem, 8vw, 2.6rem);
       font-weight: 900;
@@ -290,7 +365,7 @@
     dt { color: var(--muted); }
     dd { margin: 0; text-align: end; font-weight: 700; }
     @media (prefers-reduced-motion: no-preference) {
-      #result.fresh .banner svg { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
+      #result.fresh #result-logo { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
       #result.fresh .drop { animation: rain .68s ease-in 3; }
     }
     @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
@@ -305,8 +380,16 @@
     <p id="instagram" hidden></p>
     <section id="intro" aria-labelledby="intro-title">
       <div>
-        <img id="intro-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
-        <h1 id="intro-title">캐릭터 찾기!</h1>
+        <div class="brand">
+          <img id="intro-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
+          <svg viewBox="0 0 320 180" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M34 42Q35 59 50 60Q35 61 34 78Q33 61 18 60Q33 59 34 42ZM281 93Q282 107 294 108Q282 109 281 123Q280 109 268 108Q280 107 281 93Z" fill="#ffda4e" stroke="#754626" stroke-width="2"/>
+            <path d="M276 38l7-13m2 23 14-5M41 119l-12-6m6 23-12 2" stroke="#ff8871" stroke-width="6"/>
+            <circle cx="62" cy="24" r="5" fill="#64cbb1"/>
+            <circle cx="264" cy="152" r="5" fill="#64cbb1"/>
+          </svg>
+        </div>
+        <h1 id="intro-title">캐릭터 찾기<span>!</span></h1>
       </div>
       <button type="button" class="action" id="start">게임 시작하기</button>
       <div id="cast">
@@ -332,45 +415,20 @@
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
       <div class="banner">
-        <svg viewBox="0 0 280 160" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <defs>
-            <linearGradient id="gold">
-              <stop stop-color="#ffab22"/><stop offset=".34" stop-color="#fff584"/>
-              <stop offset=".68" stop-color="#ffd33f"/><stop offset="1" stop-color="#ff9524"/>
-            </linearGradient>
-            <linearGradient id="silver" x2="0" y2="1">
-              <stop stop-color="white"/><stop offset="1" stop-color="#d2cafa"/>
-            </linearGradient>
-            <path id="spark" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill="currentColor"/>
-          </defs>
-          <g class="cup">
-            <g stroke="#ffdc52" stroke-width="8">
-              <path d="M96 39H74Q70 78 109 82M184 39H206Q210 78 171 82"/>
+        <div class="brand">
+          <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
+          <svg viewBox="0 0 320 160" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <g class="confetti">
+              <path d="M36 28Q37 47 52 48Q37 49 36 68Q35 49 20 48Q35 47 36 28ZM280 90Q281 109 296 110Q281 111 280 130Q279 111 264 110Q279 109 280 90Z" fill="#ffed73"/>
+              <path d="M18 99l8-9m39-75-7-9m230 58 15 4" stroke="#62f8df" stroke-width="6"/>
+              <path d="M49 133l9-13m207-79 10-10" stroke="#ff9bc9" stroke-width="7"/>
             </g>
-            <g fill="url(#gold)" stroke="#ffef93" stroke-width="2">
-              <path d="M131 97H149L152 123H128Z"/>
-              <path d="M94 29H186C182 78 171 106 140 106S98 78 94 29Z"/>
-              <rect x="89" y="22" width="102" height="12" rx="6"/>
-              <rect x="116" y="119" width="48" height="10" rx="5"/>
+            <g class="storm">
+              <path d="M48 28 22 67H42L31 98 69 53H48L63 28ZM274 35 252 70H270L260 102 296 57H278L291 35Z" fill="#ffe15a" stroke="#fff5ad" stroke-width="2"/>
+              <path class="drop" d="M27 115l-6 12m30-18-7 16m222-8-6 14m30-26-8 16" stroke="#81e8ff" stroke-width="7"/>
             </g>
-            <path d="M111 128H169L177 148H103Z" fill="#37205e" stroke="#ad88fd" stroke-width="3"/>
-            <rect x="123" y="134" width="34" height="8" rx="2" fill="#ffd550"/>
-            <path d="M122 59v5m36-5v5m-26 8q8 10 16 0" stroke="#652a3c" stroke-width="5"/>
-            <path d="M114 71h5m42 0h5" stroke="#ff8a55" stroke-width="5"/>
-            <path d="M44 82l-7 13m188 19 11 6M65 23l-6-10" stroke="#62f8df" stroke-width="6"/>
-            <path d="M58 126l10-10m164-70 10-10M205 14l4-8" stroke="#ff9bc9" stroke-width="6"/>
-            <g color="#ffea63"><use href="#spark" x="47" y="53"/><use href="#spark" x="223" y="83"/></g>
-            <use href="#spark" x="107" y="29"/><use href="#spark" x="189" y="109"/>
-          </g>
-          <g class="cloud">
-            <path d="M55 32 32 66H49L40 94 73 54H56L69 32ZM225 32 207 63H223L214 90 246 51H229L240 32Z" fill="#ffe15a" stroke="#fff5ad" stroke-width="2"/>
-            <path d="M95 114a30 30 0 0 1-2-60 47 47 0 0 1 92-4 33 33 0 0 1 3 64Z" fill="url(#silver)" stroke="white" stroke-width="4"/>
-            <path d="M111 65l12-6m34 0 12 6m-50 8v5m42-5v5m-29 14q8-9 16 0" stroke="#503359" stroke-width="5"/>
-            <path d="M103 86h7m60 0h7" stroke="#ff98ab" stroke-width="6"/>
-            <path class="drop" d="M103 126l-6 12m29-9-5 10m30-12-8 16m33-15-5 11" stroke="#81e8ff" stroke-width="7"/>
-            <use href="#spark" x="83" y="25"/><use href="#spark" x="208" y="124"/>
-          </g>
-        </svg>
+          </svg>
+        </div>
         <h2 id="result-title" tabindex="-1"></h2>
         <p id="round-summary"></p>
         <div id="round-track" aria-hidden="true"></div>
