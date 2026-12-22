@@ -163,25 +163,31 @@
     progress::-webkit-progress-value { background: #8466cf; }
     progress::-moz-progress-bar { background: #8466cf; }
 
+    #game { padding: clamp(10px, 3vw, 16px); }
     #cards {
       display: grid;
       grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-      gap: clamp(8px, 2.5vw, 12px);
+      gap: clamp(8px, 2.2vw, 10px);
     }
 
     .card {
       display: grid;
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-      height: clamp(65px, 17vw, 86px);
-      padding: 4px;
+      width: 100%;
+      min-width: 0;
+      aspect-ratio: 1;
+      min-height: 44px;
+      max-height: max(44px, calc((100dvh - 180px) / var(--rows)));
+      padding: 2px;
       border: 1px solid var(--line);
-      border-radius: 17px;
+      border-radius: 13px;
       background: white;
       color: inherit;
     }
 
     .card:active { border-color: var(--purple); }
-    .card .art { border-radius: 12px; }
+    .card .art { border-radius: 10px; }
+    .card .art span { padding: 3px; white-space: nowrap; }
 
     #result-title {
       margin-block: 2px 16px;
@@ -211,9 +217,9 @@
         캐릭터 찾기!
       </h1>
       <button type="button" class="action" id="start">게임 시작하기</button>
-      <p><strong id="preview-rule"></strong> 동안 그림의 일부를 기억하고<br>
+      <p>그림의 일부를 기억하고<br>
         <strong id="round-rule"></strong> 안에 캐릭터를 찾으세요!<br>
-        총 <span id="round-count"></span>라운드에 도전하세요.</p>
+        갈수록 힌트 시간이 짧아져요.</p>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
@@ -243,13 +249,19 @@
   <script>
     const GAME_CONFIG = {
       instagramId: '',
-      previewSeconds: 3,
+      previewSeconds: [3, 3, 2.5, 2, 1.5],
       roundSeconds: 5,
-      roundCardCounts: [3, 4, 6, 8, 9],
+      roundCardCounts: [9, 12, 16, 20, 25],
       // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
-      hintSizes: [0.50, 0.42, 0.34, 0.26, 0.18],
-      // round-N 폴더별 특징점 [가로, 세로]
-      hintCenters: [[0.36, 0.22], [0.48, 0.52], [0.43, 0.25], [0.36, 0.33], [0.5, 0.36]],
+      hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
+      // round-N 폴더별 힌트 후보 [가로, 세로]
+      hintCenters: [
+        [[0.34, 0.21], [0.50, 0.28], [0.39, 0.63]], // 초록 개구리 눈, 입, 배
+        [[0.48, 0.52], [0.32, 0.16], [0.79, 0.34]], // 노란 고양이 방울, 귀, 수염
+        [[0.65, 0.20], [0.43, 0.25]],               // 연두 개구리 눈, 입
+        [[0.36, 0.33], [0.32, 0.17], [0.76, 0.34]], // 검은 고양이 눈, 귀, 수염
+        [[0.50, 0.13], [0.30, 0.34], [0.38, 0.90]]  // 흰 새 머리, 눈과 부리, 발
+      ],
       useImages: 'auto',
       targetImage: 'target.webp',
       dummyImages: [
@@ -263,7 +275,6 @@
     const STORAGE_KEY = 'illustration-fair-game-result-v1';
     const RESET_TAP_COUNT = 10;
     const RESET_WINDOW_MS = 10_000;
-    const PREVIEW_MS = GAME_CONFIG.previewSeconds * 1000;
     const ROUND_MS = GAME_CONFIG.roundSeconds * 1000;
     const TARGET = -1;
     const CARD_COLORS = ['#eee5ff', '#e4f4eb', '#fff0df', '#fbe6ee'];
@@ -386,7 +397,8 @@
       const image = artworkSets[setIndex]?.[0];
       if (!image) return makeArtContent(TARGET);
 
-      const [x, y] = GAME_CONFIG.hintCenters[setIndex] ?? [0.5, 0.5];
+      const centers = GAME_CONFIG.hintCenters[setIndex] ?? [[0.5, 0.5]];
+      const [x, y] = centers[Math.floor(Math.random() * centers.length)];
       const { naturalWidth: width, naturalHeight: height } = image;
       const size = Math.min(width, height) * (GAME_CONFIG.hintSizes[roundIndex] ?? 0.25);
       const left = Math.max(0, Math.min(width - size, width * x - size / 2));
@@ -408,19 +420,20 @@
         ? '어떤 캐릭터의 일부일까요?' : '이 글자를 찾으세요.';
       get('preview-art').replaceChildren(makeHint(setIndex));
       const countdown = get('preview-countdown');
-      countdown.textContent = String(GAME_CONFIG.previewSeconds);
+      const previewSeconds = GAME_CONFIG.previewSeconds[roundIndex] ?? 3;
+      countdown.textContent = String(previewSeconds);
       game.hidden = true;
       roundPreview.hidden = false;
       if (moveFocus) get('preview-title').focus();
 
-      const previewDeadline = performance.now() + PREVIEW_MS;
+      const previewDeadline = performance.now() + previewSeconds * 1000;
       function tickPreview(now) {
         const remaining = previewDeadline - now;
         if (remaining <= 0) {
           showRound(moveFocus);
           return;
         }
-        const seconds = String(Math.ceil(remaining / 1000));
+        const seconds = String(Math.ceil(remaining / 500) / 2);
         if (countdown.textContent !== seconds) countdown.textContent = seconds;
         frame = requestAnimationFrame(tickPreview);
       }
@@ -429,12 +442,13 @@
 
     function showRound(moveFocus) {
       const count = GAME_CONFIG.roundCardCounts[roundIndex];
-      const columns = count === 3 || count >= 9 ? 3 : 2;
+      const columns = Math.round(Math.sqrt(count));
       const dummyCount = GAME_CONFIG.dummyImages.length;
       const dummyOrder = shuffle(Array.from({ length: dummyCount }, (_, i) => i));
       const deck = Array.from({ length: count - 1 }, (_, i) => dummyOrder[i % dummyCount]);
       deck.push(TARGET);
       cards.style.setProperty('--columns', columns);
+      cards.style.setProperty('--rows', Math.ceil(count / columns));
       cards.replaceChildren(...shuffle(deck).map(makeCard));
       updateTimer(ROUND_MS);
       roundPreview.hidden = true;
@@ -554,9 +568,7 @@
       if (!game.hidden && performance.now() >= deadline) finish('timeout', deadline);
     });
 
-    get('preview-rule').textContent = GAME_CONFIG.previewSeconds + '초';
     get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
-    get('round-count').textContent = GAME_CONFIG.roundCardCounts.length;
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.textContent = '@' + GAME_CONFIG.instagramId.replace(/^@/, '');
