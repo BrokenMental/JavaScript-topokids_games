@@ -62,6 +62,7 @@
     }
     #intro, #round-guide { --ink: #173f3a; }
     #intro {
+      position: relative;
       display: grid;
       color: var(--ink);
       background: linear-gradient(white 50%, #f2fff9 50%);
@@ -81,6 +82,7 @@
       width: auto;
       height: 150px;
       height: clamp(104px, 50dvh - 156px, 186px);
+      max-height: calc(94vw - 120px);
     }
     #intro > div { width: 100%; }
     #intro-title {
@@ -152,6 +154,44 @@
       -webkit-tap-highlight-color: transparent;
     }
     button > span { pointer-events: none; }
+    .qr-open, #qr-close {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      padding: 0;
+      color: #173f3a;
+      background: white;
+      border: 1px solid #b6d9cc;
+      border-radius: 14px;
+      box-shadow: 0 2px 0 #173f3a24;
+      font-weight: 850;
+    }
+    .qr-open:active, #qr-close:active { background: #dbf9ee; transform: translateY(1px); }
+    #qr-dialog {
+      width: min(360px, 94vw);
+      max-width: none;
+      max-height: 96dvh;
+      padding: 0;
+      border: 2px solid #173f3a;
+      border-radius: 24px;
+      color: #173f3a;
+      text-align: center;
+    }
+    #qr-dialog::backdrop { background: #0b1727ac; }
+    #qr-dialog > div { padding: 16px 8px; }
+    #qr-title { font-size: 1.2rem; line-height: 32px; }
+    #qr-close { font-size: 1.6rem; border: none; box-shadow: none; }
+    #qr-dialog img {
+      display: block;
+      width: min(100%, 294px, 96dvh - 108px);
+      height: auto;
+      margin: 6px auto;
+      image-rendering: pixelated;
+    }
+    #qr-dialog p { font-size: .88rem; }
     .key {
       border: 1px solid var(--rim);
       border-radius: 10px;
@@ -516,7 +556,13 @@
       #seconds { font-size: 1rem; }
       progress { height: 6px; margin: 4px 0 6px; }
     }
+    @media (max-width: 410px) and (max-height: 460px) {
+      #intro > div:first-child { padding-right: 42px; gap: 5px; }
+      #intro-title { font-size: 1.3rem; }
+      #intro-logo { max-height: 22vw; }
+    }
     @media (max-width: 310px) {
+      #result-logo { max-height: 142px; }
       main { padding-inline: 8px; }
       #game { padding-inline: 6px; }
       #cards { gap: 6px; }
@@ -527,7 +573,7 @@
       #intro .rule { padding: 2px; line-height: 1.2; }
       #cast-rule, #friends { margin-top: 3px; }
       #friends canvas { margin-bottom: 2px; }
-      #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+      #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; padding-right: 54px; }
       #result #result-logo { grid-row: 1 / 4; margin: 0 6px 0 0; height: 54px; }
       #result-title { font-size: 1.28rem; margin: 0; }
       #round-summary { font-size: .77rem; }
@@ -546,7 +592,7 @@
       #round-preview, #game { justify-self: center; width: min(100%, 440px); }
       #result { display: grid; grid-template-columns: 42% 1fr; }
       #result .banner { grid-row: 1 / 3; align-content: center; }
-      #result dl { align-self: center; padding-inline: 10px; }
+      #result dl { align-self: center; padding-inline: 10px; padding-top: 56px; }
       #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
       #result-title { font-size: 1.45rem; }
       #round-summary { font-size: .82rem; }
@@ -596,6 +642,7 @@
         <p id="cast-rule" hidden>친구들의 이름을 기억해 두세요!</p>
         <div id="friends" hidden></div>
       </div>
+      <button type="button" class="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
@@ -647,10 +694,19 @@
           <div id="review-choice" class="art"></div>
         </figure>
       </div>
+      <button type="button" class="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
     </section>
     <p id="message" role="status" hidden></p>
     <noscript>게임을 시작하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
   </main>
+  <dialog id="qr-dialog" aria-labelledby="qr-title">
+    <div>
+      <h2 id="qr-title">게임 접속 QR</h2>
+      <button type="button" id="qr-close" aria-label="닫기" autofocus>×</button>
+      <img src="images/game-qr.png" width="980" height="980" alt="캐릭터 찾기 게임 접속용 QR 코드">
+      <p>휴대폰 카메라로 QR을 스캔하세요.</p>
+    </div>
+  </dialog>
   <script>
     const GAME_CONFIG = {
       instagramId: '',
@@ -682,6 +738,15 @@
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
     });
     const get = (id) => document.getElementById(id);
+    const qrDialog = get('qr-dialog');
+    document.querySelectorAll('.qr-open').forEach(button => {
+      button.addEventListener('click', () => qrDialog.showModal());
+    });
+    get('qr-close').addEventListener('click', () => qrDialog.close());
+    qrDialog.addEventListener('click', event => {
+      if (event.target === qrDialog) qrDialog.close();
+    });
+
     const intro = get('intro');
     const roundPreview = get('round-preview');
     const roundGuide = get('round-guide');
