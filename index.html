@@ -97,7 +97,7 @@
       min-height: 0;
       overflow: hidden;
       border-radius: 13px;
-      background: var(--card-color, #eee5ff);
+      background: white;
     }
 
     #round-preview { text-align: center; }
@@ -114,7 +114,6 @@
       aspect-ratio: 1;
       margin: 0 auto 14px;
       border: 1px solid #dfd1fa;
-      background: radial-gradient(ellipse at top, #faf6ff, #e8dcff);
     }
     #preview-art canvas { width: 100%; height: 100%; }
 
@@ -277,7 +276,6 @@
     const RESET_WINDOW_MS = 10_000;
     const ROUND_MS = GAME_CONFIG.roundSeconds * 1000;
     const TARGET = -1;
-    const CARD_COLORS = ['#eee5ff', '#e4f4eb', '#fff0df', '#fbe6ee'];
     const END_REASONS = { clear: '모든 라운드 통과', wrong: '오답 선택', timeout: '제한 시간 초과' };
     const timeFormat = new Intl.DateTimeFormat('ko-KR', {
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
@@ -346,12 +344,31 @@
       start.disabled = false;
     }
 
+    // 파일명이 달라도 흰 카드에 같은 그림이 보이면 오답에서 제외한다.
+    function distinctFromTarget(target, dummies) {
+      const canvas = document.createElement('canvas');
+      const size = canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      function pixels(image) {
+        const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+        const w = image.naturalWidth * scale;
+        const h = image.naturalHeight * scale;
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+        return ctx.getImageData(0, 0, size, size).data;
+      }
+      const answer = pixels(target);
+      return dummies.filter(image => pixels(image).some((value, i) => value !== answer[i]));
+    }
+
     async function loadRoundArtwork(index) {
       const directory = `images/round-${index + 1}/`;
       try {
         const target = await loadImage(directory + GAME_CONFIG.targetImage);
         const dummies = await Promise.all(GAME_CONFIG.dummyImages.map((file) => loadImage(directory + file)));
-        artworkSets[index] = [target, ...dummies];
+        const alternatives = distinctFromTarget(target, dummies);
+        if (alternatives.length) artworkSets[index] = [target, ...alternatives];
       } catch {
         // Keep this round in text mode when its image set is incomplete.
       }
@@ -365,13 +382,12 @@
       return items;
     }
 
-    function makeCard(card, index) {
+    function makeCard(card) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'card';
       const art = document.createElement('span');
       art.className = 'art';
-      art.style.setProperty('--card-color', CARD_COLORS[index % CARD_COLORS.length]);
       art.append(makeArtContent(card, artworkSets[setOrder[roundIndex]]));
       button.append(art);
       button.addEventListener('click', (event) => selectCard(card, event.detail === 0));
@@ -433,7 +449,7 @@
           showRound(moveFocus);
           return;
         }
-        const seconds = String(Math.ceil(remaining / 500) / 2);
+        const seconds = String(Math.min(previewSeconds, Math.ceil(remaining / 1000)));
         if (countdown.textContent !== seconds) countdown.textContent = seconds;
         frame = requestAnimationFrame(tickPreview);
       }
@@ -443,7 +459,8 @@
     function showRound(moveFocus) {
       const count = GAME_CONFIG.roundCardCounts[roundIndex];
       const columns = Math.round(Math.sqrt(count));
-      const dummyCount = GAME_CONFIG.dummyImages.length;
+      const artwork = artworkSets[setOrder[roundIndex]];
+      const dummyCount = artwork ? artwork.length - 1 : GAME_CONFIG.dummyImages.length;
       const dummyOrder = shuffle(Array.from({ length: dummyCount }, (_, i) => i));
       const deck = Array.from({ length: count - 1 }, (_, i) => dummyOrder[i % dummyCount]);
       deck.push(TARGET);
