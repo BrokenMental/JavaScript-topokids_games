@@ -361,6 +361,25 @@
       color: var(--purple);
       overflow-wrap: anywhere;
     }
+    #cards .correct {
+      position: relative;
+      z-index: 1;
+      border-color: #00854b;
+      box-shadow: 0 0 0 3px #00854b;
+    }
+    .correct::after {
+      content: "";
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: clamp(20px, 5vw, 26px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #00854b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain;
+    }
+    #game:has(.correct) #seconds { color: #00854b; }
+    #game:has(.correct) progress::-webkit-progress-value { background: #00854b; }
+    #game:has(.correct) progress::-moz-progress-bar { background: #00854b; }
 
     body[data-outcome] {
       --base: #ffe9e6;
@@ -426,6 +445,45 @@
     #elapsed { font-size: 1.55rem; color: var(--accent); font-weight: 850; }
     dt { color: var(--muted); }
     dd { margin: 0; text-align: end; font-weight: 700; }
+    #review {
+      list-style: none;
+      margin: 0;
+      padding: 0 clamp(12px, 4vw, 20px) 14px;
+      font-size: clamp(.82rem, 3.7vw, .97rem);
+    }
+    #review li {
+      display: grid;
+      grid-template-columns: 22px 1fr auto;
+      align-items: center;
+      gap: 4px 8px;
+      padding: 6px;
+      border-top: 1px solid var(--line);
+    }
+    #review .number {
+      border-radius: 50%;
+      background: #eeeaf7;
+      font-weight: 750;
+      line-height: 22px;
+      text-align: center;
+    }
+    #review b { color: #007748; }
+    #review .missed {
+      border-color: transparent;
+      background: #fff0f0;
+      border-radius: 10px;
+    }
+    #review .missed b { color: var(--accent); }
+    #review .detail { grid-column: 2 / -1; font-weight: 650; }
+    #result:has(#review:not([hidden])) .banner { padding: 12px; }
+    #result:has(#review:not([hidden])) #result-logo {
+      height: clamp(72px, 17dvh, 130px);
+      margin-bottom: 6px;
+    }
+    #result:has(#review:not([hidden])) dl { padding-block: 12px; gap: 6px; }
+    @media (max-height: 650px) {
+      #result:has(#review:not([hidden])) #result-logo { height: 72px; }
+      #review li { padding-block: 4px; }
+    }
     @media (prefers-reduced-motion: no-preference) {
       #result.fresh #result-logo { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
     }
@@ -489,7 +547,7 @@
     </section>
     <section id="game" aria-labelledby="round-title" hidden>
       <div class="round-header">
-        <h2 id="round-title" tabindex="-1"></h2>
+        <h2 id="round-title" tabindex="-1" aria-live="polite"></h2>
         <span id="seconds" aria-hidden="true"></span>
       </div>
       <progress id="timer" aria-label="라운드 남은 시간"></progress>
@@ -507,6 +565,7 @@
         <div><dt>종료 사유</dt><dd id="reason"></dd></div>
         <div id="cleared-at-row" hidden><dt>통과 시각</dt><dd><time id="cleared-at"></time></dd></div>
       </dl>
+      <ol id="review" aria-label="문제별 결과" hidden></ol>
     </section>
     <p id="message" role="status" hidden></p>
     <noscript>게임을 시작하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
@@ -516,19 +575,20 @@
       instagramId: '',
       previewSeconds: 3,
       roundSeconds: 5,
+      feedbackMs: 450,
       roundCardCounts: [9, 12, 15, 20, 25],
       roundVarieties: [3, 4, 5, 5, 5],
       questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'],
       // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
       hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
       useImages: 'auto',
-      // 키는 images 아래의 폴더명 겸 표시 이름, 값은 힌트 후보 [가로, 세로]
+      // 각 캐릭터의 바깥 윤곽이 포함되는 세 위치 [가로, 세로]
       characters: {
-        '쵸리': [[0.50, 0.23], [0.36, 0.64], [0.78, 0.62]],
-        '방울이': [[0.44, 0.56], [0.32, 0.16], [0.82, 0.34]],
-        '꾸리': [[0.70, 0.20], [0.31, 0.25], [0.23, 0.64]],
-        '그리미': [[0.36, 0.33], [0.78, 0.86], [0.76, 0.34]],
-        '두루뭉': [[0.60, 0.13], [0.22, 0.34], [0.38, 0.90]]
+        '쵸리': [[0.28, 0.16], [0.30, 0.82], [0.80, 0.58]],
+        '방울이': [[0.22, 0.55], [0.32, 0.16], [0.82, 0.34]],
+        '꾸리': [[0.73, 0.17], [0.26, 0.25], [0.21, 0.64]],
+        '그리미': [[0.25, 0.34], [0.78, 0.86], [0.77, 0.34]],
+        '두루뭉': [[0.66, 0.12], [0.15, 0.34], [0.24, 0.86]]
       }
     };
 
@@ -556,6 +616,7 @@
     let deadline;
     let frame;
     const characters = [];
+    const attempts = [];
     let question;
     let targets;
     let resetTaps = 0;
@@ -688,7 +749,7 @@
       button.type = 'button';
       button.className = 'card';
       const correct = choice === question.target;
-      button.addEventListener('click', event => selectCard(correct, event.detail === 0));
+      button.addEventListener('click', event => selectCard(correct, event.detail === 0, button, choice));
       if (question.type === 'chooseName') {
         button.classList.add('word', 'key');
         const label = document.createElement('span');
@@ -835,6 +896,8 @@
     }
 
     function showRound(moveFocus) {
+      attempts[roundIndex] = { label: question.label, answer: question.target.name ?? question.target };
+      cards.inert = false;
       updateTimer(ROUND_MS);
       roundPreview.hidden = true;
       game.hidden = false;
@@ -844,31 +907,48 @@
       if (moveFocus) get('round-title').focus();
     }
 
-    function selectCard(correct, moveFocus) {
-      if (game.hidden) return;
+    function afterFeedback(next) {
+      const until = performance.now() + GAME_CONFIG.feedbackMs;
+      function wait(now) {
+        if (now >= until) next();
+        else frame = requestAnimationFrame(wait);
+      }
+      frame = requestAnimationFrame(wait);
+    }
+
+    function selectCard(correct, moveFocus, button, choice) {
+      if (game.hidden || cards.inert || !cards.contains(button)) return;
       const now = performance.now();
       if (now >= deadline) {
         finish('timeout', deadline);
         return;
       }
       if (!correct) {
+        attempts[roundIndex].selected = choice.name ?? choice;
         finish('wrong', now);
         return;
       }
+      cancelAnimationFrame(frame);
+      cards.inert = true;
+      button.classList.add('correct');
+      updateTimer(deadline - now);
+      get('round-title').textContent = '정답입니다!';
       navigator.vibrate?.(30);
       if (roundIndex + 1 === GAME_CONFIG.roundCardCounts.length) {
         finish('clear', now);
         return;
       }
-      cancelAnimationFrame(frame);
       elapsedMs += now - roundStartedAt;
-      roundIndex++;
-      prepareRound(moveFocus);
+      afterFeedback(() => {
+        roundIndex++;
+        prepareRound(moveFocus);
+      });
     }
 
     function finish(reason, now) {
       const outcome = { reason, round: roundIndex + 1, elapsedMs: elapsedMs + now - roundStartedAt };
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
+      else outcome.attempts = attempts.slice();
       try {
         const previous = readResult();
         if (previous) {
@@ -879,7 +959,9 @@
       } catch {
         showMessage('결과를 저장할 수 없습니다. 새로고침하면 이 결과가 사라질 수 있습니다.');
       }
-      showResult(outcome, true, true);
+      // 마지막 정답은 표시 도중 새로고침해도 복원되도록 먼저 저장한다.
+      if (reason === 'clear') afterFeedback(() => showResult(outcome, true, true));
+      else showResult(outcome, true, true);
     }
 
     let fireworkFrame;
@@ -938,6 +1020,33 @@
       fireworkFrame = requestAnimationFrame(draw);
     }
 
+    function showReview(value) {
+      const review = get('review');
+      review.replaceChildren();
+      review.hidden = value.reason === 'clear' || !Array.isArray(value.attempts) || !value.attempts.length;
+      if (review.hidden) return;
+      value.attempts.forEach(({ label, answer, selected }, i) => {
+        const missed = i + 1 === value.round;
+        const row = document.createElement('li');
+        const number = document.createElement('span');
+        number.className = 'number';
+        number.textContent = i + 1;
+        const title = document.createElement('span');
+        title.textContent = missed ? label : label + ' · ' + answer;
+        const status = document.createElement('b');
+        status.textContent = missed ? (value.reason === 'timeout' ? '시간 초과' : '오답') : '정답';
+        row.append(number, title, status);
+        if (missed) {
+          row.className = 'missed';
+          const detail = document.createElement('span');
+          detail.className = 'detail';
+          detail.textContent = '정답 ' + answer + (selected ? '  ·  내 선택 ' + selected : '');
+          row.append(detail);
+        }
+        review.append(row);
+      });
+    }
+
     function showResult(value, moveFocus = false, fresh = false) {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(fireworkFrame);
@@ -963,6 +1072,7 @@
       }));
       get('elapsed').textContent = (value.elapsedMs / 1000).toFixed(2) + '초';
       get('reason').textContent = END_REASONS[value.reason];
+      showReview(value);
       const clearedAtRow = get('cleared-at-row');
       clearedAtRow.hidden = value.reason !== 'clear' || !value.clearedAt;
       if (!clearedAtRow.hidden) {
@@ -1026,7 +1136,7 @@
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
-      if (!game.hidden && performance.now() >= deadline) finish('timeout', deadline);
+      if (!game.hidden && !cards.inert && performance.now() >= deadline) finish('timeout', deadline);
     });
 
     get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
