@@ -19,6 +19,7 @@
 
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
+    html, body { overflow: clip; overscroll-behavior: none; }
 
     body {
       margin: 0;
@@ -37,8 +38,8 @@
       align-content: center;
       max-width: 480px;
       margin-inline: auto;
-      min-height: 100vh;
-      min-height: 100dvh;
+      height: 100vh;
+      height: 100dvh;
       padding: max(20px, env(safe-area-inset-top), env(safe-area-inset-bottom)) clamp(14px, 5vw, 24px);
     }
 
@@ -334,26 +335,19 @@
       min-height: 44px;
       max-height: max(44px, calc((100dvh - 180px) / var(--rows)));
       color: inherit;
-    }
-
-    .card:not(.key) {
       padding: 2px;
       border: 1px solid #d6cce9;
       border-radius: 13px;
       background: white;
     }
-    .card:not(.key):is(:active, .pressed) {
+    .card:is(:active, .pressed) {
       border-color: var(--purple);
       box-shadow: 0 0 0 2px var(--purple);
     }
     .card .art { border-radius: 10px; }
     .card .art span { padding: 3px; white-space: nowrap; }
     .card.word {
-      --rim: #645e7b;
-      --side: #d4cfe5;
-      --front: #b1acc7;
-      --inset: 5px;
-      --depth: 5px;
+      place-items: center;
       aspect-ratio: auto;
       min-height: clamp(44px, 7dvh, 54px);
       font-size: 1.05rem;
@@ -474,15 +468,91 @@
     }
     #review .missed b { color: var(--accent); }
     #review .detail { grid-column: 2 / -1; font-weight: 650; }
-    #result:has(#review:not([hidden])) .banner { padding: 12px; }
-    #result:has(#review:not([hidden])) #result-logo {
+    #result:where(:has(#review:not([hidden]))) .banner { padding: 12px; }
+    #result:where(:has(#review:not([hidden]))) #result-logo {
       height: clamp(72px, 17dvh, 130px);
       margin-bottom: 6px;
     }
-    #result:has(#review:not([hidden])) dl { padding-block: 12px; gap: 6px; }
+    #result:where(:has(#review:not([hidden]))) dl { padding-block: 12px; gap: 6px; }
     @media (max-height: 650px) {
-      #result:has(#review:not([hidden])) #result-logo { height: 72px; }
+      main { padding-block: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom)); }
+      #intro { gap: 10px; padding-block: 12px; }
+      #intro-logo { height: clamp(70px, 50dvh - 148px, 165px); }
+      #friends canvas { max-width: 9dvh; margin-inline: auto; }
+      #result:where(:has(#review:not([hidden]))) #result-logo { height: 72px; }
       #review li { padding-block: 4px; }
+    }
+    @media (max-height: 560px) {
+      #intro { gap: 8px; padding-block: 10px; }
+      #intro-title { font-size: 1.75rem; margin-top: 4px; }
+      #intro p, #review { font-size: .82rem; }
+      #intro .rule { padding: 4px; }
+      #friends, #cast-rule { margin-top: 6px; }
+      #friends { font-size: .75rem; }
+      #friends canvas { margin-bottom: 4px; }
+      .action { min-height: 48px; font-size: 1.05rem; }
+      #result-title { font-size: 1.65rem; margin: 4px 0; }
+      #round-track { margin-top: 8px; }
+      #result .banner { padding: 8px; }
+      #result #result-logo { height: 64px; }
+      #result dl { padding: 8px 16px; gap: 4px; font-size: .88rem; }
+      dl div:first-child { padding-bottom: 4px; }
+      #elapsed { font-size: 1.25rem; }
+      #review { padding: 0 10px 8px; }
+      #review li { padding-block: 3px; }
+    }
+    @media (max-height: 460px) {
+      main { padding-block: 9px; }
+      #intro > div:first-child { display: flex; align-items: center; justify-content: center; gap: 12px; }
+      #intro-logo { height: clamp(58px, 27dvh, 110px); margin: 0; }
+      #intro-title { margin: 0; font-size: 1.6rem; }
+      #round-preview, #round-preview:has(#round-guide:not([hidden])) { padding-block: 12px; }
+      #round-timing { margin-block: 10px; padding: 8px; }
+      #preview-title { font-size: 1.05rem; margin: 6px 0 10px; }
+      #preview-art { width: min(32dvh, 120px); margin-bottom: 8px; }
+      #game { padding: 8px; }
+      #cards { gap: 6px; }
+      .card { max-height: max(44px, calc((100dvh - 108px) / var(--rows))); }
+      #seconds { font-size: 1rem; }
+      progress { height: 6px; margin: 4px 0 6px; }
+    }
+    @media (max-width: 310px) {
+      main { padding-inline: 8px; }
+      #game { padding-inline: 6px; }
+      #cards { gap: 6px; }
+    }
+    @media (max-width: 459px) and (max-height: 440px) {
+      #intro { gap: 4px; padding: 6px 10px; }
+      #intro-logo { height: 23dvh; }
+      #intro .rule { padding: 2px; line-height: 1.2; }
+      #cast-rule, #friends { margin-top: 3px; }
+      #friends canvas { margin-bottom: 2px; }
+      #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+      #result #result-logo { grid-row: 1 / 4; margin: 0 6px 0 0; height: 54px; }
+      #result-title { font-size: 1.28rem; margin: 0; }
+      #round-summary { font-size: .77rem; }
+      #result dl { padding-block: 4px; gap: 2px; }
+      #review li { padding-block: 1px; }
+    }
+    @media (min-width: 460px) and (max-height: 460px) {
+      main { max-width: 680px; padding-inline: 12px; }
+      #intro { padding-inline: 12px; }
+      #cast { display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 12px; align-items: center; }
+      #intro .rule { grid-row: 1 / 3; text-align: center; word-break: keep-all; }
+      #cast-rule { margin: 0; }
+      #friends { gap: 4px; }
+      #friends canvas { max-width: min(14dvh, 48px); }
+      #round-preview, #game { justify-self: center; width: min(100%, 440px); }
+      #result { display: grid; grid-template-columns: 42% 1fr; }
+      #result .banner { grid-row: 1 / 3; align-content: center; }
+      #result dl { align-self: center; padding-inline: 10px; }
+      #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
+      #result-title { font-size: 1.45rem; }
+      #round-summary { font-size: .82rem; }
+    }
+    @media (min-width: 460px) and (max-width: 610px) and (max-height: 460px) {
+      #intro .rule { flex-direction: column; gap: 2px; font-size: .78rem; }
+      .rule svg { width: 22px; }
     }
     @media (prefers-reduced-motion: no-preference) {
       #result.fresh #result-logo { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
@@ -751,7 +821,7 @@
       const correct = choice === question.target;
       button.addEventListener('click', event => selectCard(correct, event.detail === 0, button, choice));
       if (question.type === 'chooseName') {
-        button.classList.add('word', 'key');
+        button.classList.add('word');
         const label = document.createElement('span');
         label.textContent = choice.name;
         button.append(label);
