@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0ff">
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/webp" href="images/쵸리/character.webp">
   <title>캐릭터 찾기!</title>
   <style>
     :root {
@@ -48,11 +48,11 @@
 
     h1, h2, p, dl { margin: 0; }
     h1, #result-title { letter-spacing: -.055em; }
-    body:has(#intro:not([hidden])) {
+    body:has(#intro:not([hidden])), body[data-outcome] {
       background:
-        radial-gradient(ellipse at 50% 38%, #fffce5, transparent 72%),
-        repeating-linear-gradient(90deg, #63c2ab21 0 16px, transparent 16px 32px),
-        repeating-linear-gradient(#63c2ab21 0 16px, transparent 16px 32px), #e5fbef;
+        radial-gradient(ellipse at 50% 38%, var(--glow, #fffce5), transparent 72%),
+        repeating-linear-gradient(90deg, var(--check, #63c2ab21) 0 16px, transparent 16px 32px),
+        repeating-linear-gradient(var(--check, #63c2ab21) 0 16px, transparent 16px 32px), var(--base, #e5fbef);
     }
     #intro {
       --ink: #173f3a;
@@ -97,7 +97,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: clamp(6px, 2vw, 12px);
       padding: 8px;
       border: 1px solid #f2d297;
       border-radius: 15px;
@@ -106,7 +106,8 @@
       font-weight: 650;
       line-height: 1.4;
     }
-    .rule svg { width: 38px; flex-shrink: 0; }
+    .rule svg { width: clamp(28px, 9vw, 38px); flex-shrink: 0; }
+    .rule small { display: block; font-size: .92em; color: #704722; }
     #round-rule { color: #b63d21; font-size: 1.25em; font-weight: 900; }
     #cast-rule {
       margin-top: clamp(10px, 2dvh, 18px);
@@ -144,36 +145,33 @@
     }
 
     button {
-      --rim: #645e7b;
-      --side: #d4cfe5;
-      --front: #b1acc7;
-      --depth: 4px;
-      --inset: 3px;
       display: grid;
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       appearance: none;
-      border: 1px solid var(--rim);
-      border-radius: 10px;
-      background: linear-gradient(to bottom, #ffffff85, transparent 28%), var(--side);
-      box-shadow: inset 0 calc(-1 * var(--depth)) var(--front), 0 2px 0 var(--rim);
-      padding: 1px var(--inset) var(--depth);
       font: inherit;
       cursor: pointer;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    button > span {
+    button > span { pointer-events: none; }
+    .key {
+      border: 1px solid var(--rim);
+      border-radius: 10px;
+      background: linear-gradient(to bottom, #ffffff85, transparent 28%), var(--side);
+      box-shadow: inset 0 calc(-1 * var(--depth)) var(--front), 0 2px 0 var(--rim);
+      padding: 1px var(--inset) var(--depth);
+    }
+    .key > span {
       display: grid;
       place-items: center;
       border-radius: 7px;
       background: white;
       box-shadow: 0 1px 0 #3b30542b, inset 0 1px white;
-      pointer-events: none;
     }
-    button:is(:active, .pressed):enabled {
+    .key:is(:active, .pressed):enabled {
       box-shadow: inset 0 2px 3px #23194640;
     }
-    button:is(:active, .pressed):enabled > span {
+    .key:is(:active, .pressed):enabled > span {
       transform: translateY(calc(var(--depth) - 1px));
       filter: brightness(.96);
     }
@@ -311,11 +309,24 @@
       color: inherit;
     }
 
-    .card .art { border-radius: 7px; }
+    .card:not(.key) {
+      padding: 2px;
+      border: 1px solid #d6cce9;
+      border-radius: 13px;
+      background: white;
+    }
+    .card:not(.key):is(:active, .pressed) {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 2px var(--purple);
+    }
+    .card .art { border-radius: 10px; }
     .card .art span { padding: 3px; white-space: nowrap; }
     #name-question { text-align: center; font-weight: 700; margin-bottom: 14px; }
     #name-question img { display: block; height: clamp(72px, 16dvh, 120px); margin: 0 auto 10px; }
     .card.word {
+      --rim: #645e7b;
+      --side: #d4cfe5;
+      --front: #b1acc7;
       --inset: 5px;
       --depth: 5px;
       aspect-ratio: auto;
@@ -327,22 +338,20 @@
     }
 
     body[data-outcome] {
-      --sky: #391c52;
-      --glow: #ef6477;
-      --accent: #a42c58;
-      --banner: linear-gradient(155deg, #a62c68, #c53349);
-      background:
-        radial-gradient(circle, #ffffff40 1px, transparent 1.6px) 0 0 / 53px 53px,
-        radial-gradient(circle, #ffffff60 1px, transparent 1.5px) 11px 7px / 83px 83px,
-        radial-gradient(ellipse at 50% 46%, var(--glow), transparent 69%), var(--sky);
+      --base: #ffe9e6;
+      --check: #ee39492b;
+      --glow: #fff6ea;
+      --accent: #b62d3c;
+      --banner: linear-gradient(155deg, #da3e42, #b62240);
     }
     body[data-outcome="clear"] {
-      --sky: #151240;
-      --glow: #6742ff;
-      --accent: #5637c4;
-      --banner: linear-gradient(155deg, #4836b7, #8545e1);
+      --base: #e1f3ff;
+      --check: #2688ef2b;
+      --glow: #f4fcff;
+      --accent: #2055b8;
+      --banner: linear-gradient(155deg, #1671cf, #274ebd);
     }
-    body[data-outcome] :is(#message, #instagram) { color: white; }
+    body[data-outcome] :is(#message, #instagram) { color: var(--accent); }
     #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #result {
       position: relative;
@@ -360,10 +369,9 @@
         repeating-conic-gradient(from 8deg at 50% 38%, #ffffff0a 0deg 10deg, transparent 10deg 20deg),
         var(--banner);
     }
-    .banner .brand { max-width: 340px; margin: 0 auto 12px; }
     #result-logo {
       display: block;
-      margin: auto;
+      margin: 0 auto 12px;
       width: auto;
       height: clamp(108px, 22dvh, 162px);
       border: 4px solid #ffc1b6;
@@ -373,7 +381,6 @@
       box-shadow: 0 5px 0 #2b104933;
     }
     [data-outcome="clear"] #result-logo { border-color: #ffdf62; }
-    [data-outcome="clear"] .storm, [data-outcome="miss"] .confetti { display: none; }
     #result-title {
       font-size: clamp(1.85rem, 8vw, 2.6rem);
       font-weight: 900;
@@ -396,10 +403,8 @@
     dd { margin: 0; text-align: end; font-weight: 700; }
     @media (prefers-reduced-motion: no-preference) {
       #result.fresh #result-logo { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
-      #result.fresh .drop { animation: rain .68s ease-in 3; }
     }
     @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
-    @keyframes rain { to { transform: translateY(14px); opacity: 0; } }
 
     #message { margin: 14px 2px 0; color: #8b2b46; font-size: .9rem; }
   </style>
@@ -421,7 +426,7 @@
         </div>
         <h1 id="intro-title">캐릭터 찾기!</h1>
       </div>
-      <button type="button" class="action" id="start">
+      <button type="button" class="action key" id="start">
         <span><span id="start-label">게임 시작하기</span>
           <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 3v9H3m6-6-6 6 6 6"/>
@@ -438,7 +443,9 @@
             <path d="M22 16v11l7 4"/>
             <circle cx="22" cy="27" r="2.4" fill="#173f3a" stroke="none"/>
           </svg>
-          <span>힌트를 보고<br><strong id="round-rule"></strong> 안에 정답을 고르세요!</span>
+          <span>힌트를 보고 <strong id="round-rule"></strong> 안에 선택!
+            <small>정답이 여러 개면 하나만 눌러요!</small>
+          </span>
         </p>
         <p id="cast-rule">뒤로 갈수록 힌트 시간이 짧아져요.</p>
         <div id="friends" hidden></div>
@@ -461,20 +468,7 @@
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
       <div class="banner">
-        <div class="brand">
-          <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
-          <svg viewBox="0 0 320 160" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <g class="confetti">
-              <path d="M36 28Q37 47 52 48Q37 49 36 68Q35 49 20 48Q35 47 36 28ZM280 90Q281 109 296 110Q281 111 280 130Q279 111 264 110Q279 109 280 90Z" fill="#ffed73"/>
-              <path d="M18 99l8-9m39-75-7-9m230 58 15 4" stroke="#62f8df" stroke-width="6"/>
-              <path d="M49 133l9-13m207-79 10-10" stroke="#ff9bc9" stroke-width="7"/>
-            </g>
-            <g class="storm">
-              <path d="M48 28 22 67H42L31 98 69 53H48L63 28ZM274 35 252 70H270L260 102 296 57H278L291 35Z" fill="#ffe15a" stroke="#fff5ad" stroke-width="2"/>
-              <path class="drop" d="M27 115l-6 12m30-18-7 16m222-8-6 14m30-26-8 16" stroke="#81e8ff" stroke-width="7"/>
-            </g>
-          </svg>
-        </div>
+        <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
         <h2 id="result-title" tabindex="-1"></h2>
         <p id="round-summary"></p>
         <div id="round-track" aria-hidden="true"></div>
@@ -493,7 +487,8 @@
       instagramId: '',
       previewSeconds: [3, 3, 2.5, 2, 1.5],
       roundSeconds: 5,
-      roundCardCounts: [9, 12, 16, 20, 25],
+      roundCardCounts: [9, 12, 15, 20, 25],
+      roundVarieties: [3, 4, 5, 5, 5],
       questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'],
       // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
       hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
@@ -502,7 +497,7 @@
       characters: {
         '쵸리': [[0.34, 0.21], [0.50, 0.28], [0.39, 0.63]],
         '방울이': [[0.48, 0.52], [0.32, 0.16], [0.79, 0.34]],
-        '꾸리': [[0.65, 0.20], [0.43, 0.25]],
+        '꾸리': [[0.65, 0.20], [0.43, 0.25], [0.23, 0.59]],
         '그리미': [[0.36, 0.33], [0.32, 0.17], [0.76, 0.34]],
         '두루뭉': [[0.50, 0.13], [0.30, 0.34], [0.38, 0.90]]
       }
@@ -667,14 +662,34 @@
       }
     }
 
-    function makeCard(choice, position) {
+    function makeDeck({ type, target, hintPoint }, count) {
+      const others = type === 'text' ? ['오답'] : characters.filter(c => c !== target);
+      const varieties = Math.min(count, GAME_CONFIG.roundVarieties[roundIndex] ?? characters.length);
+      // 나누어떨어지지 않을 때 추가 한 장을 받을 캐릭터도 무작위로 정한다.
+      const pool = shuffle([target, ...shuffle(others).slice(0, varieties - 1)]);
+      let points;
+      if (type === 'pieces') {
+        // 정답과 오답 모두 같은 수의 부위를 섞고 힌트로 보여 준 부위는 제외한다.
+        points = pool.map(c => shuffle(c.centers.filter(p => c !== target || p !== hintPoint)));
+        const limit = Math.min(2, ...points.map(list => list.length));
+        points = points.map(list => list.slice(0, limit));
+      }
+      return shuffle(Array.from({ length: count }, (_, i) => {
+        const index = i % pool.length;
+        const parts = points?.[index];
+        const point = parts && parts[Math.floor(i / pool.length) % parts.length];
+        return { choice: pool[index], point };
+      }));
+    }
+
+    function makeCard({ choice, point }, position) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'card';
       const correct = choice === question.target;
       button.addEventListener('click', event => selectCard(correct, event.detail === 0));
       if (question.type === 'chooseName') {
-        button.classList.add('word');
+        button.classList.add('word', 'key');
         const label = document.createElement('span');
         label.textContent = choice.name;
         button.append(label);
@@ -689,7 +704,6 @@
       } else {
         button.setAttribute('aria-label', `보기 ${position + 1}`);
         if (question.type === 'pieces') {
-          const point = correct ? question.answerPoint : pick(choice.centers);
           art.append(crop(choice.image, point));
         } else {
           art.append(choice.image.cloneNode());
@@ -746,8 +760,7 @@
       const point = pick(target.centers) ?? [0.5, 0.5];
       const hint = crop(target.image, point);
       if (type === 'pieces' && target.centers.length > 1 && characters.every(c => c.centers.length)) {
-        const answerPoint = pick(target.centers.filter(other => other !== point));
-        return { target, type, hint, answerPoint, label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 찾으세요!' };
+        return { target, type, hint, hintPoint: point, label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 찾으세요!' };
       }
       return { target, type: 'picture', hint, label: '그림 찾기', prompt: '어떤 캐릭터의 일부일까요?' };
     }
@@ -782,19 +795,15 @@
     }
 
     function showRound(moveFocus) {
-      const { target, type } = question;
-      const byName = type === 'chooseName';
-      const others = type === 'text' ? ['오답'] : shuffle(characters.filter(c => c !== target));
-      const count = byName ? Math.min(5, characters.length) : GAME_CONFIG.roundCardCounts[roundIndex];
-      const columns = byName ? 1 : Math.round(Math.sqrt(count));
+      const byName = question.type === 'chooseName';
+      const count = GAME_CONFIG.roundCardCounts[roundIndex];
+      const columns = byName ? 3 : Math.round(Math.sqrt(count));
       const nameQuestion = get('name-question');
       nameQuestion.hidden = !byName;
       if (byName) nameQuestion.replaceChildren(question.hint, question.prompt);
-      const deck = Array.from({ length: count - 1 }, (_, i) => others[i % others.length]);
-      deck.push(target);
       cards.style.setProperty('--columns', columns);
       cards.style.setProperty('--rows', Math.ceil(count / columns));
-      cards.replaceChildren(...shuffle(deck).map(makeCard));
+      cards.replaceChildren(...makeDeck(question, count).map(makeCard));
       updateTimer(ROUND_MS);
       roundPreview.hidden = true;
       game.hidden = false;
