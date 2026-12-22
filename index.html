@@ -23,22 +23,17 @@
     body {
       margin: 0;
       background: radial-gradient(ellipse at 50% 4%, #fffaf3, transparent 66%);
-      min-height: 100vh;
     }
 
     main {
-      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
       max-width: 480px;
       margin-inline: auto;
-      padding: 20px clamp(14px, 5vw, 24px) max(28px, env(safe-area-inset-bottom));
-    }
-
-    main:has(#intro:not([hidden])) {
-      display: grid;
-      align-content: center;
       min-height: 100vh;
       min-height: 100dvh;
-      padding-block: 20px;
+      padding: max(20px, env(safe-area-inset-top), env(safe-area-inset-bottom)) clamp(14px, 5vw, 24px);
     }
 
     #instagram { text-align: center; margin-bottom: 12px; color: var(--muted); overflow-wrap: anywhere; }
@@ -190,6 +185,7 @@
 
     #result-title {
       margin-block: 2px 16px;
+      text-align: center;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
