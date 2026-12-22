@@ -59,6 +59,17 @@
     #intro svg { display: block; margin: 0 auto 8px; color: var(--purple); }
     #intro p { color: var(--muted); line-height: 1.7; font-size: clamp(.9rem, 4vw, 1rem); }
     #intro strong { color: var(--purple); }
+    #cast { width: 100%; }
+    #friends {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 12px;
+      font-size: clamp(.75rem, 3.5vw, .9rem);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    #friends img { display: block; width: 100%; height: clamp(48px, 15vw, 72px); object-fit: contain; margin-bottom: 5px; }
     #start { max-width: 264px; }
 
     button {
@@ -102,6 +113,8 @@
       margin: 8px 0 16px;
       font-size: clamp(1.1rem, 5vw, 1.4rem);
       line-height: 1.35;
+      word-break: keep-all;
+      text-wrap: balance;
     }
 
     #preview-art {
@@ -110,7 +123,19 @@
       margin: 0 auto 14px;
       border: 1px solid #dfd1fa;
     }
-    #preview-art canvas { width: 100%; height: 100%; }
+    .art canvas { width: 100%; height: 100%; }
+    #preview-art.name {
+      width: fit-content;
+      max-width: 100%;
+      aspect-ratio: auto;
+      min-height: 96px;
+      padding: 14px 24px;
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: var(--purple);
+      background: #f4f0ff;
+      overflow-wrap: anywhere;
+    }
 
     #preview-countdown {
       color: var(--purple);
@@ -182,39 +207,110 @@
     .card:active { border-color: var(--purple); }
     .card .art { border-radius: 10px; }
     .card .art span { padding: 3px; white-space: nowrap; }
+    #name-question { text-align: center; font-weight: 700; margin-bottom: 14px; }
+    #name-question img { display: block; height: clamp(72px, 16dvh, 120px); margin: 0 auto 10px; }
+    .card.word {
+      place-items: center;
+      aspect-ratio: auto;
+      min-height: clamp(44px, 7dvh, 54px);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--purple);
+      overflow-wrap: anywhere;
+    }
+    .card.word:active { background: #eee5ff; }
 
-    #result-title {
-      margin-block: 2px 16px;
+    body[data-outcome] {
+      --sky: #391c52;
+      --glow: #ef6477;
+      --accent: #a42c58;
+      --banner: linear-gradient(155deg, #a62c68, #c53349);
+      background:
+        radial-gradient(circle, #ffffff40 1px, transparent 1.6px) 0 0 / 53px 53px,
+        radial-gradient(circle, #ffffff60 1px, transparent 1.5px) 11px 7px / 83px 83px,
+        radial-gradient(ellipse at 50% 46%, var(--glow), transparent 69%), var(--sky);
+    }
+    body[data-outcome="clear"] {
+      --sky: #151240;
+      --glow: #6742ff;
+      --accent: #5637c4;
+      --banner: linear-gradient(155deg, #4836b7, #8545e1);
+    }
+    body[data-outcome] :is(#message, #instagram) { color: white; }
+    #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #result {
+      position: relative;
+      overflow: hidden;
+      padding: 0;
+      border: 3px solid white;
+      box-shadow: 0 8px 0 #ffffff42, 0 18px 48px #120d3659;
+    }
+    .banner {
+      color: white;
       text-align: center;
+      padding: 18px 12px 24px;
+      background:
+        radial-gradient(ellipse at 50% 35%, #ffffff38, transparent 57%),
+        repeating-conic-gradient(from 8deg at 50% 38%, #ffffff0a 0deg 10deg, transparent 10deg 20deg),
+        var(--banner);
+    }
+    .banner svg {
+      width: 100%;
+      height: clamp(108px, 22dvh, 162px);
+      display: block;
+      filter: drop-shadow(0 6px 0 #2b10492e);
+    }
+    [data-outcome="clear"] .cloud, [data-outcome="miss"] .cup { display: none; }
+    #result-title {
+      font-size: clamp(1.85rem, 8vw, 2.6rem);
+      font-weight: 900;
+      text-shadow: 0 3px 0 #35144c55;
+      margin: 6px 0 8px;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
     }
-    dl { display: grid; gap: 10px; }
+    #round-summary { font-size: .94rem; font-weight: 650; }
+    #round-track { display: flex; gap: 6px; width: 64%; margin: 14px auto 0; }
+    #round-track i { height: 7px; flex: 1; background: #350d4e55; border-radius: 6px; }
+    #round-track .passed { background: #ffdf62; box-shadow: 0 0 8px #ffcc3788; }
+    #round-track .missed { background: white; }
+    dl { display: grid; gap: 12px; padding: 18px clamp(16px, 6vw, 32px) 22px; }
     dl div { display: flex; justify-content: space-between; gap: 12px; }
+    dl div:first-child { align-items: center; padding-bottom: 10px; border-bottom: 1px dashed #d8cee7; }
+    #elapsed { font-size: 1.55rem; color: var(--accent); font-weight: 850; }
     dt { color: var(--muted); }
     dd { margin: 0; text-align: end; font-weight: 700; }
+    @media (prefers-reduced-motion: no-preference) {
+      #result.fresh .banner svg { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
+      #result.fresh .drop { animation: rain .68s ease-in 3; }
+    }
+    @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
+    @keyframes rain { to { transform: translateY(14px); opacity: 0; } }
 
     #message { margin: 14px 2px 0; color: #8b2b46; font-size: .9rem; }
   </style>
 </head>
 <body>
+  <canvas id="fireworks" hidden aria-hidden="true"></canvas>
   <main>
     <p id="instagram" hidden></p>
     <section id="intro" aria-labelledby="intro-title">
-      <h1 id="intro-title">
+      <div>
         <svg width="72" height="60" viewBox="0 0 72 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
           <path d="M43 39 58 54" stroke-width="9"/>
           <circle cx="30" cy="25" r="20" fill="#eee5ff" stroke-width="4"/>
           <path d="M23 22v3m14-3v3m-11 6q4 4 8 0" stroke-width="3"/>
           <path d="M60 6v12m-6-6h12M9 43v8m-4-4h8" stroke="#df8a24" stroke-width="3"/>
         </svg>
-        캐릭터 찾기!
-      </h1>
+        <h1 id="intro-title">캐릭터 찾기!</h1>
+        <p>힌트를 보고 <strong id="round-rule"></strong> 안에 정답을 고르세요!</p>
+      </div>
       <button type="button" class="action" id="start">게임 시작하기</button>
-      <p>그림의 일부를 기억하고<br>
-        <strong id="round-rule"></strong> 안에 캐릭터를 찾으세요!<br>
-        갈수록 힌트 시간이 짧아져요.</p>
+      <div id="cast">
+        <p id="cast-rule">뒤로 갈수록 힌트 시간이 짧아져요.</p>
+        <div id="friends" hidden></div>
+      </div>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
@@ -228,10 +324,54 @@
         <span id="seconds" aria-hidden="true"></span>
       </div>
       <progress id="timer" aria-label="라운드 남은 시간"></progress>
+      <div id="name-question" hidden></div>
       <div id="cards"></div>
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
-      <h2 id="result-title" tabindex="-1"></h2>
+      <div class="banner">
+        <svg viewBox="0 0 280 160" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <defs>
+            <linearGradient id="gold">
+              <stop stop-color="#ffab22"/><stop offset=".34" stop-color="#fff584"/>
+              <stop offset=".68" stop-color="#ffd33f"/><stop offset="1" stop-color="#ff9524"/>
+            </linearGradient>
+            <linearGradient id="silver" x2="0" y2="1">
+              <stop stop-color="white"/><stop offset="1" stop-color="#d2cafa"/>
+            </linearGradient>
+            <path id="spark" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill="currentColor"/>
+          </defs>
+          <g class="cup">
+            <g stroke="#ffdc52" stroke-width="8">
+              <path d="M96 39H74Q70 78 109 82M184 39H206Q210 78 171 82"/>
+            </g>
+            <g fill="url(#gold)" stroke="#ffef93" stroke-width="2">
+              <path d="M131 97H149L152 123H128Z"/>
+              <path d="M94 29H186C182 78 171 106 140 106S98 78 94 29Z"/>
+              <rect x="89" y="22" width="102" height="12" rx="6"/>
+              <rect x="116" y="119" width="48" height="10" rx="5"/>
+            </g>
+            <path d="M111 128H169L177 148H103Z" fill="#37205e" stroke="#ad88fd" stroke-width="3"/>
+            <rect x="123" y="134" width="34" height="8" rx="2" fill="#ffd550"/>
+            <path d="M122 59v5m36-5v5m-26 8q8 10 16 0" stroke="#652a3c" stroke-width="5"/>
+            <path d="M114 71h5m42 0h5" stroke="#ff8a55" stroke-width="5"/>
+            <path d="M44 82l-7 13m188 19 11 6M65 23l-6-10" stroke="#62f8df" stroke-width="6"/>
+            <path d="M58 126l10-10m164-70 10-10M205 14l4-8" stroke="#ff9bc9" stroke-width="6"/>
+            <g color="#ffea63"><use href="#spark" x="47" y="53"/><use href="#spark" x="223" y="83"/></g>
+            <use href="#spark" x="107" y="29"/><use href="#spark" x="189" y="109"/>
+          </g>
+          <g class="cloud">
+            <path d="M55 32 32 66H49L40 94 73 54H56L69 32ZM225 32 207 63H223L214 90 246 51H229L240 32Z" fill="#ffe15a" stroke="#fff5ad" stroke-width="2"/>
+            <path d="M95 114a30 30 0 0 1-2-60 47 47 0 0 1 92-4 33 33 0 0 1 3 64Z" fill="url(#silver)" stroke="white" stroke-width="4"/>
+            <path d="M111 65l12-6m34 0 12 6m-50 8v5m42-5v5m-29 14q8-9 16 0" stroke="#503359" stroke-width="5"/>
+            <path d="M103 86h7m60 0h7" stroke="#ff98ab" stroke-width="6"/>
+            <path class="drop" d="M103 126l-6 12m29-9-5 10m30-12-8 16m33-15-5 11" stroke="#81e8ff" stroke-width="7"/>
+            <use href="#spark" x="83" y="25"/><use href="#spark" x="208" y="124"/>
+          </g>
+        </svg>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="round-summary"></p>
+        <div id="round-track" aria-hidden="true"></div>
+      </div>
       <dl>
         <div><dt>총 소요 시간</dt><dd id="elapsed"></dd></div>
         <div><dt>종료 사유</dt><dd id="reason"></dd></div>
@@ -247,6 +387,7 @@
       previewSeconds: [3, 3, 2.5, 2, 1.5],
       roundSeconds: 5,
       roundCardCounts: [9, 12, 16, 20, 25],
+      questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'],
       // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
       hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
       // round-N 폴더별 힌트 후보 [가로, 세로]
@@ -290,6 +431,10 @@
     let deadline;
     let frame;
     const artworkSets = [];
+    const names = [];
+    const characterIds = [];
+    let namesReady = false;
+    let question;
     let setOrder;
     let resetTaps = 0;
     let resetDeadline = 0;
@@ -313,7 +458,7 @@
       const loadedImage = artwork[card + 1];
       if (loadedImage) {
         const image = loadedImage.cloneNode();
-        image.alt = isTarget ? '목표 캐릭터' : '다른 캐릭터';
+        image.alt = '캐릭터';
         return image;
       }
 
@@ -329,33 +474,76 @@
       return image;
     }
 
+    async function loadName(index) {
+      try {
+        const response = await fetch(`images/round-${index + 1}/name.txt`);
+        if (!response.ok) return;
+        const name = (await response.text()).trim().normalize();
+        if (name && !/[\r\n<>\uFFFD]/.test(name)) names[index] = name;
+      } catch {
+        // 이름 파일 없이도 그림 게임은 계속할 수 있다.
+      }
+    }
+
     async function prepareArtwork() {
       if (GAME_CONFIG.useImages === false || start.disabled) return;
 
       const startLabel = start.textContent;
       start.disabled = true;
       start.textContent = '캐릭터 이미지 확인 중…';
-      await Promise.all(GAME_CONFIG.roundCardCounts.map((_, index) => loadRoundArtwork(index)));
+      const ids = GAME_CONFIG.roundCardCounts.map((_, index) => index);
+      const [samples] = await Promise.all([
+        Promise.all(ids.map(loadRoundArtwork)),
+        Promise.all(ids.map(loadName))
+      ]);
+      matchCharacters(samples);
+      namesReady = ids.every(id => names[id] && artworkSets[id]) && new Set(names).size === ids.length;
+      if (namesReady) {
+        get('cast-rule').textContent = '친구들의 이름을 기억해 두세요!';
+        get('friends').replaceChildren(...ids.map(id => {
+          const friend = document.createElement('div');
+          const image = artworkSets[id][0].cloneNode();
+          image.alt = '';
+          friend.append(image, names[id]);
+          return friend;
+        }));
+        get('friends').hidden = false;
+      }
       start.textContent = startLabel;
       start.disabled = false;
     }
 
-    // 파일명이 달라도 흰 카드에 같은 그림이 보이면 오답에서 제외한다.
-    function distinctFromTarget(target, dummies) {
+    // 오답 파일 번호는 폴더마다 다르므로 그림을 기준으로 특징점 목록을 연결한다.
+    function matchCharacters(samples) {
+      const targets = samples.map(set => set?.[0]);
+      artworkSets.forEach((set, id) => {
+        characterIds[id] = [id];
+        const alternatives = [];
+        for (let j = 1; j < set.length; j++) {
+          const sample = samples[id][j];
+          if (samePixels(targets[id], sample)) continue;
+          alternatives.push(set[j]);
+          characterIds[id].push(targets.findIndex(target => target && samePixels(target, sample)));
+        }
+        artworkSets[id] = alternatives.length ? [set[0], ...alternatives] : undefined;
+      });
+    }
+
+    function pixels(image) {
       const canvas = document.createElement('canvas');
       const size = canvas.width = canvas.height = 128;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      function pixels(image) {
-        const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
-        const w = image.naturalWidth * scale;
-        const h = image.naturalHeight * scale;
-        ctx.fillStyle = 'white';
-        ctx.fillRect(0, 0, size, size);
-        ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
-        return ctx.getImageData(0, 0, size, size).data;
-      }
-      const answer = pixels(target);
-      return dummies.filter(image => pixels(image).some((value, i) => value !== answer[i]));
+      const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * scale;
+      const h = image.naturalHeight * scale;
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+      return new Uint32Array(ctx.getImageData(0, 0, size, size).data.buffer);
+    }
+
+    function samePixels(a, b) {
+      return a.every((value, i) => value === b[i]);
     }
 
     async function loadRoundArtwork(index) {
@@ -363,8 +551,10 @@
       try {
         const target = await loadImage(directory + GAME_CONFIG.targetImage);
         const dummies = await Promise.all(GAME_CONFIG.dummyImages.map((file) => loadImage(directory + file)));
-        const alternatives = distinctFromTarget(target, dummies);
-        if (alternatives.length) artworkSets[index] = [target, ...alternatives];
+        const images = [target, ...dummies];
+        const samples = images.map(pixels);
+        artworkSets[index] = images;
+        return samples;
       } catch {
         // Keep this round in text mode when its image set is incomplete.
       }
@@ -378,15 +568,29 @@
       return items;
     }
 
-    function makeCard(card) {
+    function makeCard(card, position) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'card';
+      button.addEventListener('click', (event) => selectCard(card, event.detail === 0));
+      if (question.type === 'chooseName') {
+        button.classList.add('word');
+        button.textContent = question.options[card + 1];
+        return button;
+      }
       const art = document.createElement('span');
       art.className = 'art';
-      art.append(makeArtContent(card, artworkSets[setOrder[roundIndex]]));
+      const { setIndex, artwork } = question;
+      if (question.type === 'pieces') {
+        const id = characterIds[setIndex][card + 1];
+        const centers = GAME_CONFIG.hintCenters[id];
+        const point = card === TARGET ? question.answerPoint : pick(centers);
+        art.append(crop(artwork[card + 1], point));
+      } else {
+        art.append(makeArtContent(card, artwork));
+      }
+      if (artwork) button.setAttribute('aria-label', `보기 ${position + 1}`);
       button.append(art);
-      button.addEventListener('click', (event) => selectCard(card, event.detail === 0));
       return button;
     }
 
@@ -405,32 +609,55 @@
       frame = requestAnimationFrame(tick);
     }
 
-    function makeHint(setIndex) {
-      const image = artworkSets[setIndex]?.[0];
-      if (!image) return makeArtContent(TARGET);
+    function pick(items) {
+      return items[Math.floor(Math.random() * items.length)];
+    }
 
-      const centers = GAME_CONFIG.hintCenters[setIndex] ?? [[0.5, 0.5]];
-      const [x, y] = centers[Math.floor(Math.random() * centers.length)];
+    function crop(image, [x, y]) {
       const { naturalWidth: width, naturalHeight: height } = image;
       const size = Math.min(width, height) * (GAME_CONFIG.hintSizes[roundIndex] ?? 0.25);
       const left = Math.max(0, Math.min(width - size, width * x - size / 2));
       const top = Math.max(0, Math.min(height - size, height * y - size / 2));
       const hint = document.createElement('canvas');
-      hint.width = hint.height = 360;
+      hint.width = hint.height = 240;
       hint.setAttribute('role', 'img');
-      hint.setAttribute('aria-label', '목표 캐릭터의 일부');
+      hint.setAttribute('aria-label', '캐릭터의 일부');
       hint.getContext('2d').drawImage(image, left, top, size, size, 0, 0, hint.width, hint.height);
       return hint;
+    }
+
+    function makeQuestion(setIndex) {
+      const artwork = artworkSets[setIndex];
+      const base = { setIndex, artwork, type: 'picture', label: '그림 찾기' };
+      if (!artwork) return { ...base, prompt: '이 글자를 찾으세요.', hint: makeArtContent(TARGET) };
+      const type = GAME_CONFIG.questionTypes[roundIndex];
+      if (namesReady && type === 'findByName') {
+        return { ...base, type, label: '이름 보고 찾기', prompt: '이 이름의 캐릭터를 찾으세요!', hint: names[setIndex] };
+      }
+      if (namesReady && type === 'chooseName') {
+        const options = [names[setIndex], ...names.filter((_, id) => id !== setIndex)];
+        return { ...base, type, options, label: '이름 맞히기', prompt: '이 캐릭터의 이름은 무엇일까요?',
+          hint: makeArtContent(TARGET, artwork) };
+      }
+      const centers = GAME_CONFIG.hintCenters[setIndex] ?? [[0.5, 0.5]];
+      const point = pick(centers);
+      const hint = crop(artwork[0], point);
+      if (type === 'pieces' && centers.length > 1 &&
+          characterIds[setIndex].every(id => GAME_CONFIG.hintCenters[id]?.length)) {
+        const answerPoint = pick(centers.filter(other => other !== point));
+        return { ...base, type, hint, answerPoint, label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 찾으세요!' };
+      }
+      return { ...base, hint, prompt: '어떤 캐릭터의 일부일까요?' };
     }
 
     function showRoundPreview(moveFocus) {
       const roundLabel = `라운드 ${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
       get('preview-round').textContent = roundLabel;
-      get('round-title').textContent = roundLabel;
-      const setIndex = setOrder[roundIndex];
-      get('preview-title').textContent = artworkSets[setIndex]
-        ? '어떤 캐릭터의 일부일까요?' : '이 글자를 찾으세요.';
-      get('preview-art').replaceChildren(makeHint(setIndex));
+      question = makeQuestion(setOrder[roundIndex]);
+      get('round-title').textContent = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length} · ${question.label}`;
+      get('preview-title').textContent = question.prompt;
+      get('preview-art').classList.toggle('name', question.type === 'findByName');
+      get('preview-art').replaceChildren(question.hint);
       const countdown = get('preview-countdown');
       const previewSeconds = GAME_CONFIG.previewSeconds[roundIndex] ?? 3;
       countdown.textContent = String(previewSeconds);
@@ -453,10 +680,13 @@
     }
 
     function showRound(moveFocus) {
-      const count = GAME_CONFIG.roundCardCounts[roundIndex];
-      const columns = Math.round(Math.sqrt(count));
-      const artwork = artworkSets[setOrder[roundIndex]];
-      const dummyCount = artwork ? artwork.length - 1 : GAME_CONFIG.dummyImages.length;
+      const { artwork, options } = question;
+      const count = options?.length ?? GAME_CONFIG.roundCardCounts[roundIndex];
+      const columns = options ? 1 : Math.round(Math.sqrt(count));
+      const dummyCount = options ? count - 1 : artwork ? artwork.length - 1 : GAME_CONFIG.dummyImages.length;
+      const nameQuestion = get('name-question');
+      nameQuestion.hidden = !options;
+      if (options) nameQuestion.replaceChildren(question.hint, question.prompt);
       const dummyOrder = shuffle(Array.from({ length: dummyCount }, (_, i) => i));
       const deck = Array.from({ length: count - 1 }, (_, i) => dummyOrder[i % dummyCount]);
       deck.push(TARGET);
@@ -507,16 +737,88 @@
       } catch {
         showMessage('결과를 저장할 수 없습니다. 새로고침하면 이 결과가 사라질 수 있습니다.');
       }
-      showResult(outcome, true);
+      showResult(outcome, true, true);
     }
 
-    function showResult(value, moveFocus = false) {
+    let fireworkFrame;
+    function celebrate() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const canvas = get('fireworks');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const width = innerWidth;
+      const height = innerHeight;
+      const scale = Math.min(devicePixelRatio, 2);
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      ctx.scale(scale, scale);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      canvas.hidden = false;
+      const colors = ['#ffd441', '#42f5da', '#ff649d', '#ae92ff', '#76baff'];
+      const margin = Math.max(32, result.getBoundingClientRect().top);
+      const radius = Math.min(width * .25, margin * .85, 175);
+      const bursts = [.2, .8, .12, .5, .9, .31, .72].map((x, i) => ({
+        x: width * x, y: i === 2 || i === 4 ? height - margin * .6 : margin * (i === 3 ? .3 : .52),
+        delay: i * 370, color: colors[i % colors.length],
+        sparks: Array.from({ length: 48 }, (_, k) => {
+          const angle = Math.PI * 2 * k / 48;
+          const speed = radius * (.35 + Math.random() * .7);
+          return { dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, life: .7 + Math.random() * .5 };
+        })
+      }));
+      const startTime = performance.now();
+      function draw(now) {
+        ctx.clearRect(0, 0, width, height);
+        let active = false;
+        for (const burst of bursts) {
+          const t = (now - startTime - burst.delay) / 1000;
+          if (t > 1.2) continue;
+          active = true;
+          if (t < 0) continue;
+          burst.sparks.forEach(({ dx, dy, life }, i) => {
+            if (t >= life) return;
+            const distance = 1 - Math.exp(-3 * t);
+            const tail = 1 - Math.exp(-3 * Math.max(0, t - .055));
+            const gravity = radius * .52 * t * t;
+            ctx.globalAlpha = 1 - (t / life) ** 2;
+            ctx.strokeStyle = i % 4 ? burst.color : '#fff5c0';
+            ctx.lineWidth = i % 3 ? 2 : 3.5;
+            ctx.beginPath();
+            ctx.moveTo(burst.x + dx * tail, burst.y + dy * tail + gravity);
+            ctx.lineTo(burst.x + dx * distance, burst.y + dy * distance + gravity + 1);
+            ctx.stroke();
+          });
+        }
+        if (active) fireworkFrame = requestAnimationFrame(draw);
+        else canvas.hidden = true;
+      }
+      fireworkFrame = requestAnimationFrame(draw);
+    }
+
+    function showResult(value, moveFocus = false, fresh = false) {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(fireworkFrame);
+      get('fireworks').hidden = true;
       intro.hidden = true;
       roundPreview.hidden = true;
       game.hidden = true;
       const title = get('result-title');
-      title.textContent = value.reason === 'clear' ? '게임 클리어!' : `${value.round}라운드 탈락`;
+      const won = value.reason === 'clear';
+      document.body.dataset.outcome = won ? 'clear' : 'miss';
+      result.classList.toggle('fresh', fresh);
+      title.textContent = won ? '게임 클리어!' : `${value.round}라운드 탈락`;
+      const total = GAME_CONFIG.roundCardCounts.length;
+      const passed = won ? total : value.round - 1;
+      get('round-summary').textContent = won
+        ? '모든 문제를 맞혔어요! 축하해요!'
+        : `아쉬워요! ${total}문제 중 ${passed}개 정답`;
+      get('round-track').replaceChildren(...Array.from({ length: total }, (_, i) => {
+        const step = document.createElement('i');
+        if (i < passed) step.className = 'passed';
+        else if (i === passed) step.className = 'missed';
+        return step;
+      }));
       get('elapsed').textContent = (value.elapsedMs / 1000).toFixed(2) + '초';
       get('reason').textContent = END_REASONS[value.reason];
       const clearedAtRow = get('cleared-at-row');
@@ -527,6 +829,7 @@
         clearedAt.textContent = timeFormat.format(new Date(value.clearedAt));
       }
       result.hidden = false;
+      if (won && fresh) celebrate();
       resetTaps = 0;
       if (moveFocus) title.focus();
     }
