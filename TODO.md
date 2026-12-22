@@ -19,7 +19,8 @@
 - [무작위 출제](todo_logs/todo_log_2026-12-23.md#부분-힌트와-무작위-출제), [흰 배경과 정수 카운트다운](todo_logs/todo_log_2026-12-23.md#정수-카운트다운과-정답-중복-방지), [플레이 화면 중앙 정렬](todo_logs/todo_log_2026-12-23.md#모든-플레이-화면-중앙-정렬) 검증 완료.
 - 캐릭터 찾기! 시작 화면에서 부스명 제거. 인스타그램 ID는 비워 둠.
 - [GitHub main 푸시 및 Cloudflare Workers 프로덕션 빌드](todo_logs/todo_log_2026-12-23.md#github-main-푸시와-cloudflare-workers-프로덕션-빌드)에서 기존 배포 커밋 `96a0161`을 확인했다.
-- [시작·탈락·클리어 화면 접속 QR](todo_logs/todo_log_2026-12-23.md#시작과-결과-화면에서-게임-접속-qr-열기) 로컬 검증 완료. 현재 HTML과 이미지 합계는 289,041바이트다. 배포 후 [운영 주소](https://javascript-find-the-real-character.commontoday.workers.dev/)에서 게임과 QR을 대조하고 실제 스마트폰에서 QR 인식, 그림 표시 시점, 카드 배치와 결과 복원을 확인한다.
+- [시작·탈락·클리어 화면 접속 QR](todo_logs/todo_log_2026-12-23.md#시작과-결과-화면에서-게임-접속-qr-열기) 적용. [운영 배포 및 QR 검증](todo_logs/todo_log_2026-12-23.md#접속-qr-배포와-운영-주소-검증) 완료. [운영 주소](https://javascript-find-the-real-character.commontoday.workers.dev/)의 HTML과 이미지 7개는 배포 커밋 `9782180`과 일치하며 합계 289,041바이트다.
+- 다음 작업은 실제 스마트폰에서 QR 인식, 그림 표시 시점, 카드 배치와 결과 복원을 확인하는 것이다.
 
 ## 상세 작업 기록
 
