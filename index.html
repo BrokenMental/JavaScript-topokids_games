@@ -22,7 +22,13 @@
 
     body {
       margin: 0;
-      background: radial-gradient(ellipse at 50% 4%, #fffaf3, transparent 66%);
+      --base: white;
+      --check: #8793ab12;
+      --glow: #ffffffaa;
+      background:
+        radial-gradient(ellipse at 50% 38%, var(--glow), transparent 72%),
+        repeating-linear-gradient(90deg, var(--check) 0 16px, transparent 16px 32px),
+        repeating-linear-gradient(var(--check) 0 16px, transparent 16px 32px), var(--base);
     }
 
     main {
@@ -48,11 +54,10 @@
 
     h1, h2, p, dl { margin: 0; }
     h1, #result-title { letter-spacing: -.055em; }
-    body:has(#intro:not([hidden])), body[data-outcome] {
-      background:
-        radial-gradient(ellipse at 50% 38%, var(--glow, #fffce5), transparent 72%),
-        repeating-linear-gradient(90deg, var(--check, #63c2ab21) 0 16px, transparent 16px 32px),
-        repeating-linear-gradient(var(--check, #63c2ab21) 0 16px, transparent 16px 32px), var(--base, #e5fbef);
+    body:has(#intro:not([hidden])) {
+      --base: #e5fbef;
+      --check: #63c2ab21;
+      --glow: #fffce5;
     }
     #intro, #round-guide { --ink: #173f3a; }
     #intro {
@@ -68,14 +73,6 @@
       align-items: center;
       gap: 16px;
       text-align: center;
-    }
-    .brand { width: 100%; position: relative; }
-    .brand svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
     }
     #intro-logo {
       display: block;
@@ -131,7 +128,7 @@
       font-weight: 700;
       overflow-wrap: anywhere;
     }
-    #friends img {
+    #friends canvas {
       display: block;
       width: 100%;
       aspect-ratio: 1;
@@ -237,13 +234,10 @@
     #instructions {
       line-height: 1.65;
       font-size: clamp(.93rem, 4vw, 1.07rem);
-      white-space: pre-line;
+      text-wrap: balance;
       word-break: keep-all;
     }
     #round-timing {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
       margin: 20px auto;
       padding: 12px;
       max-width: 284px;
@@ -269,7 +263,7 @@
       margin: 0 auto 14px;
       border: 1px solid #dfd1fa;
     }
-    .art canvas { width: 100%; height: 100%; }
+    .art canvas { width: 100%; height: 100%; object-fit: contain; }
     #preview-art.name {
       width: fit-content;
       max-width: 100%;
@@ -289,8 +283,6 @@
       font-weight: 750;
       font-variant-numeric: tabular-nums;
     }
-
-    .art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
     .art span {
       padding: 5px 10px;
@@ -448,15 +440,7 @@
     <p id="instagram" hidden></p>
     <section id="intro" aria-labelledby="intro-title">
       <div>
-        <div class="brand">
-          <img id="intro-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
-          <svg viewBox="0 0 320 180" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M34 42Q35 59 50 60Q35 61 34 78Q33 61 18 60Q33 59 34 42ZM281 93Q282 107 294 108Q282 109 281 123Q280 109 268 108Q280 107 281 93Z" fill="#ffda4e" stroke="#754626" stroke-width="2"/>
-            <path d="M276 38l7-13m2 23 14-5M41 119l-12-6m6 23-12 2" stroke="#ff8871" stroke-width="6"/>
-            <circle cx="62" cy="24" r="5" fill="#64cbb1"/>
-            <circle cx="264" cy="152" r="5" fill="#64cbb1"/>
-          </svg>
-        </div>
+        <img id="intro-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
         <h1 id="intro-title">캐릭터 찾기!</h1>
       </div>
       <button type="button" class="action key" id="start">
@@ -480,20 +464,16 @@
             <small>정답이 여러 개면 하나만 눌러요!</small>
           </span>
         </p>
-        <p id="cast-rule">뒤로 갈수록 힌트 시간이 짧아져요.</p>
+        <p id="cast-rule" hidden>친구들의 이름을 기억해 두세요!</p>
         <div id="friends" hidden></div>
       </div>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
-      <h2 id="preview-title" tabindex="-1">어떤 캐릭터의 일부일까요?</h2>
+      <h2 id="preview-title" tabindex="-1"></h2>
       <div id="round-guide" hidden>
         <p id="instructions"></p>
-        <p id="round-timing">
-          <span>힌트 <strong id="hint-duration"></strong></span>
-          <span aria-hidden="true">→</span>
-          <span>선택 <strong id="choice-duration"></strong></span>
-        </p>
+        <p id="round-timing">힌트 확인 후 문제 진행 <strong id="choice-duration"></strong></p>
         <button type="button" class="action key" id="begin-round">
           <span>문제 시작
             <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
@@ -534,7 +514,7 @@
   <script>
     const GAME_CONFIG = {
       instagramId: '',
-      previewSeconds: [3, 3, 2.5, 2, 1.5],
+      previewSeconds: 3,
       roundSeconds: 5,
       roundCardCounts: [9, 12, 15, 20, 25],
       roundVarieties: [3, 4, 5, 5, 5],
@@ -627,11 +607,11 @@
       }
 
       if (characters.length >= 2) {
-        get('cast-rule').textContent = '친구들의 이름을 기억해 두세요!';
+        get('cast-rule').hidden = false;
         get('friends').replaceChildren(...characters.map(({ name, image }) => {
           const friend = document.createElement('div');
-          const portrait = image.cloneNode();
-          portrait.alt = '';
+          const portrait = drawPortrait(image, 72 * portraitScale);
+          portrait.setAttribute('aria-hidden', 'true');
           friend.append(portrait, name);
           return friend;
         }));
@@ -641,17 +621,24 @@
       start.disabled = false;
     }
 
-    function pixels(image) {
+    const portraitScale = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+    function drawPortrait(image, size = 144 * portraitScale) {
       const canvas = document.createElement('canvas');
-      const size = canvas.width = canvas.height = 128;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
       const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
       const w = image.naturalWidth * scale;
       const h = image.naturalHeight * scale;
       ctx.fillStyle = 'white';
       ctx.fillRect(0, 0, size, size);
       ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
-      return new Uint32Array(ctx.getImageData(0, 0, size, size).data.buffer);
+      return canvas;
+    }
+
+    function pixels(image) {
+      const canvas = drawPortrait(image, 128);
+      return new Uint32Array(canvas.getContext('2d').getImageData(0, 0, 128, 128).data.buffer);
     }
 
     function samePixels(a, b) {
@@ -720,7 +707,7 @@
         if (question.type === 'pieces') {
           art.append(crop(choice.image, point));
         } else {
-          art.append(choice.image.cloneNode());
+          art.append(drawPortrait(choice.image));
         }
       }
       button.append(art);
@@ -766,15 +753,17 @@
 
     function makeQuestion(target) {
       if (!target) {
-        return { type: 'text', target: '정답', label: '글자 찾기', prompt: '이 글자를 찾으세요.', hint: '정답' };
+        return { type: 'text', target: '정답', label: '글자 찾기', prompt: '힌트와 같은 글자를 선택하세요.', hint: '정답' };
       }
       const type = GAME_CONFIG.questionTypes[roundIndex];
       if (type === 'findByName') {
-        return { target, type, label: '이름 보고 찾기', prompt: '이 이름의 캐릭터를 찾으세요!', hint: target.name };
+        return { target, type, label: '이름 보고 찾기', prompt: '이름을 보고 알맞은 캐릭터를 선택하세요.', hint: target.name };
       }
       if (type === 'chooseName') {
-        return { target, type, label: '이름 맞히기', prompt: '이 캐릭터의 이름은 무엇일까요?',
-          hint: target.image.cloneNode() };
+        const hint = drawPortrait(target.image);
+        hint.setAttribute('role', 'img');
+        hint.setAttribute('aria-label', '캐릭터');
+        return { target, type, label: '이름 맞히기', prompt: '그림을 보고 캐릭터의 이름을 선택하세요.', hint };
       }
       if (type === 'pieces' && characters.every(c => c.centers.length)) {
         // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
@@ -787,41 +776,32 @@
           });
           if (answerPoints.length) {
             return { target, type, hint: crop(target.image, point), answerPoints,
-              label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 찾으세요!' };
+              label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 선택하세요.' };
           }
         }
       }
       const hint = crop(target.image, pick(target.centers) ?? [0.5, 0.5]);
-      return { target, type: 'picture', hint, label: '그림 찾기', prompt: '어떤 캐릭터의 일부일까요?' };
+      return { target, type: 'picture', hint, label: '그림 찾기', prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
     }
 
-    const instructions = {
-      picture: '캐릭터의 한 부분을 기억해요.\n그다음 전체 그림을 하나 골라요.',
-      findByName: '잠깐 나오는 이름을 기억해요.\n그 이름의 캐릭터를 하나 골라요.',
-      chooseName: '어떤 캐릭터인지 잘 봐요.\n그림이 사라지면 이름을 하나 골라요.',
-      pieces: '조각을 보고 캐릭터를 기억해요.\n그 친구의 다른 조각을 하나 골라요.',
-      text: '잠깐 나오는 글자를 기억해요.\n같은 글자를 하나 골라요.'
-    };
-
     function prepareRound(moveFocus) {
-      const previousType = question?.type;
       question = makeQuestion(targets[roundIndex]);
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
       get('preview-round').textContent = '라운드 ' + progress;
       get('round-title').textContent = progress + ' · ' + question.label;
-      question.previewSeconds = GAME_CONFIG.previewSeconds[roundIndex] ?? 3;
-      get('hint-duration').textContent = question.previewSeconds + '초';
       get('preview-art').replaceChildren();
       game.hidden = true;
+      // 설명 단계에서 모든 보기를 그려 두고 힌트가 끝나면 함께 공개한다.
+      const count = GAME_CONFIG.roundCardCounts[roundIndex];
+      const columns = question.type === 'chooseName' ? 3 : Math.round(Math.sqrt(count));
+      cards.style.setProperty('--columns', columns);
+      cards.style.setProperty('--rows', Math.ceil(count / columns));
+      cards.replaceChildren(...makeDeck(question, count).map(makeCard));
       roundPreview.hidden = false;
-      if (previousType === 'pieces' && question.type === 'pieces') {
-        showRoundPreview(moveFocus);
-        return;
-      }
       roundHint.hidden = true;
       roundGuide.hidden = false;
       get('preview-title').textContent = question.label;
-      get('instructions').textContent = instructions[question.type];
+      get('instructions').textContent = question.prompt;
       if (moveFocus) get('preview-title').focus();
     }
 
@@ -836,7 +816,7 @@
       get('preview-art').classList.toggle('name', question.type === 'findByName');
       get('preview-art').replaceChildren(question.hint);
       const countdown = get('preview-countdown');
-      const { previewSeconds } = question;
+      const { previewSeconds } = GAME_CONFIG;
       countdown.textContent = String(previewSeconds);
       if (moveFocus) get('preview-title').focus();
 
@@ -847,7 +827,7 @@
           showRound(moveFocus);
           return;
         }
-        const seconds = String(Math.min(previewSeconds, Math.ceil(remaining / 1000)));
+        const seconds = String(Math.ceil(remaining / 1000));
         if (countdown.textContent !== seconds) countdown.textContent = seconds;
         frame = requestAnimationFrame(tickPreview);
       }
@@ -855,12 +835,6 @@
     }
 
     function showRound(moveFocus) {
-      const byName = question.type === 'chooseName';
-      const count = GAME_CONFIG.roundCardCounts[roundIndex];
-      const columns = byName ? 3 : Math.round(Math.sqrt(count));
-      cards.style.setProperty('--columns', columns);
-      cards.style.setProperty('--rows', Math.ceil(count / columns));
-      cards.replaceChildren(...makeDeck(question, count).map(makeCard));
       updateTimer(ROUND_MS);
       roundPreview.hidden = true;
       game.hidden = false;
@@ -1056,7 +1030,7 @@
     });
 
     get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
-    get('choice-duration').textContent = GAME_CONFIG.roundSeconds + '초';
+    get('choice-duration').textContent = '(' + GAME_CONFIG.roundSeconds + '초)';
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.textContent = '@' + GAME_CONFIG.instagramId.replace(/^@/, '');
