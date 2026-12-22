@@ -83,7 +83,17 @@ location.reload();
 
 유지보수 시 외부 웹폰트와 JS/CSS 라이브러리를 추가하지 않습니다. 480px 이하 세로 화면의 터치 간격과 여백을 유지하고, 참여 결과와 저장된 통과 시각의 복원 동작을 보존합니다. 다시 도전하기와 공유하기 버튼은 두지 않습니다.
 
-## GitHub와 Cloudflare Pages 배포
+## 현재 배포 방식
+
+[GitHub 저장소](https://github.com/BrokenMental/JavaScript-find-the-real-character)의 `main`에 푸시하면 Cloudflare Workers Builds가 `javascript-find-the-real-character`의 프로덕션 빌드를 실행합니다. 2026-12-23에 [빌드 성공과 새 버전 생성](https://github.com/BrokenMental/JavaScript-find-the-real-character/runs/158023981590)을 확인했습니다.
+
+1. 푸시한 커밋의 GitHub 검사에서 **Workers Builds**가 성공했는지 확인합니다. 검사 상세 링크에서 Cloudflare 빌드 기록을 볼 수 있습니다.
+2. [Cloudflare Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages)에서 해당 Worker를 선택합니다. **Settings → Domains & Routes**에서 활성화된 [workers.dev 주소](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)나 연결한 도메인을 확인합니다.
+3. 공개 주소에서 최신 게임과 캐릭터가 표시되는지 확인합니다. 스마트폰에서 카드 배치와 결과 복원도 확인합니다.
+
+### 별도 Cloudflare Pages 프로젝트를 만들 경우
+
+아래 절차는 새 Pages 프로젝트를 구성할 때만 사용합니다. 기존 게임을 업데이트할 때는 위의 Workers 연결을 사용합니다.
 
 1. 프로젝트 폴더에서 `git remote -v`로 `origin`을 확인합니다. 새 로컬 저장소에서 원격을 설정할 때는 `git remote add origin https://github.com/BrokenMental/JavaScript-find-the-real-character.git`를 사용합니다. 첫 푸시에는 `git push -u origin main`을 사용합니다. [프로젝트 GitHub 저장소](https://github.com/BrokenMental/JavaScript-find-the-real-character)
 2. Cloudflare 대시보드의 **Workers & Pages → Create application**에서 Pages로 이동하고 **Import an existing Git repository**를 선택한 뒤 GitHub 저장소를 연결합니다. [Cloudflare Pages Git 연동 안내](https://developers.cloudflare.com/pages/get-started/git-integration/)
