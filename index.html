@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0ff">
   <link rel="icon" href="data:,">
-  <title>Find the Real Character</title>
+  <title>캐릭터 찾기!</title>
   <style>
     :root {
       font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
@@ -33,18 +33,15 @@
       padding: 20px clamp(14px, 5vw, 24px) max(28px, env(safe-area-inset-bottom));
     }
 
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 4px 12px;
-      margin: 0 2px 16px;
-      overflow-wrap: anywhere;
+    main:has(#intro:not([hidden])) {
+      display: grid;
+      align-content: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-block: 20px;
     }
 
-    header strong { color: var(--purple); }
-    header span { font-size: .84rem; color: var(--muted); }
+    #instagram { text-align: center; margin-bottom: 12px; color: var(--muted); overflow-wrap: anywhere; }
 
     section {
       padding: clamp(16px, 5vw, 24px);
@@ -56,8 +53,18 @@
 
     h1, h2, p, dl { margin: 0; }
     h1, #result-title { font-size: clamp(1.65rem, 7vw, 2.4rem); letter-spacing: -.055em; }
-    #intro { text-align: center; }
-    #intro p { margin: 8px 0 22px; color: var(--muted); line-height: 1.55; }
+    #intro {
+      display: grid;
+      grid-template-rows: 1fr auto 1fr;
+      justify-items: center;
+      align-items: center;
+      gap: 20px;
+      text-align: center;
+    }
+    #intro svg { display: block; margin: 0 auto 8px; color: var(--purple); }
+    #intro p { color: var(--muted); line-height: 1.7; font-size: clamp(.9rem, 4vw, 1rem); }
+    #intro strong { color: var(--purple); }
+    #start { max-width: 264px; }
 
     button {
       font: inherit;
@@ -103,12 +110,13 @@
     }
 
     #preview-art {
-      width: min(100%, 166px);
+      width: min(100%, 120px);
       aspect-ratio: 1;
       margin: 0 auto 14px;
       border: 1px solid #dfd1fa;
       background: radial-gradient(ellipse at top, #faf6ff, #e8dcff);
     }
+    #preview-art canvas { width: 100%; height: 100%; }
 
     #preview-countdown {
       color: var(--purple);
@@ -191,18 +199,25 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong id="booth"></strong>
-      <span id="instagram" hidden></span>
-    </header>
+    <p id="instagram" hidden></p>
     <section id="intro" aria-labelledby="intro-title">
-      <h1 id="intro-title" lang="en">Find the Real Character</h1>
-      <p>제한 시간 내에 목표 캐릭터를 찾아 터치하세요!</p>
+      <h1 id="intro-title">
+        <svg width="72" height="60" viewBox="0 0 72 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+          <path d="M43 39 58 54" stroke-width="9"/>
+          <circle cx="30" cy="25" r="20" fill="#eee5ff" stroke-width="4"/>
+          <path d="M23 22v3m14-3v3m-11 6q4 4 8 0" stroke-width="3"/>
+          <path d="M60 6v12m-6-6h12M9 43v8m-4-4h8" stroke="#df8a24" stroke-width="3"/>
+        </svg>
+        캐릭터 찾기!
+      </h1>
       <button type="button" class="action" id="start">게임 시작하기</button>
+      <p><strong id="preview-rule"></strong> 동안 그림의 일부를 기억하고<br>
+        <strong id="round-rule"></strong> 안에 캐릭터를 찾으세요!<br>
+        총 <span id="round-count"></span>라운드에 도전하세요.</p>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
-      <h2 id="preview-title" tabindex="-1">아래 그림과 똑같은 캐릭터를 찾으세요.</h2>
+      <h2 id="preview-title" tabindex="-1">어떤 캐릭터의 일부일까요?</h2>
       <div id="preview-art" class="art"></div>
       <p><strong id="preview-countdown"></strong>초 후 시작</p>
     </section>
@@ -227,11 +242,14 @@
   </main>
   <script>
     const GAME_CONFIG = {
-      boothName: '일러스트레이션 페어 부스',
       instagramId: '',
       previewSeconds: 3,
       roundSeconds: 5,
       roundCardCounts: [3, 4, 6, 8, 9],
+      // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
+      hintSizes: [0.50, 0.42, 0.34, 0.26, 0.18],
+      // round-N 폴더별 특징점 [가로, 세로]
+      hintCenters: [[0.36, 0.22], [0.48, 0.52], [0.43, 0.25], [0.36, 0.33], [0.5, 0.36]],
       useImages: 'auto',
       targetImage: 'target.webp',
       dummyImages: [
@@ -266,8 +284,10 @@
     let elapsedMs = 0;
     let deadline;
     let frame;
-    const roundArtwork = [];
-    let resetTaps = [];
+    const artworkSets = [];
+    let setOrder;
+    let resetTaps = 0;
+    let resetDeadline = 0;
 
     function showMessage(text) {
       const message = get('message');
@@ -320,7 +340,7 @@
       try {
         const target = await loadImage(directory + GAME_CONFIG.targetImage);
         const dummies = await Promise.all(GAME_CONFIG.dummyImages.map((file) => loadImage(directory + file)));
-        roundArtwork[index] = [target, ...dummies];
+        artworkSets[index] = [target, ...dummies];
       } catch {
         // Keep this round in text mode when its image set is incomplete.
       }
@@ -341,7 +361,7 @@
       const art = document.createElement('span');
       art.className = 'art';
       art.style.setProperty('--card-color', CARD_COLORS[index % CARD_COLORS.length]);
-      art.append(makeArtContent(card, roundArtwork[roundIndex]));
+      art.append(makeArtContent(card, artworkSets[setOrder[roundIndex]]));
       button.append(art);
       button.addEventListener('click', (event) => selectCard(card, event.detail === 0));
       return button;
@@ -362,11 +382,31 @@
       frame = requestAnimationFrame(tick);
     }
 
+    function makeHint(setIndex) {
+      const image = artworkSets[setIndex]?.[0];
+      if (!image) return makeArtContent(TARGET);
+
+      const [x, y] = GAME_CONFIG.hintCenters[setIndex] ?? [0.5, 0.5];
+      const { naturalWidth: width, naturalHeight: height } = image;
+      const size = Math.min(width, height) * (GAME_CONFIG.hintSizes[roundIndex] ?? 0.25);
+      const left = Math.max(0, Math.min(width - size, width * x - size / 2));
+      const top = Math.max(0, Math.min(height - size, height * y - size / 2));
+      const hint = document.createElement('canvas');
+      hint.width = hint.height = 360;
+      hint.setAttribute('role', 'img');
+      hint.setAttribute('aria-label', '목표 캐릭터의 일부');
+      hint.getContext('2d').drawImage(image, left, top, size, size, 0, 0, hint.width, hint.height);
+      return hint;
+    }
+
     function showRoundPreview(moveFocus) {
       const roundLabel = `라운드 ${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
       get('preview-round').textContent = roundLabel;
       get('round-title').textContent = roundLabel;
-      get('preview-art').replaceChildren(makeArtContent(TARGET, roundArtwork[roundIndex]));
+      const setIndex = setOrder[roundIndex];
+      get('preview-title').textContent = artworkSets[setIndex]
+        ? '어떤 캐릭터의 일부일까요?' : '이 글자를 찾으세요.';
+      get('preview-art').replaceChildren(makeHint(setIndex));
       const countdown = get('preview-countdown');
       countdown.textContent = String(GAME_CONFIG.previewSeconds);
       game.hidden = true;
@@ -460,6 +500,7 @@
         clearedAt.textContent = timeFormat.format(new Date(value.clearedAt));
       }
       result.hidden = false;
+      resetTaps = 0;
       if (moveFocus) title.focus();
     }
 
@@ -476,17 +517,20 @@
         return;
       }
       intro.hidden = true;
+      setOrder = shuffle(GAME_CONFIG.roundCardCounts.map((_, index) => index));
       showRoundPreview(true);
     });
 
     get('result-title').addEventListener('click', () => {
       if (result.hidden) return;
       const now = performance.now();
-      resetTaps = resetTaps.filter((tap) => now - tap <= RESET_WINDOW_MS);
-      resetTaps.push(now);
-      if (resetTaps.length < RESET_TAP_COUNT) return;
+      if (resetTaps === 0 || now > resetDeadline) {
+        resetTaps = 0;
+        resetDeadline = now + RESET_WINDOW_MS;
+      }
+      if (++resetTaps < RESET_TAP_COUNT) return;
 
-      resetTaps = [];
+      resetTaps = 0;
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch {
@@ -510,11 +554,12 @@
       if (!game.hidden && performance.now() >= deadline) finish('timeout', deadline);
     });
 
-    get('booth').textContent = GAME_CONFIG.boothName;
+    get('preview-rule').textContent = GAME_CONFIG.previewSeconds + '초';
+    get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
+    get('round-count').textContent = GAME_CONFIG.roundCardCounts.length;
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.textContent = '@' + GAME_CONFIG.instagramId.replace(/^@/, '');
-    document.title = 'Find the Real Character · ' + GAME_CONFIG.boothName;
     timer.max = ROUND_MS;
 
     try {

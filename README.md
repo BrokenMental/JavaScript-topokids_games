@@ -1,16 +1,16 @@
-# Find the Real Character
+# 캐릭터 찾기!
 
-부스에서 즐기는 5라운드 모바일 게임입니다. 목표를 3초간 보고 5초 안에 같은 카드를 고릅니다. 라운드마다 카드가 3·4·6·8·9장으로 늘고, 기록에는 찾는 시간만 합산합니다.
+캐릭터 일부를 3초간 보고 5초 안에 해당 캐릭터를 고르는 모바일 게임입니다. 시작할 때 정답 5종의 순서를 섞어 한 판에 한 번씩 출제합니다. 라운드마다 카드가 3·4·6·8·9장으로 늘고 힌트 범위는 좁아집니다. 기록에는 찾는 시간만 합산합니다.
 
 HTML·CSS·JavaScript는 `index.html` 하나에 담겨 있으며 시스템 폰트를 사용합니다.
 
 <p align="center">
   <a href="docs/readme/start.png"><img src="docs/readme/start.png" width="185" alt="시작 화면"></a>
-  <a href="docs/readme/target.png"><img src="docs/readme/target.png" width="185" alt="목표 고양이"></a>
+  <a href="docs/readme/target.png"><img src="docs/readme/target.png" width="185" alt="캐릭터 일부 힌트"></a>
   <a href="docs/readme/preview.png"><img src="docs/readme/preview.png" width="185" alt="첫 라운드 카드"></a>
 </p>
 
-첫 라운드 예시입니다. 3초 동안 기억한 고양이를 세 카드 중에서 찾으세요.
+첫 라운드 예시입니다. 힌트와 어울리는 캐릭터를 세 카드 중에서 찾으세요.
 
 ## 로컬 테스트
 
@@ -22,7 +22,7 @@ python -m http.server 8000
 
 브라우저 개발자 도구에서 세로 화면을 확인합니다. 첫 화면의 이미지 미표시, 라운드별 목표와 3초 카운트다운, 카드가 나타나는 순간에 시작하는 5초 타이머를 확인합니다. 클리어, 오답, 시간 초과를 각각 테스트하고, 클리어 결과를 새로고침해 통과 시각이 유지되는지 확인합니다. 저장된 통과 시각이 없는 이전 기록과 탈락 결과에는 통과 시각을 표시하지 않습니다.
 
-**다음 참가자 시작**은 결과 화면의 제목(‘게임 클리어!’ 또는 ‘N라운드 탈락’)을 10초 안에 10번 터치합니다. 이 브라우저의 참여 기록이 지워지고 시작 화면이 열립니다. 공용 기기에서는 결과를 확인한 뒤 이 동작을 사용합니다. 동작을 아는 참가자도 자신의 브라우저에서 초기화할 수 있습니다.
+**다음 참가자 시작**은 결과 화면의 제목(‘게임 클리어!’ 또는 ‘N라운드 탈락’)을 첫 터치부터 10초 안에 10번 터치합니다. 10초가 지나면 다음 터치를 새 1회로 셉니다. 성공하면 이 브라우저의 참여 기록이 지워지고 시작 화면이 열립니다. 공용 기기에서는 결과를 확인한 뒤 이 동작을 사용합니다. 동작을 아는 참가자도 자신의 브라우저에서 초기화할 수 있습니다.
 
 **개발자 도구로 초기화**하려면 해당 주소의 콘솔에서 아래 코드를 실행합니다. 참여 기록은 브라우저 프로필과 사이트 주소(origin)별로 저장됩니다.
 
@@ -31,13 +31,15 @@ localStorage.removeItem('illustration-fair-game-result-v1');
 location.reload();
 ```
 
-## 부스 정보와 이미지
+## 게임 설정과 이미지
 
-`index.html`의 `GAME_CONFIG`에서 부스명(`boothName`), 인스타그램 ID(`instagramId`), 목표 미리보기 시간(`previewSeconds`), 라운드 제한 시간(`roundSeconds`), 카드 수(`roundCardCounts`)를 수정할 수 있습니다. 인스타그램 ID를 비우면 화면에서 숨깁니다.
+`index.html`의 `GAME_CONFIG`에서 인스타그램 ID(`instagramId`), 목표 미리보기 시간(`previewSeconds`), 라운드 제한 시간(`roundSeconds`), 카드 수(`roundCardCounts`)를 수정할 수 있습니다. 인스타그램 ID를 비우면 화면에서 숨깁니다.
+
+`hintCenters`는 폴더 번호 순서로 지정한 힌트 중심입니다. 왼쪽 위를 기준으로 가로와 세로 위치를 각각 0~1로 입력합니다. 그림을 교체하면 마지막 단계에서도 눈이나 방울 같은 특징이 보이는지 확인합니다. `hintSizes`는 실제 진행 순서에 따라 정사각형 힌트 한 변을 원본의 짧은 변 대비 50%, 42%, 34%, 26%, 18%로 줄입니다.
 
 각 폴더에 목표 캐릭터 한 장과 오답 이미지 네 장을 넣습니다. 파일명은 모든 폴더에서 같고, `target.webp`의 캐릭터는 라운드마다 다르게 준비합니다.
 
-| 라운드 | 폴더 | 정답 | 오답 |
+| 세트 | 폴더 | 정답 | 오답 |
 | --- | --- | --- | --- |
 | 1 | [images/round-1](images/round-1/) | `target.webp` | `dummy1.webp`, `dummy2.webp`, `dummy3.webp`, `dummy4.webp` |
 | 2 | [images/round-2](images/round-2/) | `target.webp` | `dummy1.webp`, `dummy2.webp`, `dummy3.webp`, `dummy4.webp` |
