@@ -54,8 +54,8 @@
         repeating-linear-gradient(90deg, var(--check, #63c2ab21) 0 16px, transparent 16px 32px),
         repeating-linear-gradient(var(--check, #63c2ab21) 0 16px, transparent 16px 32px), var(--base, #e5fbef);
     }
+    #intro, #round-guide { --ink: #173f3a; }
     #intro {
-      --ink: #173f3a;
       display: grid;
       color: var(--ink);
       background: linear-gradient(white 50%, #f2fff9 50%);
@@ -219,6 +219,41 @@
 
     #round-preview { text-align: center; }
     #preview-round { color: var(--purple); font-weight: 700; }
+    #round-preview:has(#round-guide:not([hidden])) {
+      padding-block: 26px;
+      background: linear-gradient(white 52%, #f9f6ff);
+    }
+    #round-preview:has(#round-guide:not([hidden])) #preview-round {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 20px;
+      background: #efe9ff;
+      font-size: .92rem;
+    }
+    #round-preview:has(#round-guide:not([hidden])) #preview-title {
+      margin: 12px 0 10px;
+      font-size: clamp(1.45rem, 6vw, 1.85rem);
+    }
+    #instructions {
+      line-height: 1.65;
+      font-size: clamp(.93rem, 4vw, 1.07rem);
+      white-space: pre-line;
+      word-break: keep-all;
+    }
+    #round-timing {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 20px auto;
+      padding: 12px;
+      max-width: 284px;
+      border-radius: 14px;
+      background: #efe9ff;
+      color: var(--purple);
+      font-weight: 650;
+    }
+    #round-timing strong { font-weight: 850; }
+    #begin-round { margin: auto; }
 
     #preview-title {
       margin: 8px 0 16px;
@@ -321,8 +356,6 @@
     }
     .card .art { border-radius: 10px; }
     .card .art span { padding: 3px; white-space: nowrap; }
-    #name-question { text-align: center; font-weight: 700; margin-bottom: 14px; }
-    #name-question img { display: block; height: clamp(72px, 16dvh, 120px); margin: 0 auto 10px; }
     .card.word {
       --rim: #645e7b;
       --side: #d4cfe5;
@@ -454,8 +487,25 @@
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
       <h2 id="preview-title" tabindex="-1">어떤 캐릭터의 일부일까요?</h2>
-      <div id="preview-art" class="art"></div>
-      <p><strong id="preview-countdown"></strong>초 후 시작</p>
+      <div id="round-guide" hidden>
+        <p id="instructions"></p>
+        <p id="round-timing">
+          <span>힌트 <strong id="hint-duration"></strong></span>
+          <span aria-hidden="true">→</span>
+          <span>선택 <strong id="choice-duration"></strong></span>
+        </p>
+        <button type="button" class="action key" id="begin-round">
+          <span>문제 시작
+            <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10h17m-7-7 7 7-7 7"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+      <div id="round-hint" hidden>
+        <div id="preview-art" class="art"></div>
+        <p><strong id="preview-countdown"></strong>초 후 보기 공개</p>
+      </div>
     </section>
     <section id="game" aria-labelledby="round-title" hidden>
       <div class="round-header">
@@ -463,7 +513,6 @@
         <span id="seconds" aria-hidden="true"></span>
       </div>
       <progress id="timer" aria-label="라운드 남은 시간"></progress>
-      <div id="name-question" hidden></div>
       <div id="cards"></div>
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
@@ -495,11 +544,11 @@
       useImages: 'auto',
       // 키는 images 아래의 폴더명 겸 표시 이름, 값은 힌트 후보 [가로, 세로]
       characters: {
-        '쵸리': [[0.34, 0.21], [0.50, 0.28], [0.39, 0.63]],
-        '방울이': [[0.48, 0.52], [0.32, 0.16], [0.79, 0.34]],
-        '꾸리': [[0.65, 0.20], [0.43, 0.25], [0.23, 0.59]],
-        '그리미': [[0.36, 0.33], [0.32, 0.17], [0.76, 0.34]],
-        '두루뭉': [[0.50, 0.13], [0.30, 0.34], [0.38, 0.90]]
+        '쵸리': [[0.50, 0.23], [0.36, 0.64], [0.78, 0.62]],
+        '방울이': [[0.44, 0.56], [0.32, 0.16], [0.82, 0.34]],
+        '꾸리': [[0.70, 0.20], [0.31, 0.25], [0.23, 0.64]],
+        '그리미': [[0.36, 0.33], [0.78, 0.86], [0.76, 0.34]],
+        '두루뭉': [[0.60, 0.13], [0.22, 0.34], [0.38, 0.90]]
       }
     };
 
@@ -514,6 +563,8 @@
     const get = (id) => document.getElementById(id);
     const intro = get('intro');
     const roundPreview = get('round-preview');
+    const roundGuide = get('round-guide');
+    const roundHint = get('round-hint');
     const game = get('game');
     const result = get('result');
     const start = get('start');
@@ -625,44 +676,7 @@
       key.addEventListener('lostpointercapture', () => key.classList.remove('pressed'), { once: true });
     });
 
-    let audioContext;
-    let keySound;
-
-    function createKeySound(context) {
-      const rate = context.sampleRate;
-      const buffer = context.createBuffer(1, Math.ceil(rate * .08), rate);
-      const samples = buffer.getChannelData(0);
-      // 스위치가 닿는 소리와 키가 바닥에 닿는 소리를 조금 어긋나게 겹친다.
-      function strike(delay, frequency, level) {
-        for (let i = Math.round(rate * delay); i < samples.length; i++) {
-          const t = i / rate - delay;
-          const phase = 2 * Math.PI * frequency * t;
-          const noise = (Math.random() * 2 - 1) * Math.exp(-520 * t);
-          const body = Math.sin(phase) + .42 * Math.sin(phase * 2.36);
-          samples[i] += level * (noise + body * Math.exp(-105 * t));
-        }
-      }
-      strike(0, 1240, .14);
-      strike(.014, 425, .23);
-      return buffer;
-    }
-
-    async function playKeyClick() {
-      if (!window.AudioContext) return;
-      try {
-        audioContext ??= new AudioContext({ latencyHint: 'interactive' });
-        if (audioContext.state !== 'running') await audioContext.resume();
-        keySound ??= createKeySound(audioContext);
-        const source = audioContext.createBufferSource();
-        source.buffer = keySound;
-        source.connect(audioContext.destination);
-        source.start();
-      } catch {
-        // 소리 재생이 제한된 환경에서도 게임은 계속 진행한다.
-      }
-    }
-
-    function makeDeck({ type, target, hintPoint }, count) {
+    function makeDeck({ type, target, answerPoints }, count) {
       const others = type === 'text' ? ['오답'] : characters.filter(c => c !== target);
       const varieties = Math.min(count, GAME_CONFIG.roundVarieties[roundIndex] ?? characters.length);
       // 나누어떨어지지 않을 때 추가 한 장을 받을 캐릭터도 무작위로 정한다.
@@ -670,7 +684,7 @@
       let points;
       if (type === 'pieces') {
         // 정답과 오답 모두 같은 수의 부위를 섞고 힌트로 보여 준 부위는 제외한다.
-        points = pool.map(c => shuffle(c.centers.filter(p => c !== target || p !== hintPoint)));
+        points = pool.map(c => shuffle([...(c === target ? answerPoints : c.centers)]));
         const limit = Math.min(2, ...points.map(list => list.length));
         points = points.map(list => list.slice(0, limit));
       }
@@ -732,11 +746,16 @@
       return items[Math.floor(Math.random() * items.length)];
     }
 
-    function crop(image, [x, y]) {
+    function cropBounds(image, [x, y]) {
       const { naturalWidth: width, naturalHeight: height } = image;
-      const size = Math.min(width, height) * (GAME_CONFIG.hintSizes[roundIndex] ?? 0.25);
-      const left = Math.max(0, Math.min(width - size, width * x - size / 2));
-      const top = Math.max(0, Math.min(height - size, height * y - size / 2));
+      const size = Math.round(Math.min(width, height) * (GAME_CONFIG.hintSizes[roundIndex] ?? 0.25));
+      const left = Math.max(0, Math.min(width - size, Math.round(width * x - size / 2)));
+      const top = Math.max(0, Math.min(height - size, Math.round(height * y - size / 2)));
+      return { left, top, size };
+    }
+
+    function crop(image, point) {
+      const { left, top, size } = cropBounds(image, point);
       const hint = document.createElement('canvas');
       hint.width = hint.height = 240;
       hint.setAttribute('role', 'img');
@@ -757,27 +776,68 @@
         return { target, type, label: '이름 맞히기', prompt: '이 캐릭터의 이름은 무엇일까요?',
           hint: target.image.cloneNode() };
       }
-      const point = pick(target.centers) ?? [0.5, 0.5];
-      const hint = crop(target.image, point);
-      if (type === 'pieces' && target.centers.length > 1 && characters.every(c => c.centers.length)) {
-        return { target, type, hint, hintPoint: point, label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 찾으세요!' };
+      if (type === 'pieces' && characters.every(c => c.centers.length)) {
+        // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
+        for (const point of shuffle([...target.centers])) {
+          const hintArea = cropBounds(target.image, point);
+          const answerPoints = target.centers.filter(other => {
+            const area = cropBounds(target.image, other);
+            return Math.abs(area.left - hintArea.left) >= area.size ||
+              Math.abs(area.top - hintArea.top) >= area.size;
+          });
+          if (answerPoints.length) {
+            return { target, type, hint: crop(target.image, point), answerPoints,
+              label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 찾으세요!' };
+          }
+        }
       }
+      const hint = crop(target.image, pick(target.centers) ?? [0.5, 0.5]);
       return { target, type: 'picture', hint, label: '그림 찾기', prompt: '어떤 캐릭터의 일부일까요?' };
     }
 
-    function showRoundPreview(moveFocus) {
-      const roundLabel = `라운드 ${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
-      get('preview-round').textContent = roundLabel;
+    const instructions = {
+      picture: '캐릭터의 한 부분을 기억해요.\n그다음 전체 그림을 하나 골라요.',
+      findByName: '잠깐 나오는 이름을 기억해요.\n그 이름의 캐릭터를 하나 골라요.',
+      chooseName: '어떤 캐릭터인지 잘 봐요.\n그림이 사라지면 이름을 하나 골라요.',
+      pieces: '조각을 보고 캐릭터를 기억해요.\n그 친구의 다른 조각을 하나 골라요.',
+      text: '잠깐 나오는 글자를 기억해요.\n같은 글자를 하나 골라요.'
+    };
+
+    function prepareRound(moveFocus) {
+      const previousType = question?.type;
       question = makeQuestion(targets[roundIndex]);
-      get('round-title').textContent = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length} · ${question.label}`;
+      const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
+      get('preview-round').textContent = '라운드 ' + progress;
+      get('round-title').textContent = progress + ' · ' + question.label;
+      question.previewSeconds = GAME_CONFIG.previewSeconds[roundIndex] ?? 3;
+      get('hint-duration').textContent = question.previewSeconds + '초';
+      get('preview-art').replaceChildren();
+      game.hidden = true;
+      roundPreview.hidden = false;
+      if (previousType === 'pieces' && question.type === 'pieces') {
+        showRoundPreview(moveFocus);
+        return;
+      }
+      roundHint.hidden = true;
+      roundGuide.hidden = false;
+      get('preview-title').textContent = question.label;
+      get('instructions').textContent = instructions[question.type];
+      if (moveFocus) get('preview-title').focus();
+    }
+
+    get('begin-round').addEventListener('click', event => {
+      if (!roundPreview.hidden && !roundGuide.hidden) showRoundPreview(event.detail === 0);
+    });
+
+    function showRoundPreview(moveFocus) {
+      roundGuide.hidden = true;
+      roundHint.hidden = false;
       get('preview-title').textContent = question.prompt;
       get('preview-art').classList.toggle('name', question.type === 'findByName');
       get('preview-art').replaceChildren(question.hint);
       const countdown = get('preview-countdown');
-      const previewSeconds = GAME_CONFIG.previewSeconds[roundIndex] ?? 3;
+      const { previewSeconds } = question;
       countdown.textContent = String(previewSeconds);
-      game.hidden = true;
-      roundPreview.hidden = false;
       if (moveFocus) get('preview-title').focus();
 
       const previewDeadline = performance.now() + previewSeconds * 1000;
@@ -798,9 +858,6 @@
       const byName = question.type === 'chooseName';
       const count = GAME_CONFIG.roundCardCounts[roundIndex];
       const columns = byName ? 3 : Math.round(Math.sqrt(count));
-      const nameQuestion = get('name-question');
-      nameQuestion.hidden = !byName;
-      if (byName) nameQuestion.replaceChildren(question.hint, question.prompt);
       cards.style.setProperty('--columns', columns);
       cards.style.setProperty('--rows', Math.ceil(count / columns));
       cards.replaceChildren(...makeDeck(question, count).map(makeCard));
@@ -820,7 +877,6 @@
         finish('timeout', deadline);
         return;
       }
-      playKeyClick();
       if (!correct) {
         finish('wrong', now);
         return;
@@ -833,7 +889,7 @@
       cancelAnimationFrame(frame);
       elapsedMs += now - roundStartedAt;
       roundIndex++;
-      showRoundPreview(moveFocus);
+      prepareRound(moveFocus);
     }
 
     function finish(reason, now) {
@@ -958,13 +1014,12 @@
         showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
         return;
       }
-      playKeyClick();
       intro.hidden = true;
       const rounds = GAME_CONFIG.roundCardCounts.length;
       const pool = characters.length >= 2 ? [...characters] : [];
       while (pool.length < rounds) pool.push(null);
       targets = shuffle(pool).slice(0, rounds);
-      showRoundPreview(true);
+      prepareRound(true);
     });
 
     get('result-title').addEventListener('click', () => {
@@ -1001,6 +1056,7 @@
     });
 
     get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
+    get('choice-duration').textContent = GAME_CONFIG.roundSeconds + '초';
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.textContent = '@' + GAME_CONFIG.instagramId.replace(/^@/, '');
