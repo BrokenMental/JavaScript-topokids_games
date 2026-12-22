@@ -90,14 +90,26 @@
       font-size: clamp(2rem, 9vw, 2.7rem);
       font-weight: 900;
       line-height: 1.23;
-      -webkit-text-stroke: .035em;
-      text-shadow: 0 3px 0 #b4eed5;
+      color: var(--ink);
     }
-    #intro-title span { color: #e34d42; text-shadow: 0 3px 0 #ffcf9a; }
     #intro p { line-height: 1.6; font-size: clamp(.87rem, 3.9vw, 1.04rem); }
-    #intro strong { color: #00634c; background: linear-gradient(transparent 56%, #ffe67a 56%); }
+    #intro .rule {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 8px;
+      border: 1px solid #f2d297;
+      border-radius: 15px;
+      background: #fff8df;
+      text-align: left;
+      font-weight: 650;
+      line-height: 1.4;
+    }
+    .rule svg { width: 38px; flex-shrink: 0; }
+    #round-rule { color: #b63d21; font-size: 1.25em; font-weight: 900; }
     #cast-rule {
-      margin-top: clamp(12px, 3dvh, 24px);
+      margin-top: clamp(10px, 2dvh, 18px);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -132,43 +144,68 @@
     }
 
     button {
+      --rim: #645e7b;
+      --side: #d4cfe5;
+      --front: #b1acc7;
+      --depth: 4px;
+      --inset: 3px;
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      appearance: none;
+      border: 1px solid var(--rim);
+      border-radius: 10px;
+      background: linear-gradient(to bottom, #ffffff85, transparent 28%), var(--side);
+      box-shadow: inset 0 calc(-1 * var(--depth)) var(--front), 0 2px 0 var(--rim);
+      padding: 1px var(--inset) var(--depth);
       font: inherit;
       cursor: pointer;
       touch-action: manipulation;
-      -webkit-tap-highlight-color: #5338a424;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button > span {
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      background: white;
+      box-shadow: 0 1px 0 #3b30542b, inset 0 1px white;
+      pointer-events: none;
+    }
+    button:is(:active, .pressed):enabled {
+      box-shadow: inset 0 2px 3px #23194640;
+    }
+    button:is(:active, .pressed):enabled > span {
+      transform: translateY(calc(var(--depth) - 1px));
+      filter: brightness(.96);
     }
 
     :focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
 
     .action {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
+      --rim: var(--ink);
+      --side: #ffcf50;
+      --front: #e9a233;
+      --depth: 8px;
+      --inset: 6px;
       width: 100%;
       max-width: 284px;
-      min-height: 56px;
-      padding: 10px 14px;
-      border: 2px solid var(--ink);
-      border-radius: 30px;
-      background: linear-gradient(#ffe679, #ffca39);
-      box-shadow: inset 0 3px #fff4b7, 0 5px var(--ink);
+      min-height: 60px;
+      padding-top: 3px;
+      border-width: 2px;
+      border-radius: 14px;
       color: var(--ink);
       font-size: 1.18rem;
       font-weight: 850;
       letter-spacing: -.03em;
     }
-    .action::before {
-      content: "";
-      width: 14px;
-      height: 16px;
-      background: currentColor;
-      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    .action > span {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      border-radius: 9px;
+      background: #ffe47a;
+      box-shadow: inset 0 2px #fff6bf, 0 1px 0 1px #b47421;
     }
-    .action:active:not(:disabled) {
-      transform: translateY(3px);
-      box-shadow: inset 0 3px #fff4b7, 0 2px var(--ink);
-    }
+    .action svg { width: 24px; }
     .action:disabled { opacity: .6; cursor: default; }
 
     .art {
@@ -266,27 +303,21 @@
     }
 
     .card {
-      display: grid;
-      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       width: 100%;
       min-width: 0;
       aspect-ratio: 1;
       min-height: 44px;
       max-height: max(44px, calc((100dvh - 180px) / var(--rows)));
-      padding: 2px;
-      border: 1px solid var(--line);
-      border-radius: 13px;
-      background: white;
       color: inherit;
     }
 
-    .card:active { border-color: var(--purple); }
-    .card .art { border-radius: 10px; }
+    .card .art { border-radius: 7px; }
     .card .art span { padding: 3px; white-space: nowrap; }
     #name-question { text-align: center; font-weight: 700; margin-bottom: 14px; }
     #name-question img { display: block; height: clamp(72px, 16dvh, 120px); margin: 0 auto 10px; }
     .card.word {
-      place-items: center;
+      --inset: 5px;
+      --depth: 5px;
       aspect-ratio: auto;
       min-height: clamp(44px, 7dvh, 54px);
       font-size: 1.05rem;
@@ -294,7 +325,6 @@
       color: var(--purple);
       overflow-wrap: anywhere;
     }
-    .card.word:active { background: #eee5ff; }
 
     body[data-outcome] {
       --sky: #391c52;
@@ -389,11 +419,27 @@
             <circle cx="264" cy="152" r="5" fill="#64cbb1"/>
           </svg>
         </div>
-        <h1 id="intro-title">캐릭터 찾기<span>!</span></h1>
+        <h1 id="intro-title">캐릭터 찾기!</h1>
       </div>
-      <button type="button" class="action" id="start">게임 시작하기</button>
+      <button type="button" class="action" id="start">
+        <span><span id="start-label">게임 시작하기</span>
+          <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 3v9H3m6-6-6 6 6 6"/>
+          </svg>
+        </span>
+      </button>
       <div id="cast">
-        <p>힌트를 보고 <strong id="round-rule"></strong> 안에 정답을 고르세요!</p>
+        <p class="rule">
+          <svg viewBox="0 0 44 48" aria-hidden="true" fill="none" stroke="#173f3a" stroke-width="2.4" stroke-linecap="round">
+            <path d="M22 5v5m12 4 4-5M6 9l4 5"/>
+            <rect x="16" y="1.5" width="12" height="5" rx="2" fill="#ffca39"/>
+            <circle cx="22" cy="27" r="18.5" fill="#ff9277"/>
+            <circle cx="22" cy="27" r="14" fill="white"/>
+            <path d="M22 16v11l7 4"/>
+            <circle cx="22" cy="27" r="2.4" fill="#173f3a" stroke="none"/>
+          </svg>
+          <span>힌트를 보고<br><strong id="round-rule"></strong> 안에 정답을 고르세요!</span>
+        </p>
         <p id="cast-rule">뒤로 갈수록 힌트 시간이 짧아져요.</p>
         <div id="friends" hidden></div>
       </div>
@@ -518,9 +564,10 @@
     async function prepareArtwork() {
       if (GAME_CONFIG.useImages === false || start.disabled) return;
 
-      const startLabel = start.textContent;
+      const startLabel = get('start-label');
+      const readyText = startLabel.textContent;
       start.disabled = true;
-      start.textContent = '캐릭터 이미지 확인 중…';
+      startLabel.textContent = '준비 중…';
       const entries = Object.entries(GAME_CONFIG.characters);
       const loaded = await Promise.all(entries.map(loadCharacter));
       const samples = [];
@@ -544,7 +591,7 @@
         }));
         get('friends').hidden = false;
       }
-      start.textContent = startLabel;
+      startLabel.textContent = readyText;
       start.disabled = false;
     }
 
@@ -573,6 +620,53 @@
       return items;
     }
 
+    // 터치에서는 :active가 손을 뗀 뒤에만 적용되는 브라우저도 있다.
+    document.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || !event.isPrimary) return;
+      const key = event.target.closest('button:enabled');
+      if (!key) return;
+      key.setPointerCapture(event.pointerId);
+      key.classList.add('pressed');
+      key.addEventListener('lostpointercapture', () => key.classList.remove('pressed'), { once: true });
+    });
+
+    let audioContext;
+    let keySound;
+
+    function createKeySound(context) {
+      const rate = context.sampleRate;
+      const buffer = context.createBuffer(1, Math.ceil(rate * .08), rate);
+      const samples = buffer.getChannelData(0);
+      // 스위치가 닿는 소리와 키가 바닥에 닿는 소리를 조금 어긋나게 겹친다.
+      function strike(delay, frequency, level) {
+        for (let i = Math.round(rate * delay); i < samples.length; i++) {
+          const t = i / rate - delay;
+          const phase = 2 * Math.PI * frequency * t;
+          const noise = (Math.random() * 2 - 1) * Math.exp(-520 * t);
+          const body = Math.sin(phase) + .42 * Math.sin(phase * 2.36);
+          samples[i] += level * (noise + body * Math.exp(-105 * t));
+        }
+      }
+      strike(0, 1240, .14);
+      strike(.014, 425, .23);
+      return buffer;
+    }
+
+    async function playKeyClick() {
+      if (!window.AudioContext) return;
+      try {
+        audioContext ??= new AudioContext({ latencyHint: 'interactive' });
+        if (audioContext.state !== 'running') await audioContext.resume();
+        keySound ??= createKeySound(audioContext);
+        const source = audioContext.createBufferSource();
+        source.buffer = keySound;
+        source.connect(audioContext.destination);
+        source.start();
+      } catch {
+        // 소리 재생이 제한된 환경에서도 게임은 계속 진행한다.
+      }
+    }
+
     function makeCard(choice, position) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -581,7 +675,9 @@
       button.addEventListener('click', event => selectCard(correct, event.detail === 0));
       if (question.type === 'chooseName') {
         button.classList.add('word');
-        button.textContent = choice.name;
+        const label = document.createElement('span');
+        label.textContent = choice.name;
+        button.append(label);
         return button;
       }
       const art = document.createElement('span');
@@ -715,6 +811,7 @@
         finish('timeout', deadline);
         return;
       }
+      playKeyClick();
       if (!correct) {
         finish('wrong', now);
         return;
@@ -852,6 +949,7 @@
         showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
         return;
       }
+      playKeyClick();
       intro.hidden = true;
       const rounds = GAME_CONFIG.roundCardCounts.length;
       const pool = characters.length >= 2 ? [...characters] : [];
