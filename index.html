@@ -154,7 +154,7 @@
       -webkit-tap-highlight-color: transparent;
     }
     button > span { pointer-events: none; }
-    .qr-open, #qr-close {
+    #qr-open, #qr-close {
       position: absolute;
       top: 9px;
       right: 9px;
@@ -169,7 +169,7 @@
       box-shadow: 0 2px 0 #173f3a24;
       font-weight: 850;
     }
-    .qr-open:active, #qr-close:active { background: #dbf9ee; transform: translateY(1px); }
+    #qr-open:active, #qr-close:active { background: #dbf9ee; transform: translateY(1px); }
     #qr-dialog {
       width: min(360px, 94vw);
       max-width: none;
@@ -468,7 +468,8 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    #round-summary { font-size: .94rem; font-weight: 650; }
+    #round-summary { font-size: .94rem; font-weight: 650; line-height: 1.5; word-break: keep-all; text-wrap: balance; }
+    #round-summary strong { display: block; margin-top: 6px; color: #ffed96; font-size: 1.12em; }
     #round-track { display: flex; gap: 6px; width: 64%; margin: 14px auto 0; }
     #round-track i { height: 7px; flex: 1; border-radius: 6px; background: #ffdf62; box-shadow: 0 0 8px #ffcc3788; }
     dl { display: grid; gap: 12px; padding: 18px clamp(16px, 6vw, 32px) 22px; }
@@ -573,7 +574,7 @@
       #intro .rule { padding: 2px; line-height: 1.2; }
       #cast-rule, #friends { margin-top: 3px; }
       #friends canvas { margin-bottom: 2px; }
-      #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; padding-right: 54px; }
+      #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; }
       #result #result-logo { grid-row: 1 / 4; margin: 0 6px 0 0; height: 54px; }
       #result-title { font-size: 1.28rem; margin: 0; }
       #round-summary { font-size: .77rem; }
@@ -592,7 +593,7 @@
       #round-preview, #game { justify-self: center; width: min(100%, 440px); }
       #result { display: grid; grid-template-columns: 42% 1fr; }
       #result .banner { grid-row: 1 / 3; align-content: center; }
-      #result dl { align-self: center; padding-inline: 10px; padding-top: 56px; }
+      #result dl { align-self: center; padding-inline: 10px; }
       #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
       #result-title { font-size: 1.45rem; }
       #round-summary { font-size: .82rem; }
@@ -642,7 +643,7 @@
         <p id="cast-rule" hidden>친구들의 이름을 기억해 두세요!</p>
         <div id="friends" hidden></div>
       </div>
-      <button type="button" class="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
+      <button type="button" id="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
@@ -675,7 +676,10 @@
       <div class="banner">
         <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
         <h2 id="result-title" tabindex="-1"></h2>
-        <p id="round-summary"></p>
+        <p id="round-summary">
+          모든 문제를 맞혔어요! 축하해요!
+          <strong>플레이 해주셔서 감사해요! 상품을 받아가세요!</strong>
+        </p>
         <div id="round-track" aria-hidden="true"></div>
       </div>
       <dl>
@@ -694,7 +698,6 @@
           <div id="review-choice" class="art"></div>
         </figure>
       </div>
-      <button type="button" class="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
     </section>
     <p id="message" role="status" hidden></p>
     <noscript>게임을 시작하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
@@ -739,9 +742,7 @@
     });
     const get = (id) => document.getElementById(id);
     const qrDialog = get('qr-dialog');
-    document.querySelectorAll('.qr-open').forEach(button => {
-      button.addEventListener('click', () => qrDialog.showModal());
-    });
+    get('qr-open').addEventListener('click', () => qrDialog.showModal());
     get('qr-close').addEventListener('click', () => qrDialog.close());
     qrDialog.addEventListener('click', event => {
       if (event.target === qrDialog) qrDialog.close();
@@ -1195,6 +1196,7 @@
     }
 
     function showResult(value, moveFocus = false, fresh = false) {
+      qrDialog.close();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(fireworkFrame);
       get('fireworks').hidden = true;
@@ -1210,7 +1212,6 @@
       get('round-summary').hidden = !won;
       get('round-track').hidden = !won;
       if (won) {
-        get('round-summary').textContent = '모든 문제를 맞혔어요! 축하해요!';
         get('round-track').replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
       }
       get('elapsed').textContent = (value.elapsedMs / 1000).toFixed(2) + '초';
