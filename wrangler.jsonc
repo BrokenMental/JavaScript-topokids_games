@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "game-db",
-      "database_id": "REPLACE_WITH_GAME_DB_ID"
+      "database_id": "c529fee1-4d1f-46a4-b685-84f630483dcc"
     }
   ]
 }
