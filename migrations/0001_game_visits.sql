@@ -1,19 +1,49 @@
+CREATE TABLE IF NOT EXISTS game_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  ip_salt TEXT NOT NULL
+);
+INSERT OR IGNORE INTO game_settings (id, ip_salt) VALUES (1, lower(hex(randomblob(32))));
+
+CREATE TABLE IF NOT EXISTS ip_activity (
+  network TEXT PRIMARY KEY NOT NULL,
+  window_start INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  visits INTEGER NOT NULL DEFAULT 0,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  blocked INTEGER NOT NULL DEFAULT 0 CHECK (blocked IN (0, 1))
+);
+
 CREATE TABLE IF NOT EXISTS game_visits (
   visit_no INTEGER PRIMARY KEY AUTOINCREMENT,
-  visit_key TEXT NOT NULL UNIQUE CHECK (length(visit_key) = 36),
-  visited_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  result TEXT NOT NULL DEFAULT 'pending'
-    CHECK (result IN ('pending', 'clear', 'wrong', 'timeout')),
+  code TEXT NOT NULL UNIQUE CHECK (length(code) = 6 AND code NOT GLOB '*[^0-9]*'),
+  issue_key TEXT NOT NULL UNIQUE,
+  issued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  retry_of INTEGER UNIQUE REFERENCES game_visits(visit_no),
+  visit_key TEXT UNIQUE CHECK (length(visit_key) = 36),
+  network TEXT,
+  visited_at TEXT,
+  result TEXT NOT NULL DEFAULT 'unused'
+    CHECK (result IN ('unused', 'pending', 'clear', 'wrong', 'timeout')),
   round_no INTEGER,
   elapsed_ms INTEGER,
   finished_at TEXT,
+  prize_at TEXT,
+  CHECK (prize_at IS NULL OR result = 'clear'),
   CHECK (
-    (result = 'pending' AND round_no IS NULL AND elapsed_ms IS NULL AND finished_at IS NULL)
+    (result = 'unused' AND visit_key IS NULL AND visited_at IS NULL AND network IS NULL)
+    OR (result <> 'unused' AND visit_key IS NOT NULL AND visited_at IS NOT NULL AND network IS NOT NULL)
+  ),
+  CHECK (
+    (result IN ('unused', 'pending') AND round_no IS NULL AND elapsed_ms IS NULL AND finished_at IS NULL)
     OR
-    (result <> 'pending' AND typeof(round_no) = 'integer' AND round_no BETWEEN 1 AND 5
+    (result IN ('clear', 'wrong', 'timeout') AND typeof(round_no) = 'integer' AND round_no BETWEEN 1 AND 5
       AND (result <> 'clear' OR round_no = 5)
       AND typeof(elapsed_ms) = 'integer' AND elapsed_ms BETWEEN 0 AND round_no * 5000
       AND (result <> 'timeout' OR elapsed_ms >= 5000)
       AND finished_at IS NOT NULL)
   )
 );
+CREATE INDEX IF NOT EXISTS visits_by_result ON game_visits(result, visit_no);
+CREATE INDEX IF NOT EXISTS visits_by_network ON game_visits(network, visit_no);
+CREATE INDEX IF NOT EXISTS recent_networks ON ip_activity(blocked, window_start);
