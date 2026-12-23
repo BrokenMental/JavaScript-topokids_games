@@ -60,6 +60,72 @@ test('최초 설정 키 확인과 동시 등록, 재설정 금지, 동일 출처
   assert.equal((await login()).status, 503);
 });
 
+test('D1 복구 키로만 관리자 차단을 풀고 모든 세션과 이전 키를 폐기한다', async t => {
+  const { db, send, admin, login, issue } = await setup(t);
+  const readKey = () => db.prepare('SELECT recovery_key FROM admission_settings').get().recovery_key;
+  const recoveryKey = readKey();
+  const proof = randomProof();
+  const recover = (key = recoveryKey, from = origin) => send('/admin', {
+    action: 'recover', recoveryKey: key, salt: uuid().replaceAll('-', ''), proof
+  }, '', from);
+  await issue();
+  const other = (await login()).cookie.split(';')[0];
+  assert.ok(!JSON.stringify(await admin('list')).includes(recoveryKey));
+  assert.ok(!JSON.stringify(await send('/admin', { action: 'auth' })).includes(recoveryKey));
+  for (let i = 0; i < 5; i++) await login(randomProof());
+  assert.equal((await admin('list')).status, 403);
+  assert.equal((await recover('0'.repeat(48))).status, 403);
+  assert.equal((await recover(recoveryKey, 'https://other.example')).status, 403);
+  assert.equal((await login()).status, 403);
+  db.exec("INSERT INTO admin_attempts VALUES ('other',5,1)");
+  const results = await Promise.all([recover(), recover()]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 403]);
+  assert.notEqual(readKey(), recoveryKey);
+  assert.equal((await recover()).status, 403);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM admin_sessions').get().n, 0);
+  assert.equal(db.prepare('SELECT network FROM admin_attempts').get().network, 'other');
+  assert.equal((await admin('list')).status, 401);
+  assert.equal((await send('/admin', { action: 'list' }, other)).status, 401);
+  assert.equal((await login()).status, 401);
+  const token = (await login(proof)).cookie.split(';')[0];
+  assert.equal((await send('/admin', { action: 'list' }, token)).total, 1);
+});
+
+test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기존 결과와 발급 코드를 보존한다', async t => {
+  const { db, send, admin, issue, start, finish } = await setup(t);
+  const direct = key => send('/api/start', { key, direct: true });
+  const key = uuid();
+  const ticket = await issue();
+  const enable = { enabled: true, confirmed: true };
+  assert.equal((await admin('list')).directEntry, false);
+  assert.equal((await send('/admin', { action: 'directEntry', ...enable })).status, 401);
+  assert.equal((await admin('directEntry', { enabled: true })).status, 400);
+  assert.equal((await direct(key)).status, 428);
+  assert.equal((await admin('directEntry', enable)).directEntry, true);
+  assert.equal((await direct(key)).visitNo, 2);
+  assert.equal((await direct(key)).visitNo, 2);
+  const row = db.prepare('SELECT network FROM game_visits WHERE visit_no=2').get();
+  await admin('block', { ...row, blocked: true });
+  assert.equal((await direct(uuid())).status, 403);
+  await admin('block', { ...row, blocked: false });
+  const lost = uuid();
+  assert.equal((await direct(lost)).visitNo, 3);
+  assert.equal((await admin('directEntry', { enabled: false })).directEntry, false);
+  assert.equal((await direct(uuid())).status, 428);
+  assert.equal((await finish(key, success)).visitNo, 2);
+  assert.equal((await finish(lost, wrong)).visitNo, 3);
+  assert.equal((await admin('prize', { no: 2 })).status, 200);
+  const list = await admin('list', { filter: 'direct' });
+  assert.equal(list.directEntry, false);
+  assert.equal(list.total, 2);
+  assert.equal(list.directCount, 2);
+  assert.ok(list.rows.every(r => r.code === null && r.visited_at && r.finished_at));
+  assert.equal(list.stats.unused, 1);
+  assert.equal(list.stats.total, 3);
+  assert.equal((await start(ticket.code)).visitNo, 1);
+  assert.equal((await issue(3)).visit_no, 4);
+});
+
 test('세션 쿠키 보호, 로그아웃, 만료와 비밀번호 초기화', async t => {
   const { send, db, login, register } = await setup(t, false);
   const { cookie } = await register();

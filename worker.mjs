@@ -61,6 +61,28 @@ async function login(db, owner, network, body, now) {
   return insert.results.length ? sessionResponse(token) : reply(403);
 }
 
+// 로고 터치는 입력창만 연다. 복구 권한은 D1에서 확인한 일회용 키로 검증한다.
+async function recover(db, network, owner, { recoveryKey, salt, proof }) {
+  if (!owner.password_hash || typeof recoveryKey !== 'string' || !/^[a-f0-9]{48}$/.test(recoveryKey)
+    || typeof salt !== 'string' || !/^[a-f0-9]{32}$/.test(salt) || salt === owner.salt
+    || typeof proof !== 'string' || !/^[0-9a-f]{64}$/.test(proof)) return reply(400);
+  const settings = await db.prepare('SELECT recovery_key FROM admission_settings WHERE id=1').first();
+  if (!settings || !crypto.subtle.timingSafeEqual(utf8.encode(recoveryKey), utf8.encode(settings.recovery_key)))
+    return reply(403);
+  const hash = hex(new Uint8Array(await digest(proof)));
+  // 같은 키로 동시에 요청해도 한 번만 반영되도록 트랜잭션 안에서 다시 검사한다.
+  const valid = 'EXISTS (SELECT 1 FROM admission_settings WHERE id=1 AND recovery_key=?)';
+  const [changed] = await db.batch([
+    db.prepare(`UPDATE admin_owner SET salt=?, password_hash=?, setup_key=NULL
+      WHERE id=1 AND ${valid} RETURNING id`).bind(salt, hash, recoveryKey),
+    db.prepare(`DELETE FROM admin_sessions WHERE ${valid}`).bind(recoveryKey),
+    db.prepare(`DELETE FROM admin_attempts WHERE network=? AND ${valid}`).bind(network, recoveryKey),
+    db.prepare(`UPDATE admission_settings SET recovery_key=lower(hex(randomblob(24)))
+      WHERE id=1 AND recovery_key=?`).bind(recoveryKey)
+  ]);
+  return reply(changed.results.length ? 200 : 403);
+}
+
 async function handleAdmin(request, { DB }, body) {
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return reply(503);
@@ -69,6 +91,7 @@ async function handleAdmin(request, { DB }, body) {
   const owner = await DB.prepare(`SELECT o.salt, o.setup_key, o.password_hash, a.attempts
     FROM admin_owner o LEFT JOIN admin_attempts a ON a.network=? WHERE o.id=1`).bind(network).first();
   if (!owner) return reply(503);
+  if (body.action === 'recover') return recover(DB, network, owner, body);
   if (owner.attempts >= 5 && body.action !== 'logout') return reply(403);
   if (body.action === 'auth') return reply(200, { setup: !!owner.setup_key, salt: owner.salt });
   if (body.action === 'login' || body.action === 'setup') return login(DB, owner, network, body, now);
@@ -120,6 +143,25 @@ async function activity(db, network, attempt) {
 // 발급과 만료 모두 D1의 UTC 시각을 사용한다. 결과 제출에는 입장 기한을 적용하지 않는다.
 const codeLifetime = 300;
 const cutoff = `datetime('now', '-${codeLifetime} seconds')`;
+
+async function startDirect(db, key, network) {
+  // 직전 상태 조회 후 운영자가 모드를 껐거나 IP를 차단했을 수도 있다.
+  const row = await db.prepare(`
+    INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result)
+    SELECT 'direct:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending'
+    FROM admission_settings WHERE id=1 AND direct_entry=1
+      AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
+      AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?2 AND blocked=1)
+    ON CONFLICT DO NOTHING RETURNING visit_no
+  `).bind(key, network).first();
+  if (row) return reply(200, { visitNo: row.visit_no });
+  const same = await db.prepare(`SELECT visit_no FROM game_visits v
+    WHERE visit_key=? AND code IS NULL AND result='pending'
+      AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of=v.visit_no)
+      AND EXISTS (SELECT 1 FROM admission_settings WHERE id=1 AND direct_entry=1)
+      AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=? AND blocked=1)`).bind(key, network).first();
+  return same ? reply(200, { visitNo: same.visit_no }) : reply(428);
+}
 
 async function start(db, body, network) {
   const { key, code } = body;
@@ -217,7 +259,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     pending: "v.result = 'pending' AND c.visit_no IS NULL",
     clear: "v.result = 'clear'", lost: "v.result IN ('wrong','timeout')",
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
-    retry: 'v.retry_of IS NOT NULL'
+    retry: 'v.retry_of IS NOT NULL', direct: 'v.code IS NULL'
   };
   if (!positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
     || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
@@ -229,6 +271,8 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
   const now = Math.floor(Date.now() / 1000);
   const statements = [
     db.prepare(`SELECT count(*) AS total, count(v.finished_at) AS finished,
+      count(*) - count(v.code) AS direct,
+      (SELECT direct_entry FROM admission_settings WHERE id=1) AS direct_entry,
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE v.result IN ('wrong','timeout')) AS lost,
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
@@ -248,14 +292,24 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const stats = totals.results[0];
-  return reply(200, { stats, rows: rows.results, alerts: alerts.results,
+  const { direct_entry, direct, ...stats } = totals.results[0];
+  return reply(200, { stats, directEntry: direct_entry === 1, directCount: direct, rows: rows.results, alerts: alerts.results,
     total: count?.results[0].n ?? (filter === 'unused' ? stats.unused : stats.total), pageSize });
 }
 
 async function admin(db, body) {
   switch (body.action) {
     case 'list': return dashboard(db, body);
+    case 'directEntry': {
+      if (typeof body.enabled !== 'boolean' || (body.enabled && body.confirmed !== true)) return reply(400);
+      if (body.enabled) {
+        const columns = await db.prepare('PRAGMA table_info(game_visits)').all();
+        if (columns.results.find(c => c.name === 'code')?.notnull !== 0) return reply(412);
+      }
+      const row = await db.prepare('UPDATE admission_settings SET direct_entry=? WHERE id=1 RETURNING direct_entry')
+        .bind(Number(body.enabled)).first();
+      return row ? reply(200, { directEntry: row.direct_entry === 1 }) : reply(503);
+    }
     case 'issue': return issue(db, body);
     case 'prize': {
       if (!positive(body.no)) return reply(400);
@@ -303,7 +357,12 @@ async function handle(request, env) {
   }
 
   const attempt = route === '/api/start';
-  if (attempt && (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code))) return reply(400);
+  const direct = attempt && body.direct === true && body.code === undefined;
+  if (attempt && !direct && (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code))) return reply(400);
+  if (direct) {
+    const mode = await env.DB.prepare('SELECT direct_entry FROM admission_settings WHERE id=1').first();
+    if (mode?.direct_entry !== 1) return reply(428);
+  }
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return reply(503);
   const network = await networkId(env.DB, ip);
@@ -311,6 +370,7 @@ async function handle(request, env) {
     const state = await env.DB.prepare('SELECT blocked FROM ip_activity WHERE network = ?').bind(network).first();
     return reply(state?.blocked ? 403 : 429);
   }
+  if (direct) return startDirect(env.DB, body.key, network);
   return attempt ? start(env.DB, body, network) : reply(200);
 }
 

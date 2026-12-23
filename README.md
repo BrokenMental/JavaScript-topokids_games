@@ -8,6 +8,8 @@
 
 화면과 게임 로직은 `index.html` 하나에 담겨 있으며 시스템 폰트를 사용합니다. [관리자](#cloudflare-d1-참여-기록-준비)가 6자리 참가 코드를 한 번에 1~100개 발급합니다. 참가자는 발급 후 5분 안에 코드를 입력하고 게임을 시작하세요. [Worker](worker.mjs)가 D1에서 유효 시간과 사용 여부를 확인하고 통과와 탈락을 기록합니다.
 
+코드 배부가 어려울 때는 관리자가 **코드 없이 입장**을 켜고 확인창에서 승인하세요. 기본값은 OFF입니다. ON이면 참가자는 게임 페이지에서 **게임 시작하기**만 누르면 됩니다. 다른 브라우저로 반복 참여할 수 있으므로 사용 후 직접 끄세요. 설정은 로그아웃 후에도 유지됩니다.
+
 <p align="center">
   <a href="docs/readme/start.png"><img src="docs/readme/start.png" width="175" alt="시작 화면"></a>
   <a href="docs/readme/guide.png"><img src="docs/readme/guide.png" width="175" alt="문제 설명과 문제 시작 버튼"></a>
@@ -60,6 +62,7 @@ python -m http.server 8000
 
 ```js
 sessionStorage.removeItem('illustration-fair-game-result-v1-visit');
+sessionStorage.removeItem('illustration-fair-game-result-v1-visit-direct');
 localStorage.removeItem('illustration-fair-game-result-v1');
 location.reload();
 ```
@@ -98,15 +101,17 @@ location.reload();
 
 **[관리자 설정과 현장 운영 순서](docs/knowledge/booth-admin.md)** 문서에서 D1과 Worker 설정을 순서대로 확인하세요.
 
-1. 이미 만든 [D1](https://dash.cloudflare.com/?to=/:account/workers/d1)의 `game-db`에서 Database ID를 [Wrangler 설정](wrangler.jsonc)과 대조합니다. D1 Console에서 [현재 SQL 전체](migrations/0001_game_visits.sql)를 실행하고 `SELECT COUNT(*) FROM game_visits;`가 새 DB에서 0인지 확인합니다. 기존 참가 코드 발급용 DB도 같은 SQL을 다시 실행해 관리자용 테이블 세 개를 추가합니다. 예전 자동 접속 방식의 SQL을 먼저 실행하면 안 됩니다.
+1. 이미 만든 [D1](https://dash.cloudflare.com/?to=/:account/workers/d1)의 `game-db`에서 Database ID를 [Wrangler 설정](wrangler.jsonc)과 대조합니다. 빈 DB에서는 D1 Console에서 [현재 SQL 전체](migrations/0001_game_visits.sql)를 실행하고 `SELECT COUNT(*) FROM game_visits;`가 0인지 확인합니다. 이전에 테이블을 만들었다면 먼저 [기존 참가 기록 이전](docs/knowledge/booth-admin.md#기존-참가-기록-이전)을 확인하세요.
 2. D1 콘솔에서 `SELECT setup_key FROM admin_owner WHERE id = 1;`로 최초 설정 키를 확인합니다. 코드 배포 후 `/admin`에서 [최초 키와 5자 비밀번호](docs/readme/setup.png)를 입력합니다. 이후 [비밀번호만 입력](docs/readme/login.png)합니다. 세션은 8시간 유효하며 연속 5회 인증에 실패하면 해당 IP의 관리자 접근이 차단됩니다. [수동 해제와 복구 절차](docs/knowledge/booth-admin.md)를 참고하세요.
 3. Worker의 Settings → Build에서 저장소, 브랜치 `main`과 루트 설정을 쓰는 배포 명령 `npx wrangler deploy`를 확인합니다. [정적 배포 범위](.assetsignore)는 HTML과 게임 이미지로 제한합니다. 푸시와 운영 검증은 요청이 있을 때 진행합니다.
+
+비밀번호를 잊었다면 **`/admin`의 로고를 10초 안에 20번** 누르세요. 로그인 차단 화면에서도 가능합니다. [초기화 창](docs/readme/recovery.png)에 D1 콘솔의 `SELECT recovery_key FROM admission_settings WHERE id = 1;` 결과와 새 비밀번호 5자를 입력합니다. 로컬 시험 서버에서는 실행한 터미널에 `recovery`를 입력하세요. 성공하면 복구 키가 교체되고 모든 관리자 세션이 종료됩니다.
 
 [참가 코드 입력 화면](docs/readme/code.png) · [부스 관리 화면](docs/readme/admin.png) · [미사용 상태 필터](docs/readme/unused.png) (로컬 시험 데이터)
 
 ![부스 관리 화면에서 코드 발급, 통계, 반복 접속 경고와 참여 내역 확인](docs/readme/admin.png)
 
-접속 번호는 미사용과 재도전을 포함한 발급 순번입니다. 시작 화면을 열면 IP별 접속 횟수만 집계합니다. 운영 주소와 로컬 8787번 서버에서만 코드 확인과 기록을 사용합니다. 주소 변경 시 `GAME_CONFIG.recordVisits`와 QR을 함께 갱신하세요. 라운드 수나 제한 시간을 바꾸면 Worker와 DB 제약 조건도 확인하세요.
+접속 번호는 미사용과 재도전을 포함한 코드 발급 및 코드 없는 입장의 공통 순번입니다. 시작 화면을 열면 IP별 접속 횟수만 집계합니다. 운영 주소와 로컬 8787번 서버에서만 코드 확인과 기록을 사용합니다. 주소 변경 시 `GAME_CONFIG.recordVisits`와 QR을 함께 갱신하세요. 라운드 수나 제한 시간을 바꾸면 Worker와 DB 제약 조건도 확인하세요.
 
 Node.js 24에서 `node --test --test-isolation=none test/worker.test.mjs`로 메모리 SQLite, 관리자 세션과 Worker를 검사할 수 있습니다. 실제 계정에 연결하지 않습니다.
 
@@ -122,7 +127,7 @@ Workers Free 기준 계정의 다른 프로젝트와 일일 사용량을 공유�
 
 100개를 일괄 발급하면 한 번의 발급 요청에서 한 INSERT로 100행을 저장합니다. [D1 사용량](https://developers.cloudflare.com/d1/platform/pricing/)에는 인덱스 갱신도 포함됩니다. 화면 갱신은 별도 요청입니다. 만료 여부는 기존 발급 시각으로 계산하므로 만료 때 일괄 쓰기가 발생하지 않습니다.
 
-참가자 한 명은 보통 첫 화면, 코드 사용, 결과 저장 때 API를 한 번씩 호출합니다. 코드 발급, 관리자 조회와 재시도도 고려하세요. 관리 화면이 보이면 30초마다 전체 통계를 다시 읽고 표시 중인 코드가 만료될 때도 갱신합니다. 1,000건을 유지한 채 한 시간 동안 열어 두면 30초 주기 통계 집계에만 약 12만 행을 읽습니다. 사용하지 않을 때는 로그아웃하세요. 한도 초과나 장애로 서버에 연결할 수 없으면 신규 발급·코드 확인·지급 처리가 중단됩니다. 이미 시작한 게임은 로컬에서 마칠 수 있습니다. 미전송 결과는 복구 후 같은 브라우저에서 새로고침하세요.
+참가자 한 명은 보통 첫 화면, 입장 방식 확인, 코드 사용, 결과 저장에 API를 4회 호출합니다. 코드 없이 입장하면 3회입니다. 코드 발급, 관리자 조회와 재시도도 고려하세요. 관리 화면이 보이면 30초마다 전체 통계를 다시 읽고 표시 중인 코드가 만료될 때도 갱신합니다. 1,000건을 유지한 채 한 시간 동안 열어 두면 30초 주기 통계 집계에만 약 12만 행을 읽습니다. 사용하지 않을 때는 로그아웃하세요. 한도 초과나 장애로 서버에 연결할 수 없으면 코드 없는 입장을 포함한 신규 참여·발급·지급·비밀번호 복구가 중단됩니다. 이미 시작한 게임은 로컬에서 마칠 수 있습니다. 미전송 결과는 복구 후 같은 브라우저에서 새로고침하세요.
 
 ## 게임 접속 QR
 

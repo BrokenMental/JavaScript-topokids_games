@@ -609,13 +609,13 @@
     @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
 
     #message { margin: 14px 2px 0; color: #8b2b46; font-size: .9rem; }
-    #code-dialog {
+    #code-dialog, #recovery-dialog {
       width: min(360px, 94vw); max-width: none; max-height: 94dvh;
       padding: 22px; color: #173f3a; border: 2px solid; border-radius: 24px;
     }
-    #code-dialog::backdrop { background: #0b1727ac; }
-    #code-dialog h2 { font-size: 1.3rem; margin-bottom: 6px; }
-    #code-dialog p, #code-dialog small { font-size: .86rem; line-height: 1.5; word-break: keep-all; }
+    dialog::backdrop { background: #0b1727ac; }
+    dialog h2 { font-size: 1.3rem; margin-bottom: 6px; }
+    dialog p, dialog small { font-size: .86rem; line-height: 1.5; word-break: keep-all; }
     #entry-code {
       display: block; width: 100%; padding: 12px 0 12px .28em; text-align: center;
       margin: 16px auto 10px; font: 800 1.85rem system-ui; letter-spacing: .28em;
@@ -637,7 +637,7 @@
       min-height: 100dvh; display: grid; place-items: center; padding: 18px;
       color: #173e37; background: radial-gradient(ellipse at top, #dbf3e8, transparent 65%);
     }
-    #admin-login > div, #login-fields {
+    #admin-login > div, #login-fields, #recovery-form {
       display: grid; gap: 12px;
     }
     #admin-login > div {
@@ -646,16 +646,19 @@
       border: 1px solid #dce6e2; box-shadow: 0 16px 48px #164c3610;
     }
     #admin-login img { justify-self: center; }
+    .admin-logo { touch-action: manipulation; user-select: none; -webkit-touch-callout: none; cursor: pointer; }
     #admin-login h1 { margin: 0 0 12px; text-align: center; font-size: 1.45rem; letter-spacing: -.05em; }
-    #admin-login label { font-size: .92rem; font-weight: 700; }
-    #admin-login :is(input, button) {
+    #admin-login label, #recovery-form label { font-size: .92rem; font-weight: 700; }
+    :is(#admin-login, #recovery-form) :is(input, button) {
       min-width: 0; width: 100%; font: inherit; padding: 13px;
       border: 1px solid #b6ccc4; border-radius: 12px;
     }
-    #admin-login button { background: #146556; color: white; font-weight: 750; place-items: center; }
-    #admin-login button:disabled { opacity: .55; }
-    #login-note { margin: 0; font-size: .9rem; color: #9a1632; line-height: 1.5; }
-    #login-note:empty { display: none; }
+    :is(#admin-login, #recovery-form) button { background: #146556; color: white; font-weight: 750; place-items: center; }
+    :is(#admin-login, #recovery-form) button:disabled { opacity: .55; }
+    #recovery-form > div { display: flex; gap: 8px; }
+    #recovery-form #cancel-recovery { background: #eaf3ee; color: #173f3a; }
+    #login-note, #recovery-note { margin: 0; font-size: .9rem; color: #9a1632; line-height: 1.5; }
+    #login-note:empty, #recovery-note:empty { display: none; }
     #admin {
       --green: #146556; --soft: #59716b; --edge: #dce6e2;
       padding: 24px clamp(12px, 3vw, 36px) 40px; max-width: 1400px; margin: auto;
@@ -679,6 +682,9 @@
     #admin button:hover:not(:disabled) { box-shadow: 0 0 0 2px #21927355; }
     #admin .primary, #admin [type=submit] { background: var(--green); color: white; border-color: var(--green); }
     #admin .danger { color: #9f2638; border-color: #edbdba; }
+    #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--edge); border-radius: 14px; }
+    #entry-mode.enabled { background: #fff6dc; border-color: #e5bd61; }
+    #admin #direct-entry[aria-checked=true] { background: #943412; border-color: #943412; color: white; }
     .desk { display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px; margin: 22px 0; }
     .issue-panel, #totals, .ledger, #warnings { border-radius: 18px; background: white; border: 1px solid var(--edge); }
     .issue-panel {
@@ -747,7 +753,7 @@
 <body>
   <form id="admin-login" method="post" hidden>
     <div>
-      <img src="/images/topokids-v1.webp" width="104" height="74" alt="토포키즈">
+      <img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp" width="104" height="74" alt="토포키즈">
       <h1 id="login-title">부스 관리자 로그인</h1>
       <div id="login-fields">
         <label for="setup-key" hidden>최초 설정 키</label>
@@ -763,7 +769,7 @@
   </form>
   <div id="admin" hidden>
     <header class="bar">
-      <div class="brand"><img src="/images/topokids-v1.webp" width="68" height="48" alt="토포키즈"><h1>부스 관리</h1></div>
+      <div class="brand"><img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp" width="68" height="48" alt="토포키즈"><h1>부스 관리</h1></div>
       <div class="bar-tools"><span id="checked-at" role="status"></span><button id="reload-data">새로고침</button>
         <button id="logout" type="button">로그아웃</button></div>
     </header>
@@ -778,10 +784,14 @@
       </div>
       <div id="totals" aria-label="참여 통계"></div>
     </div>
+    <div id="entry-mode" class="bar">
+      <div><strong id="mode-note"></strong><small id="direct-count"></small></div>
+      <button id="direct-entry" role="switch" aria-label="코드 없이 입장" aria-checked="false">코드 없이 입장 OFF</button>
+    </div>
     <p id="admin-note" role="alert" hidden></p>
     <details id="warnings" hidden>
       <summary id="warning-label"></summary>
-      <p>5분 동안 접속 또는 코드 입력이 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
+      <p>5분 동안 접속 또는 입장 시도가 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
       <div id="warning-list"></div>
     </details>
     <div class="ledger">
@@ -795,13 +805,14 @@
             <option value="pending">진행 중</option><option value="clear">클리어</option>
             <option value="lost">탈락</option><option value="due">지급 대기</option>
             <option value="paid">지급 완료</option><option value="retry">재도전</option>
+            <option value="direct">코드 없이 입장</option>
           </select>
           <button type="submit">검색</button><button type="reset">초기화</button>
         </form>
       </div>
       <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
-        <table aria-label="발급 번호 내림차순">
+        <table aria-label="접속 번호 내림차순">
           <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시각</th><th>종료 시각</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 · 재도전</th></tr></thead>
           <tbody id="entries"></tbody>
         </table>
@@ -904,6 +915,20 @@
     <p id="message" role="status" hidden></p>
     <noscript>게임을 시작하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
   </main>
+  <dialog id="recovery-dialog" aria-labelledby="recovery-heading">
+    <form id="recovery-form" method="post">
+      <h2 id="recovery-heading">관리자 비밀번호 초기화</h2>
+      <p>D1에서 확인한 일회용 복구 키를 입력하세요. 변경하면 모든 관리자 기기에서 다시 로그인해야 합니다.</p>
+      <label for="recovery-key">복구 키</label>
+      <input id="recovery-key" type="password" autocomplete="off" required>
+      <label for="new-password">새 비밀번호 5자</label>
+      <input id="new-password" type="password" autocomplete="new-password" required>
+      <label for="repeat-password">새 비밀번호 확인</label>
+      <input id="repeat-password" type="password" autocomplete="new-password" required>
+      <p id="recovery-note" role="alert"></p>
+      <div><button id="cancel-recovery" type="button">취소</button><button type="submit">변경하기</button></div>
+    </form>
+  </dialog>
   <dialog id="code-dialog" aria-labelledby="code-heading">
     <form id="code-form">
       <h2 id="code-heading">참가 코드 입력</h2>
@@ -949,6 +974,7 @@
 
     const STORAGE_KEY = 'illustration-fair-game-result-v1';
     const VISIT_KEY = STORAGE_KEY + '-visit';
+    const DIRECT_KEY = VISIT_KEY + '-direct';
     const RESET_TAP_COUNT = 10;
     const RESET_WINDOW_MS = 10_000;
     const ROUND_MS = GAME_CONFIG.roundSeconds * 1000;
@@ -1024,6 +1050,38 @@
       get('entry-error').textContent = '';
       get('entry-code').value = '';
       codeDialog.showModal();
+    }
+
+    async function checkEntry() {
+      start.disabled = true;
+      const label = get('start-label');
+      const ready = label.textContent;
+      label.textContent = '입장 확인 중…';
+      showMessage('');
+      try {
+        // 응답이 끊겼을 때 같은 탭의 재시도에만 동일한 번호를 사용한다.
+        const key = sessionStorage.getItem(DIRECT_KEY) || crypto.randomUUID();
+        sessionStorage.setItem(DIRECT_KEY, key);
+        const answer = await postData('/api/start', { key, direct: true });
+        if (readResult()) return;
+        if (answer.error === 428) {
+          sessionStorage.removeItem(DIRECT_KEY);
+          openCode();
+        } else if (Number.isSafeInteger(answer.visitNo) && answer.visitNo > 0) {
+          sessionStorage.removeItem(DIRECT_KEY);
+          sessionStorage.removeItem(VISIT_KEY);
+          visitKey = key;
+          play();
+        } else {
+          showMessage(answer.error === 403 ? '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.'
+            : answer.error === 429 ? '5분 후 다시 시도해 주세요.' : '입장을 확인하지 못했어요. 다시 시도해 주세요.');
+        }
+      } catch {
+        showMessage('브라우저의 사이트 저장 설정을 확인해 주세요.');
+      } finally {
+        label.textContent = ready;
+        start.disabled = false;
+      }
     }
 
     codeDialog.addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
@@ -1565,7 +1623,7 @@
         showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
         return;
       }
-      if (GAME_CONFIG.recordVisits) openCode();
+      if (GAME_CONFIG.recordVisits) checkEntry();
       else play();
     });
 
@@ -1595,6 +1653,7 @@
       resetTaps = 0;
       try {
         sessionStorage.removeItem(VISIT_KEY);
+        sessionStorage.removeItem(DIRECT_KEY);
         localStorage.removeItem(STORAGE_KEY);
       } catch {
         showMessage('참여 기록을 초기화할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
@@ -1646,6 +1705,66 @@
       const setupKey = get('setup-key');
       const confirmPassword = get('confirm-password');
       const passwordLength = 5;
+      const recovery = get('recovery-dialog');
+      const recoveryForm = get('recovery-form');
+      const recoveryNote = get('recovery-note');
+      for (const logo of document.querySelectorAll('.admin-logo')) {
+        let taps = [];
+        logo.onclick = () => {
+          if (busy || recovery.open || logo.closest('[hidden]')) return;
+          const now = performance.now();
+          taps = taps.filter(time => now - time <= 10000);
+          taps.push(now);
+          if (taps.length < 20) return;
+          taps = [];
+          recoveryNote.textContent = '';
+          recovery.showModal();
+        };
+        logo.onkeydown = event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (!event.repeat) logo.click();
+          }
+        };
+      }
+      get('cancel-recovery').onclick = () => recovery.close();
+      recovery.oncancel = event => { if (busy) event.preventDefault(); };
+      recovery.onclose = () => recoveryForm.reset();
+      recoveryForm.onsubmit = async event => {
+        event.preventDefault();
+        if (busy || !recovery.open) return;
+        const value = get('new-password').value;
+        const recoveryKey = get('recovery-key').value.trim();
+        if (!value.trim() || Array.from(value).length !== passwordLength) {
+          recoveryNote.textContent = '새 비밀번호는 공백만 사용하지 않고 5자로 입력하세요.';
+          return;
+        }
+        if (value !== get('repeat-password').value) {
+          recoveryNote.textContent = '새 비밀번호가 일치하지 않습니다.';
+          return;
+        }
+        busy = recoveryForm.inert = true;
+        recoveryNote.textContent = '복구 키를 확인하고 있습니다.';
+        try {
+          const salt = crypto.randomUUID().replaceAll('-', '');
+          const proof = await passwordProof(value, salt);
+          const response = await postData('/admin', { action: 'recover', recoveryKey, salt, proof });
+          if (response.error) {
+            recoveryNote.textContent = [400, 403].includes(response.error)
+              ? 'D1에서 현재 복구 키와 최초 등록 여부를 확인하세요.'
+              : '변경 여부를 확인하지 못했습니다. 연결과 D1 설정을 확인하세요.';
+            return;
+          }
+          recovery.close();
+          alert('비밀번호가 변경됐습니다. 새 비밀번호로 로그인하세요.');
+          location.reload();
+        } catch {
+          recoveryNote.textContent = '보안 연결과 브라우저 설정을 확인하세요.';
+        } finally {
+          busy = recoveryForm.inert = false;
+          get('recovery-key').value = '';
+        }
+      };
       async function showLogin(message = '', blocked = false) {
         if (!desk.hidden) {
           desk.hidden = true;
@@ -1737,13 +1856,29 @@
         get('admin-note').hidden = !text;
       }
       function failure(error) {
+        if (error === 412) return '기존 DB의 참가 코드 열을 최신 구조로 이전한 뒤 다시 시도하세요.';
         if (error === 403) return '관리자 권한을 확인한 뒤 다시 로그인하세요.';
         if (error === 409) return '이미 처리됐거나 상태가 바뀌었습니다. 내역을 다시 확인하세요.';
         return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
       }
+      const directEntry = get('direct-entry');
+      directEntry.onclick = () => {
+        const enabled = directEntry.getAttribute('aria-checked') !== 'true';
+        if (enabled && !confirm('게임 주소를 아는 누구나 참가 코드 없이 시작할 수 있습니다. 직접 끌 때까지 유지됩니다. 켤까요?')) return;
+        change({ action: 'directEntry', enabled, confirmed: enabled });
+      };
+      function renderMode(enabled) {
+        directEntry.disabled = false;
+        directEntry.setAttribute('aria-checked', String(enabled));
+        directEntry.textContent = '코드 없이 입장 ' + (enabled ? 'ON' : 'OFF');
+        get('entry-mode').classList.toggle('enabled', enabled);
+        get('mode-note').textContent = enabled ? '누구나 코드 없이 시작할 수 있습니다. 종료하려면 스위치를 끄세요.' : '게임을 시작하려면 참가 코드가 필요합니다.';
+      }
       function render(data) {
         const s = data.stats;
-        const totals = [['전체 발급', s.total], ['미사용', s.unused], ['참여 완료', s.finished],
+        renderMode(data.directEntry);
+        get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
+        const totals = [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
           ['클리어', s.cleared], ['탈락', s.lost], ['지급 완료', s.paid]];
         get('totals').replaceChildren(...totals.map(([label, value]) => {
           const box = el('div');
@@ -1758,7 +1893,7 @@
           const box = el('div');
           const info = el('div');
           info.append(el('b', (item.blocked ? '차단 중 · ' : '') + item.network.slice(0, 10)),
-            el('small', `접속 ${item.visits}회 · 입력 ${item.attempts}회 · 실패 ${item.failed}회 · ${kst.format(new Date(item.last_seen * 1000)).slice(5)}`));
+            el('small', `접속 ${item.visits}회 · 입장 시도 ${item.attempts}회 · 실패 ${item.failed}회 · ${kst.format(new Date(item.last_seen * 1000)).slice(5)}`));
           const label = item.blocked ? '차단 해제' : '차단';
           box.append(info, button(label, () => {
             if (confirm(`IP ${item.network.slice(0, 10)}의 신규 참여를 ${label}할까요? 같은 와이파이의 다른 참가자에게도 적용됩니다.`))
@@ -1787,7 +1922,7 @@
           const tr = el('tr');
           const n = row.visit_no;
           const status = row.replaced_by && row.result === 'pending' ? '재발급' : labels[row.result];
-          const cells = [n, row.code, stamp(row.issued_at), stamp(row.visited_at), stamp(row.finished_at),
+          const cells = [n, row.code ?? '코드 없이', row.code ? stamp(row.issued_at) : '—', stamp(row.visited_at), stamp(row.finished_at),
             row.elapsed_ms === null ? '—' : (row.elapsed_ms / 1000).toFixed(2) + '초',
             '', row.network?.slice(0, 10) || '—', ''].map((text, i) => {
               const td = el('td', text);
@@ -1851,6 +1986,12 @@
         busy = false;
         if (response.error === 401 || response.error === 403 || (body.action === 'logout' && !response.error)) return showLogin();
         if (response.error) {
+          if (body.action === 'directEntry' && response.error >= 500) {
+            directEntry.disabled = true;
+            directEntry.textContent = '상태 미확인';
+            get('mode-note').textContent = '입장 설정 변경 여부를 확인할 수 없습니다. 새로고침하세요.';
+            return;
+          }
           if (body.action === 'logout') {
             note('로그아웃을 확인하지 못했습니다. 연결을 확인하고 다시 로그아웃하세요.');
             return;
@@ -1860,6 +2001,7 @@
           note(uncertain ? '발급 응답이 없습니다. 같은 발급 버튼을 다시 누르면 중복 없이 확인합니다.' : failure(response.error));
           return;
         }
+        if (body.action === 'directEntry') renderMode(response.directEntry);
         if (body.action === 'issue') {
           pendingIssue = null;
           const batch = Array.isArray(response.tickets);
@@ -1901,7 +2043,7 @@
       get('prev-page').onclick = () => { state.page--; refresh(); };
       get('next-page').onclick = () => { state.page++; refresh(); };
       refresh();
-      const refreshIfVisible = () => { if (!document.hidden && !desk.hidden) refresh(); };
+      const refreshIfVisible = () => { if (!document.hidden && !desk.hidden && !recovery.open) refresh(); };
       setInterval(refreshIfVisible, 30000);
       document.addEventListener('visibilitychange', refreshIfVisible);
     }

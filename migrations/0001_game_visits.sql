@@ -4,6 +4,13 @@ CREATE TABLE IF NOT EXISTS game_settings (
 );
 INSERT OR IGNORE INTO game_settings (id, ip_salt) VALUES (1, lower(hex(randomblob(32))));
 
+CREATE TABLE IF NOT EXISTS admission_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  direct_entry INTEGER NOT NULL DEFAULT 0 CHECK (direct_entry IN (0, 1)),
+  recovery_key TEXT NOT NULL
+);
+INSERT OR IGNORE INTO admission_settings (id, recovery_key) VALUES (1, lower(hex(randomblob(24))));
+
 CREATE TABLE IF NOT EXISTS ip_activity (
   network TEXT PRIMARY KEY NOT NULL,
   window_start INTEGER NOT NULL,
@@ -16,7 +23,7 @@ CREATE TABLE IF NOT EXISTS ip_activity (
 
 CREATE TABLE IF NOT EXISTS game_visits (
   visit_no INTEGER PRIMARY KEY AUTOINCREMENT,
-  code TEXT NOT NULL UNIQUE CHECK (length(code) = 6 AND code NOT GLOB '*[^0-9]*'),
+  code TEXT UNIQUE CHECK (length(code) = 6 AND code NOT GLOB '*[^0-9]*'),
   issue_key TEXT NOT NULL UNIQUE,
   issued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   retry_of INTEGER UNIQUE REFERENCES game_visits(visit_no),
@@ -29,6 +36,7 @@ CREATE TABLE IF NOT EXISTS game_visits (
   elapsed_ms INTEGER,
   finished_at TEXT,
   prize_at TEXT,
+  CHECK (code IS NOT NULL OR (result <> 'unused' AND retry_of IS NULL)),
   CHECK (prize_at IS NULL OR result = 'clear'),
   CHECK (
     (result = 'unused' AND visit_key IS NULL AND visited_at IS NULL AND network IS NULL)
@@ -44,8 +52,8 @@ CREATE TABLE IF NOT EXISTS game_visits (
       AND finished_at IS NOT NULL)
   )
 );
-CREATE INDEX IF NOT EXISTS visits_by_result ON game_visits(result, visit_no);
-CREATE INDEX IF NOT EXISTS visits_by_network ON game_visits(network, visit_no);
+CREATE INDEX IF NOT EXISTS entries_by_result ON game_visits(result, visit_no);
+CREATE INDEX IF NOT EXISTS entries_by_network ON game_visits(network, visit_no);
 CREATE INDEX IF NOT EXISTS recent_networks ON ip_activity(blocked, window_start);
 
 CREATE TABLE IF NOT EXISTS admin_sessions (

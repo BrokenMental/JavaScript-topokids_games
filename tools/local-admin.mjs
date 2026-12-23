@@ -51,5 +51,11 @@ if (import.meta.main) {
     console.log('로컬 전용입니다. 종료하면 기록과 비밀번호가 사라집니다.');
     console.log('게임', origin, '관리자', origin + '/admin');
     console.log('로컬 최초 설정 키', db.prepare('SELECT setup_key FROM admin_owner').get().setup_key);
+    console.log('로컬 복구 키는 이 창에 recovery를 입력하고 Enter를 누르면 표시됩니다.');
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', input => {
+      if (input.trim() === 'recovery')
+        console.log('로컬 복구 키', db.prepare('SELECT recovery_key FROM admission_settings').get().recovery_key);
+    });
   });
 }
