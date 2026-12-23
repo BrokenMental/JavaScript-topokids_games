@@ -633,6 +633,29 @@
     @media (max-height: 460px) { #retry-code { min-height: 30px; padding: 4px 6px; } }
 
     html.managing, .managing body { overflow: visible; background: #f2f6f5; }
+    #admin-login {
+      min-height: 100dvh; display: grid; place-items: center; padding: 18px;
+      color: #173e37; background: radial-gradient(ellipse at top, #dbf3e8, transparent 65%);
+    }
+    #admin-login > div, #login-fields {
+      display: grid; gap: 12px;
+    }
+    #admin-login > div {
+      width: min(100%, 360px); min-width: 0; padding: clamp(20px, 6vw, 32px);
+      border-radius: 24px; background: white;
+      border: 1px solid #dce6e2; box-shadow: 0 16px 48px #164c3610;
+    }
+    #admin-login img { justify-self: center; }
+    #admin-login h1 { margin: 0 0 12px; text-align: center; font-size: 1.45rem; letter-spacing: -.05em; }
+    #admin-login label { font-size: .92rem; font-weight: 700; }
+    #admin-login :is(input, button) {
+      min-width: 0; width: 100%; font: inherit; padding: 13px;
+      border: 1px solid #b6ccc4; border-radius: 12px;
+    }
+    #admin-login button { background: #146556; color: white; font-weight: 750; place-items: center; }
+    #admin-login button:disabled { opacity: .55; }
+    #login-note { margin: 0; font-size: .9rem; color: #9a1632; line-height: 1.5; }
+    #login-note:empty { display: none; }
     #admin {
       --green: #146556; --soft: #59716b; --edge: #dce6e2;
       padding: 24px clamp(12px, 3vw, 36px) 40px; max-width: 1400px; margin: auto;
@@ -646,7 +669,6 @@
     #admin .bar, #admin .foot, #warning-list > div { justify-content: space-between; }
     .bar-tools, #admin .foot, #matches, #admin small { font-size: .82rem; color: var(--soft); }
     #admin small { display: block; line-height: 1.6; }
-    #admin a { color: var(--green); }
     #admin :is(button,input,select) {
       display: inline-flex; align-items: center; justify-content: center; min-height: 42px;
       padding: 8px 12px; color: inherit; background: white; border: 1px solid #c7d6d1; border-radius: 10px;
@@ -713,11 +735,27 @@
   </style>
 </head>
 <body>
+  <form id="admin-login" method="post" hidden>
+    <div>
+      <img src="/images/topokids-v1.webp" width="104" height="74" alt="토포키즈">
+      <h1 id="login-title">부스 관리자 로그인</h1>
+      <div id="login-fields">
+        <label for="setup-key" hidden>최초 설정 키</label>
+        <input id="setup-key" type="password" placeholder="D1에서 확인한 키" autocomplete="off" hidden>
+        <label for="admin-password">관리자 비밀번호</label>
+        <input id="admin-password" type="password" autocomplete="current-password" required>
+        <label for="confirm-password" hidden>비밀번호 확인</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" hidden>
+      </div>
+      <p id="login-note" role="alert"></p>
+      <button type="submit" id="login-submit">로그인</button>
+    </div>
+  </form>
   <div id="admin" hidden>
     <header class="bar">
       <div class="brand"><img src="/images/topokids-v1.webp" width="68" height="48" alt="토포키즈"><h1>부스 관리</h1></div>
       <div class="bar-tools"><span id="checked-at" role="status"></span><button id="reload-data">새로고침</button>
-        <a href="/cdn-cgi/access/logout">로그아웃</a></div>
+        <button id="logout" type="button">로그아웃</button></div>
     </header>
     <div class="desk">
       <div class="issue-panel">
@@ -1573,7 +1611,9 @@
       document.title = '토포키즈 부스 관리';
       document.documentElement.classList.add('managing');
       document.querySelector('main').hidden = true;
-      get('admin').hidden = false;
+      const login = get('admin-login');
+      const password = get('admin-password');
+      const desk = get('admin');
       const state = { page: 1, query: '', filter: 'all' };
       const labels = { unused: '미사용', pending: '진행 중', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
       const cellLabels = [...get('admin').querySelectorAll('th')].map(el => el.textContent);
@@ -1583,6 +1623,84 @@
       let serial = 0;
       let busy = false;
       let pendingIssue;
+
+      let auth;
+      const setupKey = get('setup-key');
+      const confirmPassword = get('confirm-password');
+      async function showLogin(message = '', blocked = false) {
+        if (!desk.hidden) {
+          desk.hidden = true;
+          location.reload();
+          return;
+        }
+        if (!auth && !blocked) auth = await postData('/admin', { action: 'auth' });
+        blocked = blocked || auth?.error === 403;
+        const ready = !blocked && !!auth?.salt;
+        const setup = ready && auth.setup;
+        get('login-title').textContent = blocked ? '관리자 접근 차단' : setup ? '관리자 비밀번호 설정' : '부스 관리자 로그인';
+        get('login-fields').hidden = get('login-submit').hidden = !ready;
+        for (const field of [setupKey, confirmPassword]) {
+          field.labels[0].hidden = field.hidden = !setup;
+          field.required = setup;
+        }
+        password.autocomplete = setup ? 'new-password' : 'current-password';
+        password.placeholder = setup ? '15자 이상 입력하세요' : '';
+        get('login-submit').textContent = setup ? '설정하고 로그인' : '로그인';
+        login.hidden = false;
+        get('login-note').textContent = blocked ? '인증에 5회 실패해 이 IP의 관리자 접근이 차단됐습니다.'
+          : ready ? message : '연결과 D1 설정을 확인한 후 새로고침하세요.';
+        if (ready) (setup ? setupKey : password).focus();
+      }
+      async function passwordProof(value, salt) {
+        // 무료 Worker의 CPU 사용량을 줄이기 위해 브라우저에서 키를 유도한다.
+        const bytes = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', bytes.encode(value), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({
+          name: 'PBKDF2', hash: 'SHA-256', salt: bytes.encode(salt), iterations: 600000
+        }, key, 256);
+        return Array.from(new Uint8Array(bits), n => n.toString(16).padStart(2, '0')).join('');
+      }
+      login.onsubmit = async event => {
+        event.preventDefault();
+        if (busy || !auth?.salt || get('login-fields').hidden) return;
+        if (auth.setup && password.value.trim().length < 15) {
+          get('login-note').textContent = '비밀번호를 15자 이상 입력하세요.';
+          return;
+        }
+        if (auth.setup && password.value !== confirmPassword.value) {
+          get('login-note').textContent = '두 비밀번호가 일치하지 않습니다.';
+          return;
+        }
+        busy = true;
+        get('login-submit').disabled = get('login-fields').inert = true;
+        get('login-note').textContent = '';
+        let response;
+        try {
+          const proof = await passwordProof(password.value, auth.salt);
+          response = await postData('/admin', auth.setup
+            ? { action: 'setup', proof, setupKey: setupKey.value.trim() }
+            : { action: 'login', proof });
+        } catch {
+          get('login-note').textContent = '보안 연결과 브라우저 설정을 확인하세요.';
+          return;
+        } finally {
+          setupKey.value = password.value = confirmPassword.value = '';
+          get('login-submit').disabled = get('login-fields').inert = false;
+          busy = false;
+        }
+        if (response.error) {
+          const message = response.error === 401
+            ? (auth.setup ? '최초 설정 키가 일치하지 않습니다.' : '비밀번호가 일치하지 않습니다.')
+            : '설정 상태가 바뀌었거나 연결이 끊겼습니다. 다시 시도하세요.';
+          if (response.error !== 401) auth = null;
+          await showLogin(message, response.error === 403);
+          return;
+        }
+        auth = null;
+        await refresh();
+      };
+      get('logout').onclick = () => change({ action: 'logout' });
+      window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
       function el(tag, text, cls) {
         const node = document.createElement(tag);
@@ -1678,7 +1796,9 @@
         const id = ++serial;
         const data = await postData('/admin', { action: 'list', ...state });
         if (id !== serial) return;
+        if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
         if (data.error || !data.stats) {
+          if (desk.hidden) return showLogin('연결과 D1 설정을 확인하세요.');
           note(failure(data.error));
           return;
         }
@@ -1688,6 +1808,8 @@
         }
         if (!pendingIssue) note();
         render(data);
+        login.hidden = true;
+        desk.hidden = false;
       }
       async function change(body) {
         if (busy) return;
@@ -1697,7 +1819,12 @@
         const response = await postData('/admin', body);
         get('admin').inert = false;
         busy = false;
+        if (response.error === 401 || response.error === 403 || (body.action === 'logout' && !response.error)) return showLogin();
         if (response.error) {
+          if (body.action === 'logout') {
+            note('로그아웃을 확인하지 못했습니다. 연결을 확인하고 다시 로그아웃하세요.');
+            return;
+          }
           const uncertain = body.action === 'issue' && response.error >= 500;
           if (body.action === 'issue' && !uncertain) pendingIssue = null;
           note(uncertain ? '발급 응답이 없습니다. 같은 발급 버튼을 다시 누르면 중복 없이 확인합니다.' : failure(response.error));
@@ -1732,8 +1859,9 @@
       get('prev-page').onclick = () => { state.page--; refresh(); };
       get('next-page').onclick = () => { state.page++; refresh(); };
       refresh();
-      setInterval(() => { if (!document.hidden) refresh(); }, 30000);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+      const refreshIfVisible = () => { if (!document.hidden && !desk.hidden) refresh(); };
+      setInterval(refreshIfVisible, 30000);
+      document.addEventListener('visibilitychange', refreshIfVisible);
     }
 
     function loadGame() {

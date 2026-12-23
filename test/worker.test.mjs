@@ -1,61 +1,111 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertion, fixture } from './fixture.mjs';
+import { fixture } from './fixture.mjs';
 
 const origin = 'https://game.example';
 const ip = '192.0.2.1';
 const uuid = () => crypto.randomUUID();
-const owner = await assertion();
+const randomProof = () => (uuid() + uuid()).replaceAll('-', '');
 const success = { reason: 'clear', round: 5, elapsedMs: 2500 };
 const wrong = { reason: 'wrong', round: 3, elapsedMs: 1500 };
 const timeout = { reason: 'timeout', round: 2, elapsedMs: 6300 };
 
-function setup(t) {
+async function setup(t, authorized = true) {
   const { db, env, run, close } = fixture();
   t.after(close);
   const send = async (path, data, token = '', from = origin, address = ip) => {
     const response = await run(new Request(origin + path, {
       method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined,
       headers: { Origin: from, 'Content-Type': 'application/json', 'CF-Connecting-IP': address,
-        'Cf-Access-Jwt-Assertion': token }
+        Cookie: token }
     }));
     const result = response.headers.get('content-type').includes('json') ? await response.json() : {};
-    return { ...result, status: response.status };
+    const cookie = response.headers.get('Set-Cookie');
+    return cookie ? { ...result, status: response.status, cookie } : { ...result, status: response.status };
   };
+  const proof = randomProof();
+  const { setup_key: key } = db.prepare('SELECT setup_key FROM admin_owner').get();
+  const register = (setupKey = key, value = proof) => send('/admin', { action: 'setup', setupKey, proof: value });
+  const login = (value = proof) => send('/admin', { action: 'login', proof: value });
+  const owner = authorized ? (await register()).cookie.split(';')[0] : '';
   const admin = (action, props) => send('/admin', { action, ...props }, owner);
   const issue = (retryOf, key = uuid()) => admin('issue', { key, retryOf });
   const start = (code, key = uuid(), address = ip) => send('/api/start', { code, key }, '', origin, address);
   const finish = (key, outcome) => send('/api/result', { key, ...outcome });
-  return { db, env, send, admin, issue, start, finish };
+  return { db, env, send, admin, issue, start, finish, login, owner, register, proof, key };
 }
 
-test('관리자 문서와 모든 관리 동작은 본인 Access 로그인과 동일 출처를 요구한다', async t => {
-  const { env, send, db } = setup(t);
-  for (const token of ['', 'unverified', owner.slice(0,-20) + 'broken', await assertion({ exp: 1 }),
-    await assertion({ type: 'org' }), await assertion({ nbf: Math.floor(Date.now()/1000) + 300 }),
-    await assertion({ aud: ['other'] }), await assertion({ iss: 'https://other.example' }),
-    await assertion({ email: 'other@example.test' })]) {
-    assert.equal((await send('/admin', null, token)).status, 403);
+test('최초 설정 키 확인과 동시 등록, 재설정 금지, 동일 출처 검사', async t => {
+  const { send, db, login, register, key, proof } = await setup(t, false);
+  assert.equal((await send('/admin')).status, 200);
+  for (const token of ['', '__Host-booth=' + '0'.repeat(64)]) {
     for (const action of ['list','issue','block','prize'])
-      assert.equal((await send('/admin', { action, key: uuid() }, token)).status, 403);
+      assert.equal((await send('/admin', { action, key: uuid() }, token)).status, 401);
   }
+  const info = await send('/admin', { action: 'auth' });
+  assert.equal(info.setup, true);
+  assert.ok(!JSON.stringify(info).includes(key));
+  assert.equal((await register('invalid')).status, 401);
+  assert.equal((await login()).status, 409);
+  assert.equal((await send('/admin', { action: 'setup', setupKey: key, proof }, '', 'https://other.example')).status, 403);
+  const results = await Promise.all([register(), register()]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await register(key, randomProof())).status, 409);
+  assert.equal((await send('/admin', { action: 'auth' })).setup, false);
+  const owner = db.prepare('SELECT * FROM admin_owner').get();
+  assert.equal(owner.setup_key, null);
+  assert.notEqual(owner.password_hash, proof);
+  assert.equal((await login()).status, 200);
+  db.exec('DELETE FROM admin_owner');
+  assert.equal((await login()).status, 503);
+});
+
+test('세션 쿠키 보호, 로그아웃, 만료와 비밀번호 초기화', async t => {
+  const { send, db, login, register } = await setup(t, false);
+  const { cookie } = await register();
+  assert.match(cookie, /^__Host-booth=[a-f0-9]{64}; Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=28800$/);
+  const owner = cookie.split(';')[0];
+  const list = () => send('/admin', { action: 'list' }, owner);
+  assert.equal((await list()).status, 200);
+  assert.notEqual(db.prepare('SELECT token_hash FROM admin_sessions').get().token_hash, owner.split('=')[1]);
   assert.equal((await send('/admin', { action: 'list' }, owner, 'https://other.example')).status, 403);
-  assert.equal((await send('/admin', null, owner)).status, 200);
-  env.ADMIN_EMAIL = '';
-  assert.equal((await send('/admin', null, owner)).status, 403);
-  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 0);
+  assert.match((await send('/admin', { action: 'logout' }, owner)).cookie, /Max-Age=0/);
+  assert.equal((await list()).status, 401);
+  const second = (await login()).cookie.split(';')[0];
+  db.exec('UPDATE admin_sessions SET expires_at=0');
+  assert.equal((await send('/admin', { action: 'list' }, second)).status, 401);
+  const third = (await login()).cookie.split(';')[0];
+  db.exec('UPDATE admin_owner SET password_hash=NULL, salt=lower(hex(randomblob(16))), setup_key=lower(hex(randomblob(24))) WHERE id=1');
+  assert.equal((await send('/admin', { action: 'list' }, third)).status, 401);
+  assert.equal((await login()).status, 409);
+});
+
+test('연속 5회 실패한 IP는 수동 해제까지 관리자 접근만 차단한다', async t => {
+  const { db, login, send, admin, proof } = await setup(t);
+  for (let i = 0; i < 4; i++) assert.equal((await login(randomProof())).status, 401);
+  assert.equal((await login()).status, 200);
+  for (let i = 0; i < 4; i++) assert.equal((await login(randomProof())).status, 401);
+  assert.equal((await login(randomProof())).status, 403);
+  db.exec('UPDATE admin_attempts SET last_try=0');
+  assert.equal((await login()).status, 403);
+  assert.equal((await admin('list')).status, 403);
+  assert.equal((await send('/admin', { action: 'login', proof }, '', origin, '192.0.2.2')).status, 200);
+  assert.equal((await send('/api/visit', {})).status, 200);
+  db.exec('DELETE FROM admin_attempts WHERE attempts>=5');
+  assert.equal((await login()).status, 200);
 });
 
 test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도전, 중복 지급 금지', async t => {
-  const { issue, start, finish, admin, db } = setup(t);
+  const { issue, start, finish, admin, db } = await setup(t);
   const requestId = uuid();
   const ticket = await issue(null, requestId);
   assert.match(ticket.code, /^\d{6}$/);
   assert.deepEqual(await issue(null, requestId), ticket);
   assert.equal((await admin('prize', { no: ticket.visit_no })).status, 409);
-  const first = uuid();
-  const results = await Promise.all([start(ticket.code, first), start(ticket.code)]);
-  assert.deepEqual(results.map(r => r.status), [200,409]);
+  const keys = [uuid(), uuid()];
+  const results = await Promise.all(keys.map(key => start(ticket.code, key)));
+  assert.deepEqual(results.map(r => r.status).sort(), [200,409]);
+  const first = keys[results.findIndex(r => r.status === 200)];
   assert.equal((await start(ticket.code, first)).visitNo, ticket.visit_no);
   assert.equal((await finish(first, wrong)).status, 200);
   assert.equal((await finish(first, wrong)).status, 200);
@@ -81,7 +131,7 @@ test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도�
 });
 
 test('중단한 판은 재발급 뒤 종료할 수 없다', async t => {
-  const { issue, start, finish } = setup(t);
+  const { issue, start, finish } = await setup(t);
   const item = await issue();
   const key = uuid();
   await start(item.code, key);
@@ -91,7 +141,7 @@ test('중단한 판은 재발급 뒤 종료할 수 없다', async t => {
 });
 
 test('발급 내림차순 10건 페이징, 검색, 조건별 총계', async t => {
-  const { admin, issue, start, finish } = setup(t);
+  const { admin, issue, start, finish } = await setup(t);
   const first = await issue();
   const key = uuid();
   await start(first.code, key);
@@ -120,7 +170,7 @@ function dbTimeInKorea(utc) {
 }
 
 test('IP 식별값 경고·차단·해제와 진행 중 결과 보존', async t => {
-  const { send, admin, start, finish, issue, db } = setup(t);
+  const { send, admin, start, finish, issue, db } = await setup(t);
   for(let i=0;i<3;i++) await send('/api/visit', {});
   const { alerts } = await admin('list');
   const { network, visits } = alerts[0];
@@ -144,7 +194,7 @@ test('IP 식별값 경고·차단·해제와 진행 중 결과 보존', async t 
 });
 
 test('미발급·잘못된 값은 거부하고 DB 오류를 노출하지 않는다', async t => {
-  const { send, finish, db } = setup(t);
+  const { send, finish, db } = await setup(t);
   const key = uuid();
   assert.equal((await send('/api/start', { key, code:'123' })).status, 400);
   assert.equal((await finish(key, success)).status, 409);

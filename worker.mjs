@@ -4,43 +4,87 @@ const reply = (status, data = {}) => Response.json(data, { status, headers });
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const utf8 = new TextEncoder();
 
-// Static Assets 라우터 뒤에서는 ctx.access가 전달되지 않으므로 서명된 Access 토큰을 확인한다.
-const decode64 = s => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-const decodePart = s => JSON.parse(new TextDecoder().decode(decode64(s)));
-let signingKeys;
+const SESSION_SECONDS = 8 * 3600;
+const cookieName = '__Host-booth';
+const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+const digest = value => crypto.subtle.digest('SHA-256', utf8.encode(value));
 
-async function isOwner(request, env) {
-  const { ACCESS_TEAM, ACCESS_AUD, ADMIN_EMAIL } = env;
-  const token = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (!token || !ADMIN_EMAIL || !ACCESS_AUD || !ACCESS_TEAM || !/^[a-z0-9-]+$/.test(ACCESS_TEAM)) return false;
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return false;
-    const [header, payload, signature] = parts;
-    const { alg, kid } = decodePart(header);
-    const claims = decodePart(payload);
-    const issuer = `https://${ACCESS_TEAM}.cloudflareaccess.com`;
-    const now = Date.now() / 1000;
-    if (alg !== 'RS256' || typeof kid !== 'string' || claims.iss !== issuer
-      || ![claims.aud].flat().includes(ACCESS_AUD) || claims.type !== 'app'
-      || !Number.isFinite(claims.exp) || claims.exp <= now
-      || (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > now))
-      || typeof claims.email !== 'string' || claims.email.toLowerCase() !== ADMIN_EMAIL.trim().toLowerCase()) return false;
+// 비밀번호를 교체하면 이전 쿠키로는 세션 행을 찾을 수 없다.
+async function sessionHash(token, salt) {
+  return hex(new Uint8Array(await digest(token + ':' + salt)));
+}
 
-    if (signingKeys?.issuer !== issuer || signingKeys.until <= now) {
-      const response = await fetch(issuer + '/cdn-cgi/access/certs', { redirect: 'error' });
-      if (!response.ok) return false;
-      const { keys } = await response.json();
-      signingKeys = { issuer, keys, until: now + 300 };
-    }
-    const jwk = signingKeys.keys.find(k => k.kid === kid && k.kty === 'RSA');
-    if (!jwk) return false;
-    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-    const key = await crypto.subtle.importKey('jwk', jwk, algorithm, false, ['verify']);
-    return await crypto.subtle.verify(algorithm, key, decode64(signature), utf8.encode(header + '.' + payload));
-  } catch {
-    return false;
+function sessionResponse(token) {
+  const cookie = cookieName + '=' + token + '; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='
+    + (token ? SESSION_SECONDS : 0);
+  return Response.json({}, { headers: { ...headers, 'Set-Cookie': cookie } });
+}
+
+async function login(db, owner, network, body, now) {
+  const { action, proof, setupKey } = body;
+  if (typeof proof !== 'string' || !/^[0-9a-f]{64}$/.test(proof)) return reply(400);
+  if ((action === 'setup') !== Boolean(owner.setup_key)) return reply(409);
+
+  // 선착순 등록을 막기 위해 D1 콘솔에서만 확인 가능한 키를 한 번 사용한다.
+  const hash = hex(new Uint8Array(await digest(proof)));
+  const valid = action === 'setup'
+    ? typeof setupKey === 'string' && /^[a-f0-9]{48}$/.test(setupKey)
+      && crypto.subtle.timingSafeEqual(utf8.encode(setupKey), utf8.encode(owner.setup_key))
+    : crypto.subtle.timingSafeEqual(utf8.encode(hash), utf8.encode(owner.password_hash));
+
+  if (!valid) {
+    const row = await db.prepare(`
+      INSERT INTO admin_attempts(network, attempts, last_try) VALUES (?1, 1, ?2)
+      ON CONFLICT(network) DO UPDATE SET attempts = attempts + 1, last_try = ?2
+      WHERE attempts < 5 RETURNING attempts
+    `).bind(network, now).first();
+    return reply(!row || row.attempts >= 5 ? 403 : 401);
   }
+  if (action === 'setup') {
+    const created = await db.prepare(`
+      UPDATE admin_owner SET password_hash = ?, setup_key = NULL
+      WHERE id = 1 AND setup_key = ? AND password_hash IS NULL RETURNING id
+    `).bind(hash, setupKey).first();
+    if (!created) return reply(409);
+  }
+
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const session = await sessionHash(token, owner.salt);
+  const [insert] = await db.batch([
+    db.prepare(`INSERT INTO admin_sessions(token_hash, expires_at)
+      SELECT ?, ? FROM admin_owner WHERE id=1 AND salt=? AND password_hash=?
+        AND NOT EXISTS (SELECT 1 FROM admin_attempts WHERE network=? AND attempts>=5)
+      RETURNING expires_at`).bind(session, now + SESSION_SECONDS, owner.salt, hash, network),
+    db.prepare('DELETE FROM admin_attempts WHERE network = ? AND attempts < 5').bind(network),
+    db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').bind(now)
+  ]);
+  return insert.results.length ? sessionResponse(token) : reply(403);
+}
+
+async function handleAdmin(request, { DB }, body) {
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (!ip) return reply(503);
+  const now = Math.floor(Date.now() / 1000);
+  const network = await networkId(DB, ip);
+  const owner = await DB.prepare(`SELECT o.salt, o.setup_key, o.password_hash, a.attempts
+    FROM admin_owner o LEFT JOIN admin_attempts a ON a.network=? WHERE o.id=1`).bind(network).first();
+  if (!owner) return reply(503);
+  if (owner.attempts >= 5 && body.action !== 'logout') return reply(403);
+  if (body.action === 'auth') return reply(200, { setup: !!owner.setup_key, salt: owner.salt });
+  if (body.action === 'login' || body.action === 'setup') return login(DB, owner, network, body, now);
+  const cookie = (request.headers.get('Cookie') || '').split(';')
+    .map(s => s.trim()).find(s => s.startsWith(cookieName + '='));
+  const token = cookie?.slice(cookieName.length + 1);
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return reply(401);
+  const hash = await sessionHash(token, owner.salt);
+  if (body.action === 'logout') {
+    await DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(hash).run();
+    return sessionResponse('');
+  }
+  if (!owner.password_hash) return reply(401);
+  const active = await DB.prepare('SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > ?')
+    .bind(hash, now).first();
+  return active ? admin(DB, body) : reply(401);
 }
 
 // DB마다 다른 키를 사용해 같은 IP인지 비교한다. 원문은 DB와 브라우저에 보내지 않는다.
@@ -53,7 +97,7 @@ async function networkId(db, ip) {
       { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']));
   }
   const mac = await crypto.subtle.sign('HMAC', salts.get(db), utf8.encode(ip));
-  return Array.from(new Uint8Array(mac, 0, 10), n => n.toString(16).padStart(2, '0')).join('');
+  return hex(new Uint8Array(mac, 0, 10));
 }
 
 const WINDOW = 300;
@@ -203,7 +247,6 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const route = url.pathname;
   if (route === '/admin') {
-    if (!await isOwner(request, env)) return reply(403);
     if (request.method === 'GET') {
       const html = await env.ASSETS.fetch(new URL('/', url).href);
       return new Response(html.body, { status: html.status, headers: {
@@ -220,7 +263,7 @@ async function handle(request, env) {
   if (Number(request.headers.get('Content-Length')) > 512) return reply(413);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400);
-  if (route === '/admin') return admin(env.DB, body);
+  if (route === '/admin') return handleAdmin(request, env, body);
   if (route !== '/api/visit' && (typeof body.key !== 'string' || !keyPattern.test(body.key))) return reply(400);
   if (route === '/api/result') {
     if (!validResult(body)) return reply(400);

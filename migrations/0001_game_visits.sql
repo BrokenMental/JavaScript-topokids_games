@@ -47,3 +47,22 @@ CREATE TABLE IF NOT EXISTS game_visits (
 CREATE INDEX IF NOT EXISTS visits_by_result ON game_visits(result, visit_no);
 CREATE INDEX IF NOT EXISTS visits_by_network ON game_visits(network, visit_no);
 CREATE INDEX IF NOT EXISTS recent_networks ON ip_activity(blocked, window_start);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admin_attempts (
+  network TEXT PRIMARY KEY NOT NULL,
+  attempts INTEGER NOT NULL,
+  last_try INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admin_owner (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  setup_key TEXT,
+  salt TEXT NOT NULL,
+  password_hash TEXT,
+  CHECK ((setup_key IS NULL) <> (password_hash IS NULL))
+);
+INSERT OR IGNORE INTO admin_owner (id, setup_key, salt)
+VALUES (1, lower(hex(randomblob(24))), lower(hex(randomblob(16))));

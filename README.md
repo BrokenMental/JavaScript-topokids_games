@@ -34,7 +34,9 @@
 
 ## 로컬 테스트
 
-프로젝트 폴더에서 아래 명령을 실행하고 브라우저에서 `http://localhost:8000`을 엽니다. Python 정적 서버는 로컬 미리보기용입니다.
+관리자와 게임을 함께 시험하려면 Node.js 24.2 이상에서 프로젝트 폴더의 `node tools/local-admin.mjs`를 실행하세요. 터미널에 표시되는 로컬 설정 키로 [관리자 페이지](http://127.0.0.1:8787/admin)에서 테스트용 비밀번호를 정하고 코드를 발급한 뒤 [로컬 게임](http://127.0.0.1:8787/)에서 사용하세요. 메모리 SQLite를 사용해 운영 DB에 연결하지 않습니다. 종료하면 DB가 사라지므로 다시 실행할 때 새 키를 사용하세요. 이전 게임 결과는 브라우저에 남아 있으면 아래 초기화 절차를 따르세요. QR은 운영 주소로 연결됩니다.
+
+게임만 확인하려면 프로젝트 폴더에서 아래 명령을 실행하고 브라우저에서 `http://localhost:8000`을 엽니다. Python 정적 서버는 로컬 미리보기용입니다.
 
 ```powershell
 python -m http.server 8000
@@ -94,10 +96,10 @@ location.reload();
 
 ## Cloudflare D1 참여 기록 준비
 
-**[관리자 설정과 현장 운영 순서](docs/knowledge/booth-admin.md)** 에서 D1, Cloudflare Access와 Worker 설정을 순서대로 확인하세요.
+**[관리자 설정과 현장 운영 순서](docs/knowledge/booth-admin.md)** 문서에서 D1과 Worker 설정을 순서대로 확인하세요.
 
-1. 이미 만든 [D1](https://dash.cloudflare.com/?to=/:account/workers/d1)의 `game-db`에서 Database ID를 [Wrangler 설정](wrangler.jsonc)과 대조합니다. 빈 DB의 Console에서 [현재 SQL 전체](migrations/0001_game_visits.sql)를 실행하고 `SELECT COUNT(*) FROM game_visits;`가 0인지 확인합니다. 예전 자동 접속 방식의 SQL을 먼저 실행하면 안 됩니다.
-2. Cloudflare Access에서 게임 호스트의 `/admin` 경로에 본인 이메일 한 개만 허용합니다. Worker `game`에 `ACCESS_TEAM`, `ACCESS_AUD`, `ADMIN_EMAIL`을 Secret으로 등록합니다. 설정이 빠지면 관리자 화면과 관리 요청은 거부됩니다.
+1. 이미 만든 [D1](https://dash.cloudflare.com/?to=/:account/workers/d1)의 `game-db`에서 Database ID를 [Wrangler 설정](wrangler.jsonc)과 대조합니다. D1 Console에서 [현재 SQL 전체](migrations/0001_game_visits.sql)를 실행하고 `SELECT COUNT(*) FROM game_visits;`가 새 DB에서 0인지 확인합니다. 기존 참가 코드 발급용 DB도 같은 SQL을 다시 실행해 관리자용 테이블 세 개를 추가합니다. 예전 자동 접속 방식의 SQL을 먼저 실행하면 안 됩니다.
+2. D1 콘솔에서 `SELECT setup_key FROM admin_owner WHERE id = 1;`로 최초 설정 키를 확인합니다. 코드 배포 후 `/admin`에서 [최초 키와 새 비밀번호](docs/readme/setup.png)를 입력합니다. 이후 [비밀번호만 입력](docs/readme/login.png)합니다. 세션은 8시간 유효하며 연속 5회 인증에 실패하면 해당 IP의 관리자 접근이 차단됩니다. [수동 해제와 복구 절차](docs/knowledge/booth-admin.md)를 참고하세요.
 3. Worker의 Settings → Build에서 저장소, 브랜치 `main`과 루트 설정을 쓰는 배포 명령 `npx wrangler deploy`를 확인합니다. [정적 배포 범위](.assetsignore)는 HTML과 게임 이미지로 제한합니다. 푸시와 운영 검증은 요청이 있을 때 진행합니다.
 
 [참가 코드 입력 화면](docs/readme/code.png) · [부스 관리 화면](docs/readme/admin.png) (로컬 시험 데이터)
@@ -106,7 +108,7 @@ location.reload();
 
 접속 번호는 미사용과 재도전을 포함한 발급 순번입니다. 시작 화면을 열면 IP별 접속 횟수만 집계합니다. 운영 주소와 로컬 8787번 서버에서만 코드 확인과 기록을 사용합니다. 주소 변경 시 `GAME_CONFIG.recordVisits`와 QR을 함께 갱신하세요. 라운드 수나 제한 시간을 바꾸면 Worker와 DB 제약 조건도 확인하세요.
 
-Node.js 24에서 `node --test --test-isolation=none test/worker.test.mjs`로 메모리 SQLite, 시험용 서명과 Worker를 검사할 수 있습니다. 실제 계정에 연결하지 않습니다.
+Node.js 24에서 `node --test --test-isolation=none test/worker.test.mjs`로 메모리 SQLite, 관리자 세션과 Worker를 검사할 수 있습니다. 실제 계정에 연결하지 않습니다.
 
 ### 무료 한도와 장애 대응
 

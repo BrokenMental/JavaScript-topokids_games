@@ -1,48 +1,61 @@
 # 부스 관리자 설정과 운영
 
-게임 주소는 `https://game.topokids.workers.dev/`, 관리자 주소는 같은 호스트의 `/admin`입니다. 설정은 Cloudflare 대시보드에서 합니다. 이 저장소에는 로그인 이메일이나 비밀값을 적지 않습니다.
+게임 주소는 `https://game.topokids.workers.dev/`, 관리자 주소는 같은 호스트의 `/admin`입니다. 설정은 Cloudflare 대시보드에서 합니다. 이 저장소에는 관리자 비밀번호을 적지 않습니다.
 
-## 1. 빈 D1 준비
+## 1. D1 준비
 
 1. 게임과 같은 계정의 [D1 관리 화면](https://dash.cloudflare.com/?to=/:account/workers/d1)에서 이미 만든 **game-db**를 선택하세요. 개요의 Database ID가 [설정](../../wrangler.jsonc)의 `database_id`와 같은지 확인하세요. DB를 더 만들 필요가 없습니다.
-2. **Console**에서 [최신 SQL 파일](../../migrations/0001_game_visits.sql)의 전체 내용을 붙여 넣고 **Execute**를 누르세요. 여러 문장을 한 번에 받지 않는 화면이면 세미콜론 단위로 위에서부터 실행하세요. 이 파일은 빈 DB용입니다. 예전 `game_visits`가 있으면 먼저 `PRAGMA table_info(game_visits);`로 확인하세요. `code`나 `prize_at`이 없는 구형 테이블은 이 파일로 변환되지 않습니다. 삭제하지 말고 별도 이전을 준비하세요.
-3. 아래 쿼리를 실행하세요. 새 DB의 결과는 순서대로 **1, 0, 0**입니다. 설정 행의 임의 값은 IP 식별용으로 자동 생성되며 다시 실행해도 유지됩니다.
+2. **Console**에서 [최신 SQL 파일](../../migrations/0001_game_visits.sql)의 전체 내용을 붙여 넣고 **Execute**를 누르세요. 여러 문장을 한 번에 받지 않는 화면이면 세미콜론 단위로 위에서부터 실행하세요. 빈 DB이거나 이전에 참가 코드 발급용 테이블을 만든 DB라면 같은 파일을 실행해도 기존 기록을 보존하며 관리자용 테이블 세 개를 추가합니다. 예전 `game_visits`가 있으면 먼저 `PRAGMA table_info(game_visits);`로 확인하세요. `code`나 `prize_at`이 없는 구형 테이블은 이 파일로 변환되지 않습니다. 삭제하지 말고 별도 이전을 준비하세요.
+3. 아래 쿼리를 실행하세요. 새 DB의 결과는 순서대로 **1, 0, 0, 1, 0, 0**입니다. 설정 행의 임의 값은 IP 식별용으로 자동 생성되며 다시 실행해도 유지됩니다.
 
 ```sql
 SELECT (SELECT COUNT(*) FROM game_settings) AS settings,
        (SELECT COUNT(*) FROM ip_activity) AS networks,
-       (SELECT COUNT(*) FROM game_visits) AS tickets;
+       (SELECT COUNT(*) FROM game_visits) AS tickets,
+       (SELECT COUNT(*) FROM admin_owner) AS owners,
+       (SELECT COUNT(*) FROM admin_sessions) AS sessions,
+       (SELECT COUNT(*) FROM admin_attempts) AS attempts;
 ```
 
 [Cloudflare D1 시작 안내](https://developers.cloudflare.com/d1/get-started/)에 나온 바인딩은 저장소의 Wrangler 설정에서 `DB`로 지정했습니다. 이 설정으로 배포할 때 연결됩니다. D1 콘솔에서 테이블을 만드는 작업은 별도로 필요합니다.
 
-## 2. 나만 로그인하도록 설정
+## 2. 최초 비밀번호 설정
 
-Cloudflare Access는 지정한 주소를 열기 전에 로그인과 허용 정책을 확인합니다. 이 구성에서는 운영자 한 명만 로그인합니다. 참가자는 QR로 공개 게임을 열고 관리자가 준 참가 코드를 사용합니다.
+1. [D1 콘솔](https://dash.cloudflare.com/?to=/:account/workers/d1)에서 본인만 볼 수 있는 상태로 아래 쿼리를 실행하고 `setup_key`를 복사하세요. 이 키를 가진 사람이 최초 관리자 비밀번호를 정할 수 있습니다. 키와 비밀번호를 채팅·스크린샷·Git에 남기지 마세요.
 
-1. [Cloudflare](https://dash.cloudflare.com/) 계정에서 **Zero Trust**로 들어가세요. 처음이면 팀 이름을 정하고 **Free**를 선택하세요. [무료 플랜](https://www.cloudflare.com/plans/zero-trust-services/)은 50명 한도입니다. [가입 안내](https://developers.cloudflare.com/learning-paths/secure-internet-traffic/initial-setup/create-zero-trust-org/)에 따르면 무료 플랜도 결제 정보 입력 단계가 있지만 무료 선택 시 청구되지 않습니다.
-2. 이메일 인증을 쓰려면 **Zero Trust → Integrations → Identity providers**에서 **One-time PIN**이 있는지 확인하고 없으면 추가하세요. [이메일 PIN 설정 안내](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)를 참고하세요. 이 PIN은 본인 메일로 받는 관리자 로그인용입니다.
-3. **Zero Trust → Access controls → Applications → Add an application → Self-hosted and private**에서 이름을 정하고 **Add public hostname**을 누르세요. 호스트는 `game.topokids.workers.dev`, Path는 `admin`입니다. 목록에 호스트가 안 보이면 **Switch to custom input**을 확인하세요. 최종 경로가 정확히 `game.topokids.workers.dev/admin`이어야 합니다. `/admin/*`만 입력하면 기본 경로를 놓칠 수 있습니다. Worker 전체를 보호하면 참가자도 로그인해야 합니다. [경로 보호](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)와 [앱 등록 안내](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)를 참고하세요.
-4. 이 앱에 **Allow** 정책 하나를 추가하고 **Include → Emails**에 본인 이메일 주소 하나만 넣으세요. Everyone, 이메일 도메인 전체, Bypass는 사용하지 않습니다. 로그인 방법에 One-time PIN을 선택하고 앱을 저장하세요. [Access 정책](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)
-5. **Applications**에서 방금 만든 앱을 선택하고 **Additional settings → Application Audience (AUD) Tag**를 복사하세요. 팀 이름은 **Zero Trust → Settings**에서 확인할 수 있습니다. [AUD 확인 방법](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
+```sql
+SELECT setup_key FROM admin_owner WHERE id = 1;
+```
 
-## 3. Worker에 설정 연결
+2. [코드 배포](../../README.md#현재-배포-방식) 후 `https://game.topokids.workers.dev/admin`을 여세요. [최초 설정 화면](../readme/setup.png)에서 키와 새 비밀번호를 입력하고 비밀번호를 한 번 더 입력하세요. 15자 이상으로 다른 서비스에 쓰지 않는 비밀번호를 선택하세요. **설정하고 로그인**을 누르면 키가 폐기되고 이후에는 [비밀번호만 입력](../readme/login.png)합니다. 키가 NULL이면 이미 설정된 상태입니다.
+3. 별도 Worker Secret, 이메일 인증, Cloudflare Access 가입은 필요하지 않습니다. 이미 Access에서 해당 경로에 정책을 적용했다면 그 인증이 먼저 나타날 수 있습니다. 설정 화면이 예상과 다르면 배포 버전·D1 바인딩·이전 정책부터 확인하세요.
 
-[Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) → **game → Settings → Variables and Secrets → Add**에서 유형을 **Secret**으로 정하고 아래 세 개를 각각 입력하세요. 빌드 환경변수와 구분하세요.
+## 3. 차단 해제와 비밀번호 복구
 
-| 이름 | 값 |
-| --- | --- |
-| `ACCESS_TEAM` | 팀 도메인이 `sample.cloudflareaccess.com`이면 `sample`만 입력. Worker의 하위 도메인과 다를 수 있음 |
-| `ACCESS_AUD` | 방금 만든 관리자용 앱의 AUD 태그 전체 |
-| `ADMIN_EMAIL` | Allow에 등록한 본인의 이메일 주소 한 개 |
+- 같은 IP에서 최초 키 또는 비밀번호 인증에 **연속 5회 실패**하면 그 IP에서는 관리자 기능을 사용할 수 없습니다. 새로고침이나 시간이 지나도 풀리지 않습니다. 정상 로그인하면 그 IP의 이전 실패 횟수가 초기화됩니다. 참가자 게임용 IP 차단과 별개입니다. IP는 바뀔 수 있고 같은 와이파이의 다른 기기도 함께 제한될 수 있습니다.
+- 차단 화면이 표시되면 D1 콘솔에서 아래 첫 쿼리로 차단 시각을 확인하세요. 본인 기록을 확인한 경우에만 두 번째 쿼리의 자리표시자를 해당 행의 `network` 전체로 바꿔 실행하세요. 관리자 페이지를 새로고침하면 다시 로그인할 수 있습니다. 이 작업은 참가 기록을 바꾸지 않습니다.
 
-[Worker 설정 적용](https://developers.cloudflare.com/workers/configuration/secrets/)은 **Deploy**로 현재 Worker에 반영합니다. 버전 저장만 하면 활성 버전에 반영되지 않습니다. 이 작업으로 PC의 코드가 업로드되지는 않습니다. 저장소의 새 코드 배포는 [배포 절차](../../README.md#현재-배포-방식)에 따릅니다.
+```sql
+SELECT network, datetime(last_try, 'unixepoch', '+9 hours') AS blocked_kst
+FROM admin_attempts WHERE attempts >= 5 ORDER BY last_try DESC;
 
-Worker는 관리자 화면과 모든 관리 명령을 동일한 `/admin`에서 처리합니다. 정적 자산을 함께 제공하는 Worker에는 [ctx.access 전달 제한](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)이 있어, 팀의 공개 키로 [Access 앱 토큰](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)의 서명, 발급자, 앱, 유효 시간, 이메일을 확인합니다. 로그인 후 403이 나오면 앱 경로와 위 세 값부터 확인하세요. 로그인 세션이 만료되면 관리자 페이지를 다시 여세요.
+DELETE FROM admin_attempts WHERE network = '확인한_식별값' AND attempts >= 5;
+```
+
+- 비밀번호를 잊거나 최초 키가 노출되면 아래 복구 쿼리를 D1 콘솔에서 본인이 직접 실행하세요. 기존 비밀번호와 모든 관리자 세션이 무효화됩니다. 차단된 IP는 필요한 경우 위 순서로 별도 해제하세요. 그런 다음 2단계에서 새 키를 확인하고 다시 설정하세요.
+
+```sql
+UPDATE admin_owner
+SET password_hash = NULL, setup_key = lower(hex(randomblob(24))), salt = lower(hex(randomblob(16)))
+WHERE id = 1;
+```
+
+- HTTPS에서 브라우저는 임의의 솔트와 PBKDF2-HMAC-SHA256 60만 회로 인증값을 만듭니다. Worker가 인증값을 다시 해시해 D1에 저장하고 비교합니다. 인증값도 비밀번호처럼 다루세요. 로그인 요청 본문을 로그에 남기지 마세요. [OWASP 비밀번호 저장 안내](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- 로그인은 최대 8시간 유지됩니다. Worker가 요청마다 세션과 IP 차단 상태를 확인합니다. 로그아웃하면 해당 세션을 폐기합니다. 공용 기기에서는 비밀번호를 저장하지 말고 다른 관리자 탭도 닫으세요. [세션 쿠키 보호](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
 
 ## 4. 배포 후 확인과 현장 사용
 
-- 시크릿 창에서 게임 첫 화면은 로그인 없이 열리고 `/admin`에서는 인증을 요구하는지 확인하세요. 본인 이메일로 로그인한 뒤 다른 사람에게 화면과 미사용 코드가 보이지 않게 하세요. 운영 DB에서 시험한 기록도 통계에 남습니다.
+- 시크릿 창에서 게임 첫 화면은 로그인 없이 열리고 `/admin`에서는 인증을 요구하는지 확인하세요. 비밀번호로 로그인한 뒤 다른 사람에게 화면과 미사용 코드가 보이지 않게 하세요. 운영 DB에서 시험한 기록도 통계에 남습니다.
 - **＋ 코드 발급**을 한 번 누르면 순번과 6자리 코드가 생깁니다. 앞의 0도 포함해서 전달하세요. 미사용 코드는 자동 만료되지 않으니 현장에서 필요한 만큼만 발급하세요. 응답이 끊겼다면 같은 화면에서 같은 발급 버튼을 다시 누르세요. 페이지를 닫았다면 최근 내역부터 확인하세요.
 - **게임 시작하기**에서 코드를 확인하면 바로 사용 처리합니다. 다른 브라우저에서 같은 코드를 다시 쓸 수 없습니다. 인증 응답만 유실됐다면 같은 탭에서 같은 코드를 다시 입력하세요. 플레이 중 새로고침하면 게임을 이어갈 수 없습니다.
 - **재도전 허용**은 탈락했거나 중단된 건에 새 순번과 코드를 발급합니다. 원래 결과를 보존하고 새 번호와 연결합니다. 진행 중인 건을 재발급하면 원래 판의 결과 접수가 막히니 중단 여부를 먼저 확인하세요. 탈락자는 **재도전 코드**를 누릅니다. 공용 기기에 결과가 남았으면 확인 후 결과 제목을 10초 안에 10번 눌러 기기 기록만 지우세요.
