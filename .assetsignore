@@ -1,0 +1,10 @@
+/*
+!/index.html
+!/images/
+/images/*
+!/images/game-qr.png
+!/images/logo.png
+!/images/topokids-v1.webp
+!/images/*/
+/images/*/*
+!/images/*/character.webp
