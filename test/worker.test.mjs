@@ -130,6 +130,50 @@ test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도�
   assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 3);
 });
 
+test('동시 일괄 발급과 재전송에서 각 코드와 요청이 한 번만 저장된다', async t => {
+  const { admin, issue, db } = await setup(t);
+  const key = uuid();
+  const batch = () => admin('issue', { key, count: 100 });
+  const [first, repeated, other] = await Promise.all([batch(), batch(), admin('issue', { key: uuid(), count: 100 })]);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first, repeated);
+  assert.equal(first.tickets.length, 100);
+  assert.equal(other.tickets.length, 100);
+  const codes = [...first.tickets, ...other.tickets].map(row => row.code);
+  assert.equal(new Set(codes).size, 200);
+  assert.ok(codes.every(code => /^\d{6}$/.test(code)));
+  assert.equal((await issue(null, key)).status, 409);
+  for (const count of [0, -1, 1.5, '10', 101, null])
+    assert.equal((await admin('issue', { key: uuid(), count })).status, 400);
+  assert.equal((await admin('issue', { key: uuid(), count: 2, retryOf: 1 })).status, 400);
+  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 200);
+});
+
+test('후보 중복과 기존 사용 코드 제외, 수량 부족 시 일부만 저장하지 않는다', async t => {
+  const { admin, issue, start, db } = await setup(t);
+  let values = [0];
+  t.mock.method(crypto, 'getRandomValues', array => {
+    array.set(values);
+    return array;
+  });
+  const first = await issue();
+  assert.equal(first.code, '000000');
+  await start(first.code);
+  values = [0, 1, 1];
+  const key = uuid();
+  assert.equal((await admin('issue', { key, count: 2 })).status, 503);
+  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 1);
+  values = [0, 1, 1, 2];
+  const result = await admin('issue', { key, count: 2 });
+  assert.deepEqual(result.tickets.map(row => row.code).sort(), ['000001', '000002']);
+  await start('000001');
+  const list = await admin('list', { filter: 'unused' });
+  assert.equal(list.total, 1);
+  assert.equal(list.rows[0].code, '000002');
+  assert.equal((await admin('list', { filter: 'unused', query: '000001' })).total, 0);
+  assert.deepEqual(await admin('issue', { key, count: 2 }), result);
+});
+
 test('중단한 판은 재발급 뒤 종료할 수 없다', async t => {
   const { issue, start, finish } = await setup(t);
   const item = await issue();

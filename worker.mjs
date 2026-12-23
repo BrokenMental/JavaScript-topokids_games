@@ -158,27 +158,48 @@ async function finish(db, { key, reason, round, elapsedMs }) {
   `).bind(key, reason, round, elapsedMs).first();
 }
 
-async function issue(db, { key, retryOf = null }) {
-  if (typeof key !== 'string' || !keyPattern.test(key) || (retryOf !== null && !positive(retryOf))) return reply(400);
+async function issue(db, { key, retryOf = null, count = 1 }) {
+  if (typeof key !== 'string' || !keyPattern.test(key) || !positive(count) || count > 100
+    || (retryOf !== null && (!positive(retryOf) || count !== 1))) return reply(400);
+
   for (let i = 0; i < 8; i++) {
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+    const random = crypto.getRandomValues(new Uint32Array(count * 2 + 8));
+    const candidates = new Set(Array.from(random, n => String(n % 1000000).padStart(6, '0')));
+    // 한 문장 안에서 기존 코드와 겹치지 않는 후보가 충분할 때만 전부 발급한다.
+    // 첫 행은 기존 단건 키, 나머지는 같은 UUID에 코드 접미사를 붙여 재전송을 구분한다.
     const issued = await db.prepare(`
-      INSERT INTO game_visits(code, issue_key, retry_of)
-      SELECT ?1, ?2, ?3
-      WHERE ?3 IS NULL OR EXISTS (
-        SELECT 1 FROM game_visits WHERE visit_no = ?3 AND result IN ('wrong','timeout','pending')
+      WITH available AS MATERIALIZED (
+        SELECT j.value AS code FROM json_each(?1) j
+        WHERE NOT EXISTS (SELECT 1 FROM game_visits g WHERE g.code = j.value)
+        LIMIT ?2
       )
-      ON CONFLICT DO NOTHING RETURNING visit_no, code
-    `).bind(code, key, retryOf).first();
-    if (issued) return reply(200, issued);
-    const previous = await db.prepare('SELECT visit_no, code FROM game_visits WHERE issue_key = ?').bind(key).first();
-    if (previous) return reply(200, previous);
-    if (retryOf !== null) {
-      const eligible = await db.prepare(`SELECT 1 FROM game_visits WHERE visit_no = ?1
-        AND result IN ('wrong','timeout','pending')
-        AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = ?1)`).bind(retryOf).first();
-      if (!eligible) return reply(409);
+      INSERT INTO game_visits(code, issue_key, retry_of)
+      SELECT code, CASE WHEN row_number() OVER () = 1 THEN ?3 ELSE ?3 || ':' || code END, ?4
+      FROM available
+      WHERE (SELECT count(*) FROM available) = ?2
+        AND NOT EXISTS (SELECT 1 FROM game_visits WHERE issue_key = ?3)
+        AND (?4 IS NULL OR EXISTS (
+          SELECT 1 FROM game_visits WHERE visit_no = ?4 AND result IN ('wrong','timeout','pending')
+            AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = ?4)
+        ))
+      RETURNING visit_no, code
+    `).bind(JSON.stringify([...candidates]), count, key, retryOf).all();
+    let rows = issued.results;
+    if (!rows.length) {
+      const previous = await db.prepare(`SELECT visit_no, code, retry_of FROM game_visits
+        WHERE issue_key GLOB ?`).bind(key + '*').all();
+      rows = previous.results;
+      if (rows.length && (rows.length !== count || rows[0].retry_of !== retryOf)) return reply(409);
+      if (!rows.length && retryOf !== null) {
+        const eligible = await db.prepare(`SELECT 1 FROM game_visits WHERE visit_no = ?1
+          AND result IN ('wrong','timeout','pending')
+          AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = ?1)`).bind(retryOf).first();
+        if (!eligible) return reply(409);
+      }
+      if (!rows.length) continue;
     }
+    const tickets = rows.map(({ visit_no, code }) => ({ visit_no, code })).sort((a, b) => b.visit_no - a.visit_no);
+    return reply(200, count === 1 ? tickets[0] : { tickets });
   }
   return reply(503);
 }
@@ -212,14 +233,14 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
       FROM ip_activity WHERE blocked = 1 OR (blocked = 0 AND window_start > ? AND (visits >= 3 OR attempts >= 3))
       ORDER BY blocked DESC, last_seen DESC`).bind(now - WINDOW)
   ];
-  if (term || filter !== 'all') {
+  if (term || (filter !== 'all' && filter !== 'unused')) {
     const count = db.prepare('SELECT count(*) AS n ' + selection);
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
   const stats = totals.results[0];
   return reply(200, { stats, rows: rows.results, alerts: alerts.results,
-    total: count?.results[0].n ?? stats.total, pageSize });
+    total: count?.results[0].n ?? (filter === 'unused' ? stats.unused : stats.total), pageSize });
 }
 
 async function admin(db, body) {

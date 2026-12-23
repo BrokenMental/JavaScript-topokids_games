@@ -6,7 +6,7 @@
 
 그림·이름·조각 보기는 모두 흰색 카드입니다. ‘게임 시작하기’와 ‘문제 시작’ 버튼만 키보드 키 모양입니다. 정답을 누르면 선택한 카드에 초록색 테두리와 체크 표시가 0.45초간 나타납니다. 이때는 추가 입력을 받지 않고 선택 시간도 멈춥니다.
 
-화면과 게임 로직은 `index.html` 하나에 담겨 있으며 시스템 폰트를 사용합니다. [관리자](#cloudflare-d1-참여-기록-준비)가 6자리 참가 코드를 한 장씩 발급합니다. 참가자는 게임 시작을 누르고 코드를 입력하세요. [Worker](worker.mjs)가 D1에서 사용 여부를 확인하고 통과와 탈락을 기록합니다.
+화면과 게임 로직은 `index.html` 하나에 담겨 있으며 시스템 폰트를 사용합니다. [관리자](#cloudflare-d1-참여-기록-준비)가 6자리 참가 코드를 한 번에 1~100개 발급합니다. 참가자는 게임 시작을 누르고 코드를 입력하세요. [Worker](worker.mjs)가 D1에서 사용 여부를 확인하고 통과와 탈락을 기록합니다.
 
 <p align="center">
   <a href="docs/readme/start.png"><img src="docs/readme/start.png" width="175" alt="시작 화면"></a>
@@ -102,7 +102,7 @@ location.reload();
 2. D1 콘솔에서 `SELECT setup_key FROM admin_owner WHERE id = 1;`로 최초 설정 키를 확인합니다. 코드 배포 후 `/admin`에서 [최초 키와 5자 비밀번호](docs/readme/setup.png)를 입력합니다. 이후 [비밀번호만 입력](docs/readme/login.png)합니다. 세션은 8시간 유효하며 연속 5회 인증에 실패하면 해당 IP의 관리자 접근이 차단됩니다. [수동 해제와 복구 절차](docs/knowledge/booth-admin.md)를 참고하세요.
 3. Worker의 Settings → Build에서 저장소, 브랜치 `main`과 루트 설정을 쓰는 배포 명령 `npx wrangler deploy`를 확인합니다. [정적 배포 범위](.assetsignore)는 HTML과 게임 이미지로 제한합니다. 푸시와 운영 검증은 요청이 있을 때 진행합니다.
 
-[참가 코드 입력 화면](docs/readme/code.png) · [부스 관리 화면](docs/readme/admin.png) (로컬 시험 데이터)
+[참가 코드 입력 화면](docs/readme/code.png) · [부스 관리 화면](docs/readme/admin.png) · [미사용 코드만 보기](docs/readme/unused.png) (로컬 시험 데이터)
 
 ![부스 관리 화면에서 코드 발급, 통계, 반복 접속 경고와 참여 내역 확인](docs/readme/admin.png)
 

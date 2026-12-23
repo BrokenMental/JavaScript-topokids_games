@@ -679,15 +679,24 @@
     #admin button:hover:not(:disabled) { box-shadow: 0 0 0 2px #21927355; }
     #admin .primary, #admin [type=submit] { background: var(--green); color: white; border-color: var(--green); }
     #admin .danger { color: #9f2638; border-color: #edbdba; }
-    .desk { display: grid; grid-template-columns: minmax(285px, 1fr) 2.3fr; gap: 16px; margin: 22px 0; }
+    .desk { display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px; margin: 22px 0; }
     .issue-panel, #totals, .ledger, #warnings { border-radius: 18px; background: white; border: 1px solid var(--edge); }
     .issue-panel {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       padding: 20px; background: #184e44; color: white; border: none;
     }
     #admin #issue-title { color: #c6ebe0; font-size: .9rem; }
     #ticket { display: block; font-size: 1.9rem; font-weight: 850; letter-spacing: .08em; }
-    #admin #issue-code { background: #ffdc71; color: #123e33; border: none; min-height: 48px; }
+    #ticket.batch { letter-spacing: -.04em; font-size: 1.5rem; }
+    #issue-form { display: grid; gap: 8px; }
+    #issue-form label { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+    #admin #issue-count { width: 78px; min-height: 38px; padding: 6px 8px; font-size: 1rem; text-align: center; color: #123e33; }
+    #admin #issue-code { background: #ffdc71; color: #123e33; border: none; }
+    #admin #unused-only { color: var(--green); font-weight: 750; background: #eff9f5; }
+    #admin #unused-only[aria-pressed=true] { color: white; background: var(--green); }
+    #unused-hint { margin: 0; padding: 0 20px 14px; color: var(--soft); line-height: 1.55; font-size: .87rem; }
+    #admin .unused-only :is(td,th):nth-child(n+4) { display: none; }
+    #admin .unused-only td:nth-child(2) { font-size: 1.3rem; letter-spacing: .08em; color: var(--green); }
     #totals { display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 18px 0; gap: 12px 0; }
     #totals div { padding-inline: 6px; text-align: center; border-right: 1px solid var(--edge); }
     #totals div:last-child { border-right: none; }
@@ -730,6 +739,8 @@
       #admin td { display: block; text-align: left; white-space: normal; padding: 0; border: none; overflow-wrap: anywhere; }
       #admin td::before { content: attr(data-label); font-size: .76rem; font-weight: 500; letter-spacing: normal; display: block; color: var(--soft); margin-bottom: 2px; }
       #admin td:last-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+      #admin .unused-only td:nth-child(3) { grid-column: 1 / -1; }
+      #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
       #admin .foot { justify-content: center; }
     }
   </style>
@@ -760,7 +771,10 @@
     <div class="desk">
       <div class="issue-panel">
         <div><h2 id="issue-title">참가 코드</h2><output id="ticket" aria-live="polite">― ― ―</output></div>
-        <button id="issue-code">＋ 코드 발급</button>
+        <form id="issue-form">
+          <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="100" required value="1"></label>
+          <button id="issue-code" type="submit">＋ 코드 발급</button>
+        </form>
       </div>
       <div id="totals" aria-label="참여 통계"></div>
     </div>
@@ -772,7 +786,10 @@
     </details>
     <div class="ledger">
       <div class="bar">
-        <h2>참여 내역 <span id="matches"></span></h2>
+        <div class="bar-tools">
+          <h2><span id="ledger-title">참여 내역</span> <span id="matches"></span></h2>
+          <button id="unused-only" type="button" aria-pressed="false">미사용만 보기</button>
+        </div>
         <form id="find-form">
           <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="번호, 코드, 발급일, IP 식별값">
           <select id="filter" aria-label="상태 필터">
@@ -784,7 +801,8 @@
           <button type="submit">검색</button><button type="reset">초기화</button>
         </form>
       </div>
-      <div class="scroll-table">
+      <p id="unused-hint" hidden>이미 전달한 코드도 참가자가 게임을 시작하기 전까지 여기에 표시됩니다.</p>
+      <div class="scroll-table" id="ledger-table">
         <table aria-label="발급 번호 내림차순">
           <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시각</th><th>종료 시각</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 · 재도전</th></tr></thead>
           <tbody id="entries"></tbody>
@@ -1749,15 +1767,24 @@
           return box;
         }));
 
+        const unused = state.filter === 'unused';
+        get('unused-only').setAttribute('aria-pressed', String(unused));
+        get('unused-only').textContent = unused ? '전체 보기' : '미사용만 보기';
+        get('unused-hint').hidden = !unused;
+        get('ledger-title').textContent = unused ? '미사용 코드' : '참여 내역';
+        get('ledger-table').classList.toggle('unused-only', unused);
         get('matches').textContent = data.total.toLocaleString('ko-KR') + '건';
+        get('empty-list').textContent = unused && !state.query ? '남은 미사용 코드가 없습니다.' : '조건에 맞는 기록이 없습니다.';
         get('empty-list').hidden = !!data.rows.length;
+        const ticket = get('ticket');
+        if (/^\d{6}$/.test(ticket.textContent) && !data.rows.some(row =>
+          row.code === ticket.textContent && row.result === 'unused')) {
+          get('issue-title').textContent = '참가 코드';
+          ticket.textContent = '― ― ―';
+        }
         get('entries').replaceChildren(...data.rows.map(row => {
           const tr = el('tr');
           const n = row.visit_no;
-          if (row.result !== 'unused' && row.code === get('ticket').textContent) {
-            get('issue-title').textContent = n + '번 · 사용 완료';
-            get('ticket').textContent = '― ― ―';
-          }
           const status = row.replaced_by && row.result === 'pending' ? '재발급' : labels[row.result];
           const cells = [n, row.code, stamp(row.issued_at), stamp(row.visited_at), stamp(row.finished_at),
             row.elapsed_ms === null ? '—' : (row.elapsed_ms / 1000).toFixed(2) + '초',
@@ -1833,17 +1860,26 @@
         }
         if (body.action === 'issue') {
           pendingIssue = null;
-          get('ticket').textContent = response.code;
-          get('issue-title').textContent = response.visit_no + '번 · ' + (body.retryOf ? '재도전 코드' : '참가 코드');
+          const batch = Array.isArray(response.tickets);
+          get('ticket').classList.toggle('batch', batch);
+          get('ticket').textContent = batch ? response.tickets.length + '개 발급' : response.code;
+          get('issue-title').textContent = batch ? '최근 일괄 발급'
+            : response.visit_no + '번 · ' + (body.retryOf ? '재도전 코드' : '참가 코드');
+          get('issue-count').value = '1';
           state.page = 1;
           state.query = get('query').value = '';
-          state.filter = get('filter').value = 'all';
+          state.filter = get('filter').value = batch || state.filter === 'unused' ? 'unused' : 'all';
           window.scrollTo(0, 0);
         }
         await refresh();
       }
-      function issue(retryOf = null) {
-        if (pendingIssue?.retryOf !== retryOf) pendingIssue = { action: 'issue', retryOf, key: crypto.randomUUID() };
+      function issue(retryOf = null, count = 1) {
+        if (busy) return;
+        if (pendingIssue?.retryOf !== retryOf || pendingIssue.count !== count) {
+          if (pendingIssue && !confirm('이전 발급 결과가 확인되지 않았습니다. 새 발급을 진행할까요?')) return;
+          if (count > 1 && !confirm('서로 다른 참가 코드 ' + count + '개를 발급할까요?')) return;
+          pendingIssue = { action: 'issue', retryOf, count, key: crypto.randomUUID() };
+        }
         change(pendingIssue);
       }
       function search() {
@@ -1852,7 +1888,15 @@
         state.filter = get('filter').value;
         refresh();
       }
-      get('issue-code').onclick = () => issue();
+      get('issue-form').onsubmit = event => {
+        event.preventDefault();
+        issue(null, get('issue-count').valueAsNumber);
+      };
+      get('unused-only').onclick = () => {
+        get('query').value = '';
+        get('filter').value = state.filter === 'unused' ? 'all' : 'unused';
+        search();
+      };
       get('reload-data').onclick = refresh;
       get('find-form').onsubmit = event => { event.preventDefault(); search(); };
       get('find-form').onreset = () => setTimeout(search, 0);
