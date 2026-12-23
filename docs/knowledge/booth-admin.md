@@ -1,6 +1,6 @@
 # 부스 관리자 설정과 운영
 
-게임 주소는 `https://game.topokids.workers.dev/`, 관리자 주소는 같은 호스트의 `/admin`입니다. 설정은 Cloudflare 대시보드에서 합니다. 이 저장소에는 관리자 비밀번호을 적지 않습니다.
+게임 주소는 `https://game.topokids.workers.dev/`, 관리자 주소는 같은 호스트의 `/admin`입니다. 설정은 Cloudflare 대시보드에서 합니다. 이 저장소에는 관리자 비밀번호를 적지 않습니다.
 
 ## 1. D1 준비
 
@@ -27,8 +27,10 @@ SELECT (SELECT COUNT(*) FROM game_settings) AS settings,
 SELECT setup_key FROM admin_owner WHERE id = 1;
 ```
 
-2. [코드 배포](../../README.md#현재-배포-방식) 후 `https://game.topokids.workers.dev/admin`을 여세요. [최초 설정 화면](../readme/setup.png)에서 키와 새 비밀번호를 입력하고 비밀번호를 한 번 더 입력하세요. 15자 이상으로 다른 서비스에 쓰지 않는 비밀번호를 선택하세요. **설정하고 로그인**을 누르면 키가 폐기되고 이후에는 [비밀번호만 입력](../readme/login.png)합니다. 키가 NULL이면 이미 설정된 상태입니다.
+2. [코드 배포](../../README.md#현재-배포-방식) 후 `https://game.topokids.workers.dev/admin`을 여세요. [최초 설정 화면](../readme/setup.png)에서 키와 **정확히 5자**인 새 비밀번호를 입력하고 비밀번호를 한 번 더 입력하세요. **설정하고 로그인**을 누르면 키가 폐기되고 이후에는 [비밀번호만 입력](../readme/login.png)합니다. 키가 NULL이면 이미 설정된 상태입니다.
 3. 별도 Worker Secret, 이메일 인증, Cloudflare Access 가입은 필요하지 않습니다. 이미 Access에서 해당 경로에 정책을 적용했다면 그 인증이 먼저 나타날 수 있습니다. 설정 화면이 예상과 다르면 배포 버전·D1 바인딩·이전 정책부터 확인하세요.
+
+최초 설정과 재설정에만 5자 제한이 적용됩니다. 기존 비밀번호는 그대로 사용할 수 있습니다. 5자는 [NIST의 단일 요소 인증 기준](https://pages.nist.gov/800-63-4/sp800-63b.html)인 최소 15자보다 짧아 추측에 취약합니다. 다른 서비스와 겹치지 않는 무작위 조합을 쓰세요.
 
 ## 3. 차단 해제와 비밀번호 복구
 

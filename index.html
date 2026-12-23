@@ -1627,6 +1627,7 @@
       let auth;
       const setupKey = get('setup-key');
       const confirmPassword = get('confirm-password');
+      const passwordLength = 5;
       async function showLogin(message = '', blocked = false) {
         if (!desk.hidden) {
           desk.hidden = true;
@@ -1644,7 +1645,7 @@
           field.required = setup;
         }
         password.autocomplete = setup ? 'new-password' : 'current-password';
-        password.placeholder = setup ? '15자 이상 입력하세요' : '';
+        password.placeholder = setup ? passwordLength + '자를 입력하세요' : '';
         get('login-submit').textContent = setup ? '설정하고 로그인' : '로그인';
         login.hidden = false;
         get('login-note').textContent = blocked ? '인증에 5회 실패해 이 IP의 관리자 접근이 차단됐습니다.'
@@ -1663,8 +1664,8 @@
       login.onsubmit = async event => {
         event.preventDefault();
         if (busy || !auth?.salt || get('login-fields').hidden) return;
-        if (auth.setup && password.value.trim().length < 15) {
-          get('login-note').textContent = '비밀번호를 15자 이상 입력하세요.';
+        if (auth.setup && (!password.value.trim() || Array.from(password.value).length !== passwordLength)) {
+          get('login-note').textContent = '비밀번호는 정확히 ' + passwordLength + '자로 입력하세요. 공백만 사용할 수는 없습니다.';
           return;
         }
         if (auth.setup && password.value !== confirmPassword.value) {

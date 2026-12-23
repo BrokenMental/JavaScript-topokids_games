@@ -99,7 +99,7 @@ location.reload();
 **[관리자 설정과 현장 운영 순서](docs/knowledge/booth-admin.md)** 문서에서 D1과 Worker 설정을 순서대로 확인하세요.
 
 1. 이미 만든 [D1](https://dash.cloudflare.com/?to=/:account/workers/d1)의 `game-db`에서 Database ID를 [Wrangler 설정](wrangler.jsonc)과 대조합니다. D1 Console에서 [현재 SQL 전체](migrations/0001_game_visits.sql)를 실행하고 `SELECT COUNT(*) FROM game_visits;`가 새 DB에서 0인지 확인합니다. 기존 참가 코드 발급용 DB도 같은 SQL을 다시 실행해 관리자용 테이블 세 개를 추가합니다. 예전 자동 접속 방식의 SQL을 먼저 실행하면 안 됩니다.
-2. D1 콘솔에서 `SELECT setup_key FROM admin_owner WHERE id = 1;`로 최초 설정 키를 확인합니다. 코드 배포 후 `/admin`에서 [최초 키와 새 비밀번호](docs/readme/setup.png)를 입력합니다. 이후 [비밀번호만 입력](docs/readme/login.png)합니다. 세션은 8시간 유효하며 연속 5회 인증에 실패하면 해당 IP의 관리자 접근이 차단됩니다. [수동 해제와 복구 절차](docs/knowledge/booth-admin.md)를 참고하세요.
+2. D1 콘솔에서 `SELECT setup_key FROM admin_owner WHERE id = 1;`로 최초 설정 키를 확인합니다. 코드 배포 후 `/admin`에서 [최초 키와 5자 비밀번호](docs/readme/setup.png)를 입력합니다. 이후 [비밀번호만 입력](docs/readme/login.png)합니다. 세션은 8시간 유효하며 연속 5회 인증에 실패하면 해당 IP의 관리자 접근이 차단됩니다. [수동 해제와 복구 절차](docs/knowledge/booth-admin.md)를 참고하세요.
 3. Worker의 Settings → Build에서 저장소, 브랜치 `main`과 루트 설정을 쓰는 배포 명령 `npx wrangler deploy`를 확인합니다. [정적 배포 범위](.assetsignore)는 HTML과 게임 이미지로 제한합니다. 푸시와 운영 검증은 요청이 있을 때 진행합니다.
 
 [참가 코드 입력 화면](docs/readme/code.png) · [부스 관리 화면](docs/readme/admin.png) (로컬 시험 데이터)
