@@ -11,6 +11,17 @@ CREATE TABLE IF NOT EXISTS admission_settings (
 );
 INSERT OR IGNORE INTO admission_settings (id, recovery_key) VALUES (1, lower(hex(randomblob(24))));
 
+-- 기존 설정을 그대로 두고 시간제 입장만 별도로 관리한다.
+CREATE TABLE IF NOT EXISTS admission_timer (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  ends_at INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO admission_timer (id) VALUES (1);
+CREATE VIEW IF NOT EXISTS admission_status AS
+SELECT direct_entry = 1 OR ends_at > unixepoch('now') AS enabled,
+       CASE WHEN ends_at > unixepoch('now') THEN ends_at END AS deadline
+FROM admission_settings JOIN admission_timer USING (id) WHERE id = 1;
+
 CREATE TABLE IF NOT EXISTS ip_activity (
   network TEXT PRIMARY KEY NOT NULL,
   window_start INTEGER NOT NULL,

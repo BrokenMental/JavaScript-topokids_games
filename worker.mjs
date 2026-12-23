@@ -149,7 +149,7 @@ async function startDirect(db, key, network) {
   const row = await db.prepare(`
     INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result)
     SELECT 'direct:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending'
-    FROM admission_settings WHERE id=1 AND direct_entry=1
+    FROM admission_status WHERE enabled=1
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?2 AND blocked=1)
     ON CONFLICT DO NOTHING RETURNING visit_no
@@ -158,7 +158,7 @@ async function startDirect(db, key, network) {
   const same = await db.prepare(`SELECT visit_no FROM game_visits v
     WHERE visit_key=? AND code IS NULL AND result='pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of=v.visit_no)
-      AND EXISTS (SELECT 1 FROM admission_settings WHERE id=1 AND direct_entry=1)
+      AND EXISTS (SELECT 1 FROM admission_status WHERE enabled=1)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=? AND blocked=1)`).bind(key, network).first();
   return same ? reply(200, { visitNo: same.visit_no }) : reply(428);
 }
@@ -272,7 +272,8 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
   const statements = [
     db.prepare(`SELECT count(*) AS total, count(v.finished_at) AS finished,
       count(*) - count(v.code) AS direct,
-      (SELECT direct_entry FROM admission_settings WHERE id=1) AS direct_entry,
+      (SELECT enabled FROM admission_status) AS direct_entry,
+      (SELECT deadline FROM admission_status) AS deadline, unixepoch('now') AS clock,
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE v.result IN ('wrong','timeout')) AS lost,
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
@@ -292,23 +293,74 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const { direct_entry, direct, ...stats } = totals.results[0];
-  return reply(200, { stats, directEntry: direct_entry === 1, directCount: direct, rows: rows.results, alerts: alerts.results,
+  const { direct_entry, direct, deadline, clock, ...stats } = totals.results[0];
+  return reply(200, { stats, directEntry: direct_entry === 1, directUntil: deadline, clock,
+    directCount: direct, rows: rows.results, alerts: alerts.results,
     total: count?.results[0].n ?? (filter === 'unused' ? stats.unused : stats.total), pageSize });
+}
+
+// 참여 날짜는 시작 시각, 코드 통계는 발급 시각이 기준이다. 둘 다 한국 시각으로 구분한다.
+async function statistics(db, { day = 'today' }) {
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  if (day === 'today') day = today;
+  if (day !== 'all' && (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)
+    || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) return reply(400);
+
+  function group(fields, suffix = '', codes = false) {
+    const column = codes ? 'issued_at' : 'visited_at';
+    const scope = day === 'all' ? '' : `AND ${column} >= datetime(?1,'-9 hours')
+      AND ${column} < datetime(?1,'+15 hours')`;
+    const q = db.prepare(`SELECT ${fields} FROM game_visits v
+      WHERE ${codes ? 'code' : 'visited_at'} IS NOT NULL ${scope} ${suffix}`);
+    return day === 'all' ? q : q.bind(day);
+  }
+  const [plays, codes, rounds, dates, hours] = await db.batch([
+    group(`count(*) AS started, count(finished_at) AS finished,
+      count(*) FILTER (WHERE result='clear') AS cleared,
+      count(*) FILTER (WHERE result='wrong') AS wrong,
+      count(*) FILTER (WHERE result='timeout') AS timeout,
+      count(*) FILTER (WHERE result='pending' AND NOT EXISTS
+        (SELECT 1 FROM game_visits r WHERE r.retry_of=v.visit_no)) AS pending,
+      count(*) FILTER (WHERE code IS NULL) AS direct,
+      count(*) FILTER (WHERE result='clear' AND prize_at IS NULL) AS due,
+      count(retry_of) AS retries,
+      count(retry_of) FILTER (WHERE finished_at IS NOT NULL) AS retryFinished,
+      count(retry_of) FILTER (WHERE result='clear') AS retryCleared,
+      avg(elapsed_ms) FILTER (WHERE result='clear') AS average,
+      min(elapsed_ms) FILTER (WHERE result='clear') AS fastest,
+      max(elapsed_ms) FILTER (WHERE result='clear') AS slowest`),
+    group(`count(*) AS issued, count(visited_at) AS used,
+      count(*) FILTER (WHERE result='unused' AND issued_at <= ${cutoff}) AS expired`, '', true),
+    group(`round_no AS round, count(*) FILTER (WHERE result='wrong') AS wrong,
+      count(*) FILTER (WHERE result='timeout') AS timeout`,
+      "AND result IN ('wrong','timeout') GROUP BY round_no ORDER BY round_no"),
+    group("date(visited_at, '+9 hours') AS day, count(*) AS n", 'GROUP BY day ORDER BY day DESC'),
+    group("strftime('%H',visited_at,'+9 hours') AS hour, count(*) AS n", 'GROUP BY hour ORDER BY hour')
+  ]);
+  return reply(200, { day, today, plays: plays.results[0], codes: codes.results[0],
+    rounds: rounds.results, dates: dates.results, hours: hours.results });
 }
 
 async function admin(db, body) {
   switch (body.action) {
     case 'list': return dashboard(db, body);
+    case 'statistics': return statistics(db, body);
     case 'directEntry': {
+      const minutes = body.minutes === undefined ? 0 : body.minutes;
+      if (![0, 10, 30, 60].includes(minutes) || (!body.enabled && minutes)) return reply(400);
       if (typeof body.enabled !== 'boolean' || (body.enabled && body.confirmed !== true)) return reply(400);
       if (body.enabled) {
         const columns = await db.prepare('PRAGMA table_info(game_visits)').all();
         if (columns.results.find(c => c.name === 'code')?.notnull !== 0) return reply(412);
       }
-      const row = await db.prepare('UPDATE admission_settings SET direct_entry=? WHERE id=1 RETURNING direct_entry')
-        .bind(Number(body.enabled)).first();
-      return row ? reply(200, { directEntry: row.direct_entry === 1 }) : reply(503);
+      const [, , status] = await db.batch([
+        db.prepare('UPDATE admission_settings SET direct_entry=? WHERE id=1').bind(Number(body.enabled && !minutes)),
+        db.prepare(`UPDATE admission_timer SET ends_at=CASE WHEN ?1=0 THEN 0 ELSE unixepoch('now')+?1 END
+          WHERE id=1`).bind(minutes * 60),
+        db.prepare("SELECT enabled, deadline, unixepoch('now') AS clock FROM admission_status")
+      ]);
+      const row = status.results[0];
+      return row ? reply(200, { directEntry: row.enabled === 1, directUntil: row.deadline, clock: row.clock }) : reply(503);
     }
     case 'issue': return issue(db, body);
     case 'prize': {
@@ -360,8 +412,8 @@ async function handle(request, env) {
   const direct = attempt && body.direct === true && body.code === undefined;
   if (attempt && !direct && (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code))) return reply(400);
   if (direct) {
-    const mode = await env.DB.prepare('SELECT direct_entry FROM admission_settings WHERE id=1').first();
-    if (mode?.direct_entry !== 1) return reply(428);
+    const mode = await env.DB.prepare('SELECT enabled FROM admission_status').first();
+    if (mode?.enabled !== 1) return reply(428);
   }
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return reply(503);

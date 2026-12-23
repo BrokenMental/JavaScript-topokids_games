@@ -628,9 +628,10 @@
     #code-form button { background: #eaf3ee; color: #173f3a; border-radius: 12px; min-height: 46px; font-weight: 800; }
     #code-form #confirm-code { background: #ffda61; }
     #visit-row, #visit-row dd { align-items: center; }
-    #visit-row dd { display: flex; gap: 8px; }
-    #retry-code { font-size: .8rem; font-weight: 700; background: #ffe6e5; color: #9b2236; border-radius: 10px; min-height: 36px; padding: 6px 10px; }
-    @media (max-height: 460px) { #retry-code { min-height: 30px; padding: 4px 6px; } }
+    #visit-row dd { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    #visit-row dt { white-space: nowrap; }
+    #visit-row button { font-size: .8rem; font-weight: 700; background: #ffe6e5; color: #9b2236; border-radius: 10px; min-height: 36px; padding: 6px 10px; place-items: center; }
+    @media (max-height: 460px) { #visit-row button { min-height: 30px; padding: 4px 6px; } }
 
     html.managing, .managing body { overflow: visible; background: #f2f6f5; }
     #admin-login {
@@ -682,9 +683,44 @@
     #admin button:hover:not(:disabled) { box-shadow: 0 0 0 2px #21927355; }
     #admin .primary, #admin [type=submit] { background: var(--green); color: white; border-color: var(--green); }
     #admin .danger { color: #9f2638; border-color: #edbdba; }
-    #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--edge); border-radius: 14px; }
+    #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--edge); border-radius: 14px; word-break: keep-all; }
     #entry-mode.enabled { background: #fff6dc; border-color: #e5bd61; }
     #admin #direct-entry[aria-checked=true] { background: #943412; border-color: #943412; color: white; }
+    #entry-mode .duration, #period-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    #admin .countdown { color: #12654c; font-size: .9rem; font-weight: 750; }
+    #admin .countdown.urgent { color: #b12138; }
+    #admin .tabs { margin: 18px 0; padding-bottom: 8px; border-bottom: 1px solid #cfdfd9; }
+    #admin .tabs button { border: none; background: transparent; color: var(--soft); }
+    #admin .tabs button[aria-pressed=true] { background: var(--green); color: white; }
+    #admin #report-date { width: 155px; }
+    #report .bar { margin-bottom: 16px; }
+    #report h2 { font-size: 1.12rem; }
+    #report .metrics, .report-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+    #report .metrics { grid-template-columns: repeat(4, minmax(0,1fr)); margin: 14px 0; }
+    #report article, #report .metrics > div {
+      padding: 18px; border-radius: 16px; border: 1px solid var(--edge); background: white; min-width: 0;
+    }
+    #report .metrics b { display: block; margin: 6px 0; font-size: 1.65rem; letter-spacing: -.04em; color: var(--green); }
+    #report .metrics > div:first-child { background: #184e44; color: white; }
+    #report .metrics > div:first-child b { color: #ffdc71; }
+    #report .metrics > div:first-child small { color: #daf2ec; }
+    #report small { word-break: keep-all; text-wrap: pretty; }
+    #report article > small { margin: 6px 0 12px; }
+    #report .measure { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--edge); }
+    #report .measure:last-child { border: none; }
+    #report .measure span { color: var(--soft); }
+    #report .bars { max-height: 310px; overflow-y: auto; }
+    #report .bar-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 7px 0; font-size: .88rem; }
+    #report .bar-row span { min-width: 4ch; }
+    #report .bar-row b { min-width: 5ch; text-align: right; }
+    #report .track { height: 10px; background: #edf3f0; border-radius: 5px; overflow: hidden; }
+    #report .track i { display: block; height: 100%; border-radius: inherit; background: #248670; }
+    #report .rounds { grid-column: 1 / -1; }
+    #report .rounds .track { margin-top: 5px; }
+    #report .rounds i { background: #d77542; }
+    #report .rounds td { letter-spacing: normal; font-size: .9rem; font-weight: 500; }
+    #report .rounds td:last-child { min-width: 120px; }
+    #report-note { padding: 16px; border-radius: 12px; background: #fff6dc; }
     .desk { display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px; margin: 22px 0; }
     .issue-panel, #totals, .ledger, #warnings { border-radius: 18px; background: white; border: 1px solid var(--edge); }
     .issue-panel {
@@ -731,6 +767,12 @@
       #totals div:nth-child(3n) { border: none; }
     }
     @media (max-width: 760px) {
+      #report .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+      #report article, #report .metrics > div { padding: 12px; }
+      #report .metrics b { font-size: 1.32rem; }
+      .report-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+      #report .rounds tr { padding: 12px 0; }
+      #report .rounds td:last-child { display: block; }
       #admin { padding-top: 14px; }
       #admin .desk { grid-template-columns: 1fr; margin: 14px 0; gap: 10px; }
       .issue-panel { padding: 16px; }
@@ -773,6 +815,12 @@
       <div class="bar-tools"><span id="checked-at" role="status"></span><button id="reload-data">새로고침</button>
         <button id="logout" type="button">로그아웃</button></div>
     </header>
+    <nav class="tabs" aria-label="관리자 메뉴">
+      <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
+      <button id="report-tab" aria-pressed="false" aria-controls="report">상세 통계</button>
+    </nav>
+    <p id="admin-note" role="alert" hidden></p>
+    <div id="management">
     <div class="desk">
       <div class="issue-panel">
         <div><h2 id="issue-title">참가 코드</h2><output id="ticket" aria-live="polite">― ― ―</output>
@@ -785,10 +833,16 @@
       <div id="totals" aria-label="참여 통계"></div>
     </div>
     <div id="entry-mode" class="bar">
-      <div><strong id="mode-note"></strong><small id="direct-count"></small></div>
-      <button id="direct-entry" role="switch" aria-label="코드 없이 입장" aria-checked="false">코드 없이 입장 OFF</button>
+      <div><strong id="mode-note"></strong><small id="mode-time" hidden></small><small id="direct-count"></small></div>
+      <div class="duration">
+        <label for="direct-minutes">허용 시간</label>
+        <select id="direct-minutes">
+          <option value="0">직접 끌 때까지</option><option value="10">10분</option>
+          <option value="30">30분</option><option value="60">1시간</option>
+        </select>
+        <button id="direct-entry" role="switch" aria-label="코드 없이 입장" aria-checked="false">코드 없이 입장 OFF</button>
+      </div>
     </div>
-    <p id="admin-note" role="alert" hidden></p>
     <details id="warnings" hidden>
       <summary id="warning-label"></summary>
       <p>5분 동안 접속 또는 입장 시도가 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
@@ -820,6 +874,33 @@
       </div>
       <div class="foot"><span>한국 시각 · 10건씩 · 30초마다 갱신</span>
         <nav aria-label="페이지 이동"><button id="prev-page">이전</button><span id="page-label"></span><button id="next-page">다음</button></nav>
+      </div>
+    </div>
+    </div>
+    <div id="report" hidden>
+      <div class="bar">
+        <div><h2 id="report-title">상세 통계</h2><small>한국 시각 · 게임 시작일 기준 · 재도전 포함</small></div>
+        <form id="period-form">
+          <select id="period" aria-label="통계 기간"><option value="today">오늘</option><option value="all">전체</option><option value="date">날짜 지정</option></select>
+          <input type="date" id="report-date" aria-label="조회 날짜" required hidden disabled>
+          <button type="submit">조회</button>
+        </form>
+      </div>
+      <p id="report-note" role="status" hidden></p>
+      <div id="report-body" hidden>
+        <div class="metrics" id="metrics"></div>
+        <div class="report-grid">
+          <article><h2>시간대별 참여</h2><small>시작 기록이 있는 시간대만 표시합니다.</small><div class="bars" id="hour-bars"></div></article>
+          <article><h2>날짜별 참여</h2><small>시작 기록이 있는 날짜를 최신순으로 표시합니다.</small><div class="bars" id="day-bars"></div></article>
+          <article class="rounds"><h2>라운드별 탈락</h2><small>결과가 저장된 게임 중 해당 라운드에 도달한 건을 기준으로 계산합니다.</small>
+            <table aria-label="라운드별 탈락 통계">
+              <thead><tr><th>라운드</th><th>도달</th><th>오답</th><th>시간 초과</th><th>탈락 합계</th><th>탈락률</th></tr></thead>
+              <tbody id="round-data"></tbody>
+            </table>
+          </article>
+          <article><h2>참여와 결과</h2><small>성공률은 완료 기준, 오답과 시간 초과 비율은 탈락 기준입니다.</small><div id="play-stats"></div></article>
+          <article><h2>참가 코드</h2><small>선택 기간에 발급한 코드의 현재 상태입니다.</small><div id="code-stats"></div></article>
+        </div>
       </div>
     </div>
   </div>
@@ -896,7 +977,9 @@
       </div>
       <dl>
         <div><dt>총 소요 시간</dt><dd id="elapsed"></dd></div>
-        <div id="visit-row" hidden><dt>접속 번호</dt><dd><span id="visit-number" role="status"></span><button type="button" id="retry-code" hidden>재도전 코드</button></dd></div>
+        <div id="visit-row" hidden><dt>접속 번호</dt><dd><span id="visit-number" role="status"></span>
+          <button type="button" id="retry-save" hidden>다시 저장</button>
+          <button type="button" id="retry-code" hidden>재도전 코드</button></dd></div>
         <div><dt>종료 사유</dt><dd id="reason"></dd></div>
         <div id="cleared-at-row" hidden><dt>통과 시각</dt><dd><time id="cleared-at"></time></dd></div>
       </dl>
@@ -1134,17 +1217,47 @@
       }
     };
 
-    async function recordResult(value) {
+    const retryDelays = [3, 5, 10];
+    let resultSync;
+    function stopSync() {
+      clearTimeout(resultSync?.timer);
+      resultSync = null;
+      get('retry-save').hidden = true;
+    }
+    async function recordResult() {
+      const sync = resultSync;
+      if (!sync || sync.sending || displayedResult !== sync.value) return;
+      clearTimeout(sync.timer);
+      sync.sending = true;
+      const value = sync.value;
+      get('retry-save').hidden = true;
+      const number = get('visit-number');
+      number.textContent = sync.attempt ? '다시 저장 중…' : '저장 중…';
       const { visitKey: key, reason, round, elapsedMs } = value;
       const { visitNo, error } = await postData('/api/result', {
         key, reason, round, elapsedMs: Math.round(elapsedMs)
       });
-      if (displayedResult !== value) return;
+      if (resultSync !== sync) return;
+      sync.sending = false;
       if (!Number.isSafeInteger(visitNo) || visitNo <= 0) {
-        get('visit-number').textContent = error === 409 ? '운영자에게 문의' : '저장 미확인 · 새로고침';
+        if (error >= 400 && error < 500 && error !== 408 && error !== 429) {
+          stopSync();
+          number.textContent = '운영자에게 문의';
+          return;
+        }
+        const delay = retryDelays[sync.attempt++];
+        if (delay) {
+          number.textContent = delay + '초 후 자동 재시도';
+          sync.timer = setTimeout(recordResult, delay * 1000);
+        } else {
+          number.textContent = '저장 미확인';
+          get('retry-save').hidden = false;
+        }
         return;
       }
-      get('visit-number').textContent = visitNo + '번';
+      stopSync();
+      number.textContent = visitNo + '번';
+      value.visitNo = visitNo;
       get('retry-code').hidden = reason === 'clear';
       try {
         const saved = readResult();
@@ -1153,6 +1266,8 @@
         showMessage('접속 번호를 이 브라우저에 저장할 수 없습니다.');
       }
     }
+    get('retry-save').onclick = recordResult;
+    window.addEventListener('online', recordResult);
 
     async function loadCharacter([name, centers]) {
       const image = new Image();
@@ -1589,12 +1704,16 @@
         get('round-track').replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
       }
       get('elapsed').textContent = (value.elapsedMs / 1000).toFixed(2) + '초';
+      stopSync();
       displayedResult = value;
       get('retry-code').hidden = won || !value.visitNo || !GAME_CONFIG.recordVisits;
       get('visit-row').hidden = !value.visitKey;
       if (value.visitKey) {
         get('visit-number').textContent = value.visitNo ? value.visitNo + '번' : '저장 중…';
-        if (!value.visitNo && GAME_CONFIG.recordVisits) recordResult(value);
+        if (!value.visitNo && GAME_CONFIG.recordVisits) {
+          resultSync = { value, attempt: 0 };
+          recordResult();
+        }
       }
       get('reason').textContent = END_REASONS[value.reason];
       showReview(value);
@@ -1628,6 +1747,7 @@
     });
 
     function play() {
+      stopSync();
       roundIndex = elapsedMs = 0;
       displayedResult = null;
       result.hidden = true;
@@ -1692,7 +1812,7 @@
       const desk = get('admin');
       const state = { page: 1, query: '', filter: 'all' };
       const labels = { unused: '미사용', expired: '만료', pending: '진행 중', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
-      const cellLabels = [...get('admin').querySelectorAll('th')].map(el => el.textContent);
+      const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
         day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
       const stamp = s => s ? kst.format(new Date(s.replace(' ', 'T') + 'Z')).slice(5) : '—';
@@ -1862,21 +1982,50 @@
         return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
       }
       const directEntry = get('direct-entry');
+      const duration = get('direct-minutes');
+      let modeEnd;
+      let countdowns = [];
       directEntry.onclick = () => {
         const enabled = directEntry.getAttribute('aria-checked') !== 'true';
-        if (enabled && !confirm('게임 주소를 아는 누구나 참가 코드 없이 시작할 수 있습니다. 직접 끌 때까지 유지됩니다. 켤까요?')) return;
-        change({ action: 'directEntry', enabled, confirmed: enabled });
+        const minutes = enabled ? Number(duration.value) : 0;
+        const limit = minutes ? minutes + '분 뒤 자동으로 종료됩니다.' : '직접 끌 때까지 유지됩니다.';
+        if (enabled && !confirm('게임 주소를 아는 누구나 참가 코드 없이 시작할 수 있습니다. ' + limit + ' 켤까요?')) return;
+        change({ action: 'directEntry', enabled, confirmed: enabled, minutes });
       };
-      function renderMode(enabled) {
+      function remaining(seconds) {
+        const digits = n => String(n).padStart(2, '0');
+        return digits(Math.floor(seconds / 60)) + ':' + digits(seconds % 60);
+      }
+      function tickClocks() {
+        const now = performance.now();
+        for (const { node, end } of countdowns) {
+          const left = Math.ceil((end - now) / 1000);
+          node.textContent = left > 0 ? '남은 시간 ' + remaining(left) : '만료';
+          node.classList.toggle('urgent', left < 60);
+        }
+        if (modeEnd && !directEntry.disabled) {
+          const left = Math.ceil((modeEnd - now) / 1000);
+          if (left <= 0) renderMode({ directEntry: false });
+          else get('mode-time').textContent = '자동 종료까지 ' + remaining(left);
+        }
+      }
+      function renderMode({ directEntry: enabled, directUntil, clock }) {
+        modeEnd = directUntil ? performance.now() + (directUntil - clock) * 1000 : null;
+        get('mode-time').hidden = !modeEnd;
+        duration.hidden = duration.labels[0].hidden = enabled;
         directEntry.disabled = false;
         directEntry.setAttribute('aria-checked', String(enabled));
         directEntry.textContent = '코드 없이 입장 ' + (enabled ? 'ON' : 'OFF');
         get('entry-mode').classList.toggle('enabled', enabled);
-        get('mode-note').textContent = enabled ? '누구나 코드 없이 시작할 수 있습니다. 종료하려면 스위치를 끄세요.' : '게임을 시작하려면 참가 코드가 필요합니다.';
+        get('mode-note').textContent = !enabled ? '게임을 시작하려면 참가 코드가 필요합니다.'
+          : '코드 없이 입장 허용 중 · ' + (directUntil
+            ? kst.format(new Date(directUntil * 1000)).slice(-8) + ' 자동 종료' : '직접 끌 때까지 유지');
+        if (modeEnd) tickClocks();
       }
       function render(data) {
         const s = data.stats;
-        renderMode(data.directEntry);
+        countdowns = [];
+        renderMode(data);
         get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
         const totals = [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
           ['클리어', s.cleared], ['탈락', s.lost], ['지급 완료', s.paid]];
@@ -1932,6 +2081,11 @@
             });
           if (row.retry_of) cells[0].append(el('small', row.retry_of + '번에서 재발급'));
           if (row.expires_at) cells[2].append(el('small', stamp(row.expires_at).slice(-8) + ' 만료'));
+          if (row.seconds_left != null) {
+            const node = el('small', '', 'countdown');
+            cells[2].append(node);
+            countdowns.push({ node, end: performance.now() + row.seconds_left * 1000 });
+          }
           const resultLabel = ['wrong','timeout'].includes(row.result) ? row.round_no + 'R ' + status : status;
           cells[6].append(el('span', resultLabel, 'tag ' + row.result));
           const action = cells[8];
@@ -1949,6 +2103,7 @@
           } else action.textContent = '—';
           return tr;
         }));
+        tickClocks();
         const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
         get('page-label').textContent = state.page + ' / ' + pages;
         get('prev-page').disabled = state.page === 1;
@@ -1956,8 +2111,121 @@
         get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
       }
 
+      const report = get('report');
+      const period = get('period');
+      const reportDate = get('report-date');
+      const countText = n => n.toLocaleString('ko-KR') + '건';
+      const rate = (n, total) => total ? (100 * n / total).toFixed(1) + '%' : '—';
+      const fraction = (n, total) => countText(n) + ' · ' + rate(n, total);
+      const seconds = ms => ms === null ? '—' : (ms / 1000).toFixed(2) + '초';
+      function measures(id, values) {
+        get(id).replaceChildren(...values.map(([label, value]) => {
+          const row = el('div', undefined, 'measure');
+          row.append(el('span', label), el('b', value));
+          return row;
+        }));
+      }
+      function track(n, total) {
+        const bar = el('div', undefined, 'track');
+        const fill = el('i');
+        fill.style.width = (total ? 100 * n / total : 0) + '%';
+        bar.append(fill);
+        return bar;
+      }
+      function bars(id, rows) {
+        const max = rows.reduce((m, row) => Math.max(m, row.n), 0);
+        const container = get(id);
+        container.replaceChildren(...rows.map(item => {
+          const row = el('div', undefined, 'bar-row');
+          row.append(el('span', item.day ?? item.hour + '시'), track(item.n, max), el('b', countText(item.n)));
+          return row;
+        }));
+        if (!rows.length) container.append(el('small', '해당 기간에 시작한 게임이 없습니다.'));
+      }
+      function renderReport({ day, plays: p, codes: c, rounds, dates, hours }) {
+        get('report-title').textContent = (day === 'all' ? '전체 기간' : day) + ' 통계';
+        const lost = p.wrong + p.timeout;
+        get('metrics').replaceChildren(...[
+          ['게임 시작', countText(p.started), '진행 중 ' + countText(p.pending)],
+          ['클리어율', rate(p.cleared, p.finished), '클리어 ' + countText(p.cleared)],
+          ['탈락률', rate(lost, p.finished), '탈락 ' + countText(lost)],
+          ['평균 클리어 시간', seconds(p.average), '최단 ' + seconds(p.fastest) + ' · 최장 ' + seconds(p.slowest)]
+        ].map(([label, value, help]) => {
+          const tile = el('div');
+          tile.append(el('span', label), el('b', value), el('small', help));
+          return tile;
+        }));
+        bars('hour-bars', hours);
+        bars('day-bars', dates);
+        const labels = [...report.querySelectorAll('th')].map(node => node.textContent);
+        let reached = p.finished;
+        get('round-data').replaceChildren(...GAME_CONFIG.roundCardCounts.map((_, i) => {
+          const { wrong, timeout } = rounds.find(r => r.round === i + 1) ?? { wrong: 0, timeout: 0 };
+          const total = wrong + timeout;
+          const tr = el('tr');
+          [i + 1 + 'R', reached, wrong, timeout, total, rate(total, reached)].forEach((value, col) => {
+            const cell = el('td', value);
+            cell.dataset.label = labels[col];
+            tr.append(cell);
+          });
+          tr.lastChild.append(track(total, reached));
+          reached -= total;
+          return tr;
+        }));
+        measures('play-stats', [
+          ['참여 완료', countText(p.finished)], ['상품 미지급', countText(p.due)],
+          ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)],
+          ['재도전 시작', countText(p.retries)], ['재도전 성공률', rate(p.retryCleared, p.retryFinished)
+            + ' (' + p.retryCleared + '/' + p.retryFinished + ')'],
+          ['코드 없이 입장', countText(p.direct)]
+        ]);
+        measures('code-stats', [
+          ['전체 발급', countText(c.issued)], ['사용', fraction(c.used, c.issued)],
+          ['미사용', fraction(c.issued - c.used - c.expired, c.issued)], ['만료', fraction(c.expired, c.issued)]
+        ]);
+        get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
+      }
+      async function refreshReport() {
+        const id = ++serial;
+        const day = period.value === 'date' ? reportDate.value : period.value;
+        const message = get('report-note');
+        get('report-body').hidden = true;
+        message.hidden = false;
+        message.textContent = day ? '통계를 불러오는 중입니다.' : '조회할 날짜를 선택하세요.';
+        if (!day) return;
+        const data = await postData('/admin', { action: 'statistics', day });
+        if (id !== serial) return;
+        if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
+        if (data.error || !data.plays) {
+          message.textContent = failure(data.error);
+          return;
+        }
+        if (!reportDate.value) reportDate.value = data.today;
+        renderReport(data);
+        message.hidden = true;
+        get('report-body').hidden = false;
+      }
+      function selectTab(showReport) {
+        if (busy || get('management').hidden === showReport) return;
+        clearTimeout(expiryTimer);
+        get('management').hidden = showReport;
+        report.hidden = !showReport;
+        get('manage-tab').setAttribute('aria-pressed', String(!showReport));
+        get('report-tab').setAttribute('aria-pressed', String(showReport));
+        refresh();
+      }
+      get('report-tab').onclick = () => selectTab(true);
+      get('manage-tab').onclick = () => selectTab(false);
+      period.onchange = () => {
+        reportDate.disabled = reportDate.hidden = period.value !== 'date';
+        refreshReport();
+      };
+      reportDate.onchange = refreshReport;
+      get('period-form').onsubmit = event => { event.preventDefault(); refreshReport(); };
+
       async function refresh() {
         if (busy) return;
+        if (!report.hidden) return refreshReport();
         const id = ++serial;
         const data = await postData('/admin', { action: 'list', ...state });
         if (id !== serial) return;
@@ -1987,6 +2255,7 @@
         if (response.error === 401 || response.error === 403 || (body.action === 'logout' && !response.error)) return showLogin();
         if (response.error) {
           if (body.action === 'directEntry' && response.error >= 500) {
+            get('mode-time').hidden = true;
             directEntry.disabled = true;
             directEntry.textContent = '상태 미확인';
             get('mode-note').textContent = '입장 설정 변경 여부를 확인할 수 없습니다. 새로고침하세요.';
@@ -2001,7 +2270,7 @@
           note(uncertain ? '발급 응답이 없습니다. 같은 발급 버튼을 다시 누르면 중복 없이 확인합니다.' : failure(response.error));
           return;
         }
-        if (body.action === 'directEntry') renderMode(response.directEntry);
+        if (body.action === 'directEntry') renderMode(response);
         if (body.action === 'issue') {
           pendingIssue = null;
           const batch = Array.isArray(response.tickets);
@@ -2043,7 +2312,9 @@
       get('prev-page').onclick = () => { state.page--; refresh(); };
       get('next-page').onclick = () => { state.page++; refresh(); };
       refresh();
-      const refreshIfVisible = () => { if (!document.hidden && !desk.hidden && !recovery.open) refresh(); };
+      const viewingManagement = () => !document.hidden && !desk.hidden && !recovery.open && report.hidden;
+      const refreshIfVisible = () => { if (viewingManagement()) refresh(); };
+      setInterval(() => { if (viewingManagement()) tickClocks(); }, 1000);
       setInterval(refreshIfVisible, 30000);
       document.addEventListener('visibilitychange', refreshIfVisible);
     }

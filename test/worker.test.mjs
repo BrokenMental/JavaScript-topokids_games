@@ -126,6 +126,82 @@ test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기
   assert.equal((await issue(3)).visit_no, 4);
 });
 
+test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 중 결과를 보존한다', async t => {
+  const { admin, db, send, finish } = await setup(t);
+  const startFree = key => send('/api/start', { key, direct: true });
+  const enable = minutes => admin('directEntry', { enabled: true, confirmed: true, minutes });
+  for (const invalid of [1, -10, 90, null, '30']) assert.equal((await enable(invalid)).status, 400);
+  assert.equal((await admin('directEntry', { enabled: true, minutes: 10 })).status, 400);
+  for (const minutes of [10, 30, 60]) {
+    const status = await enable(minutes);
+    assert.equal(status.directEntry, true);
+    assert.ok(Math.abs(status.directUntil - status.clock - minutes * 60) <= 1);
+    assert.equal((await admin('list')).directUntil, status.directUntil);
+  }
+  const key = uuid();
+  assert.equal((await startFree(key)).visitNo, 1);
+  db.exec("UPDATE admission_timer SET ends_at=unixepoch('now')");
+  assert.equal((await startFree(uuid())).status, 428);
+  assert.equal((await admin('list')).directEntry, false);
+  assert.equal((await finish(key, success)).visitNo, 1);
+  assert.equal((await finish(key, success)).visitNo, 1);
+  assert.equal((await admin('list')).stats.finished, 1);
+  await enable(30);
+  await admin('directEntry', { enabled: false });
+  assert.equal((await startFree(uuid())).status, 428);
+  await enable(10);
+  assert.equal((await enable(0)).directUntil, null);
+  assert.equal((await startFree(uuid())).visitNo, 2);
+});
+
+test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 재발급과 직접 입장을 구분한다', async t => {
+  const { send, admin, db, issue, start, finish } = await setup(t);
+  const stats = day => admin('statistics', { day });
+  assert.equal((await send('/admin', { action: 'statistics' })).status, 401);
+  for (const invalid of ['2026-02-29', '2026-13-01', 'invalid', 1, null])
+    assert.equal((await stats(invalid)).status, 400);
+  const empty = await stats('today');
+  assert.equal(empty.day, dbTimeInKorea(new Date().toISOString().slice(0, 19)).slice(0, 10));
+  assert.equal(empty.plays.started, 0);
+  assert.equal(empty.plays.average, null);
+  const play = async (outcome, retryOf) => {
+    const ticket = await issue(retryOf);
+    const key = uuid();
+    await start(ticket.code, key);
+    if (outcome) await finish(key, outcome);
+    return ticket.visit_no;
+  };
+  const first = await play(wrong);
+  const retry = await play(success, first);
+  await admin('prize', { no: retry });
+  await play(timeout);
+  await issue(await play());
+  await admin('directEntry', { enabled: true, confirmed: true });
+  const key = uuid();
+  await send('/api/start', { key, direct: true });
+  await finish(key, { ...success, elapsedMs: 3500 });
+  db.exec(`UPDATE game_visits SET issued_at='2020-01-01 14:59:59',
+    visited_at=CASE WHEN visited_at IS NOT NULL THEN '2020-01-01 15:00:00' END;
+    UPDATE game_visits SET visited_at='2020-01-02 14:59:59' WHERE visit_no=1;`);
+  await play();
+  const before = await stats('2020-01-01');
+  assert.equal(before.plays.started, 0);
+  assert.deepEqual(before.codes, { issued: 5, used: 4, expired: 1 });
+  const next = await stats('2020-01-02');
+  assert.deepEqual(next.plays, { started: 5, finished: 4, cleared: 2, wrong: 1, timeout: 1,
+    pending: 0, direct: 1, due: 1, retries: 1, retryFinished: 1, retryCleared: 1,
+    average: 3000, fastest: 2500, slowest: 3500 });
+  assert.equal(next.codes.issued, 0);
+  assert.deepEqual(next.dates, [{ day: '2020-01-02', n: 5 }]);
+  assert.deepEqual(next.hours, [{ hour: '00', n: 4 }, { hour: '23', n: 1 }]);
+  assert.deepEqual(next.rounds, [{ round: 2, wrong: 0, timeout: 1 }, { round: 3, wrong: 1, timeout: 0 }]);
+  const all = await stats('all');
+  assert.equal(all.plays.pending, 1);
+  assert.equal(all.plays.started, 6);
+  assert.equal(all.dates.length, 2);
+  assert.equal(all.codes.issued, 6);
+});
+
 test('세션 쿠키 보호, 로그아웃, 만료와 비밀번호 초기화', async t => {
   const { send, db, login, register } = await setup(t, false);
   const { cookie } = await register();
