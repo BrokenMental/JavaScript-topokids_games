@@ -117,21 +117,26 @@ async function activity(db, network, attempt) {
   `).bind(network, now, attempt ? 0 : 1, attempt ? 1 : 0, now - WINDOW).first();
 }
 
+// 발급과 만료 모두 D1의 UTC 시각을 사용한다. 결과 제출에는 입장 기한을 적용하지 않는다.
+const codeLifetime = 300;
+const cutoff = `datetime('now', '-${codeLifetime} seconds')`;
+
 async function start(db, body, network) {
   const { key, code } = body;
   // 한 요청만 코드를 사용할 수 있다. 다른 브라우저와 경쟁해도 같은 행을 두 번 소비하지 않는다.
   const row = await db.prepare(`
     UPDATE game_visits SET visit_key = ?, network = ?, visited_at = CURRENT_TIMESTAMP, result = 'pending'
-    WHERE code = ? AND result = 'unused'
+    WHERE code = ? AND result = 'unused' AND issued_at > ${cutoff}
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network = ? AND blocked = 1)
     RETURNING visit_no
   `).bind(key, network, code, network).first();
   if (row) return reply(200, { visitNo: row.visit_no });
   // 응답 유실로 같은 요청을 다시 보낸 경우만 허용한다.
-  const same = await db.prepare(`SELECT visit_no FROM game_visits v
-    WHERE code = ? AND visit_key = ? AND result = 'pending'
+  const same = await db.prepare(`SELECT visit_no, result, issued_at <= ${cutoff} AS expired FROM game_visits v
+    WHERE code = ? AND (result = 'unused' OR (visit_key = ? AND result = 'pending'))
     AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = v.visit_no)`).bind(code, key).first();
-  if (same) return reply(200, { visitNo: same.visit_no });
+  if (same?.expired) return reply(410);
+  if (same?.result === 'pending') return reply(200, { visitNo: same.visit_no });
   await db.prepare('UPDATE ip_activity SET failed = failed + 1 WHERE network = ?').bind(network).run();
   return reply(409);
 }
@@ -207,7 +212,9 @@ async function issue(db, { key, retryOf = null, count = 1 }) {
 const pageSize = 10;
 async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
   const filters = {
-    all: '1', unused: "v.result = 'unused'", pending: "v.result = 'pending' AND c.visit_no IS NULL",
+    all: '1', unused: `v.result = 'unused' AND v.issued_at > ${cutoff}`,
+    expired: `v.result = 'unused' AND v.issued_at <= ${cutoff}`,
+    pending: "v.result = 'pending' AND c.visit_no IS NULL",
     clear: "v.result = 'clear'", lost: "v.result IN ('wrong','timeout')",
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
     retry: 'v.retry_of IS NOT NULL'
@@ -224,9 +231,12 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     db.prepare(`SELECT count(*) AS total, count(v.finished_at) AS finished,
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE v.result IN ('wrong','timeout')) AS lost,
-      count(v.prize_at) AS paid, count(*) FILTER (WHERE v.result='unused') AS unused
+      count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
       FROM game_visits v`),
-    db.prepare(`SELECT v.visit_no, v.code, v.issued_at, v.visited_at, v.result, v.round_no,
+    db.prepare(`SELECT v.visit_no, v.code, v.issued_at, v.visited_at, v.round_no,
+        CASE WHEN ${filters.expired} THEN 'expired' ELSE v.result END AS result,
+        CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
+        CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
         v.elapsed_ms, v.finished_at, v.network, v.retry_of, v.prize_at, c.visit_no AS replaced_by
       ${selection} ORDER BY v.visit_no DESC LIMIT ? OFFSET ?`).bind(...args, pageSize, (page - 1) * pageSize),
     db.prepare(`SELECT network, visits, attempts, failed, blocked, last_seen, window_start

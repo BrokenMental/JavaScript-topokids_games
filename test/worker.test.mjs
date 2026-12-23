@@ -174,6 +174,36 @@ test('후보 중복과 기존 사용 코드 제외, 수량 부족 시 일부만 
   assert.deepEqual(await admin('issue', { key, count: 2 }), result);
 });
 
+test('발급 후 5분에 입장은 만료되고 이미 시작한 판은 결과를 제출할 수 있다', async t => {
+  const { db, admin, start, issue, finish } = await setup(t);
+  const { tickets } = await admin('issue', { key: uuid(), count: 3 });
+  const [active, expired, fresh] = tickets;
+  const age = db.prepare("UPDATE game_visits SET issued_at=datetime('now', ?) WHERE visit_no=?");
+  age.run('-298 seconds', active.visit_no);
+  const key = uuid();
+  assert.equal((await start(active.code, key)).status, 200);
+  age.run('-300 seconds', expired.visit_no);
+  age.run('-301 seconds', active.visit_no);
+  assert.equal((await start(expired.code)).status, 410);
+  assert.equal((await start(active.code, key)).status, 410);
+  const unused = await admin('list', { filter: 'unused' });
+  assert.equal(unused.total, 1);
+  assert.equal(unused.stats.unused, 1);
+  assert.equal(unused.rows[0].code, fresh.code);
+  assert.ok(unused.rows[0].seconds_left > 0 && unused.rows[0].seconds_left <= 300);
+  const past = await admin('list', { filter: 'expired', query: expired.code });
+  assert.equal(past.total, 1);
+  assert.equal(past.rows[0].result, 'expired');
+  assert.equal(past.rows[0].visited_at, null);
+  assert.equal((await issue(expired.visit_no)).status, 409);
+  assert.equal((await finish(key, wrong)).status, 200);
+  const retry = await issue(active.visit_no);
+  age.run('-300 seconds', retry.visit_no);
+  assert.equal((await start(retry.code)).status, 410);
+  assert.equal((await admin('list', { filter: 'expired' })).total, 2);
+  assert.equal((await start(fresh.code)).status, 200);
+});
+
 test('중단한 판은 재발급 뒤 종료할 수 없다', async t => {
   const { issue, start, finish } = await setup(t);
   const item = await issue();
