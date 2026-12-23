@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0ff">
-  <link rel="icon" type="image/webp" href="images/쵸리/character.webp">
+  <link rel="icon" type="image/webp" href="images/쵸리/character.webp?v=2">
   <title>캐릭터 찾기!</title>
   <style>
     :root {
@@ -82,7 +82,8 @@
       width: auto;
       height: 150px;
       height: clamp(104px, 50dvh - 156px, 186px);
-      max-height: calc(94vw - 120px);
+      /* 가로형 로고 양쪽에 QR 버튼만큼 여유를 둔다. */
+      max-height: calc((90vw - 120px) * 636 / 900);
     }
     #intro > div { width: 100%; }
     #intro-title {
@@ -560,7 +561,7 @@
     @media (max-width: 410px) and (max-height: 460px) {
       #intro > div:first-child { padding-right: 42px; gap: 5px; }
       #intro-title { font-size: 1.3rem; }
-      #intro-logo { max-height: 22vw; }
+      #intro-logo { max-height: 18vw; }
     }
     @media (max-width: 310px) {
       #result-logo { max-height: 142px; }
@@ -616,7 +617,7 @@
     <p id="instagram" hidden></p>
     <section id="intro" aria-labelledby="intro-title">
       <div>
-        <img id="intro-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
+        <img id="intro-logo" src="images/topokids-v1.webp" width="900" height="636" alt="토포키즈">
         <h1 id="intro-title">캐릭터 찾기!</h1>
       </div>
       <button type="button" class="action key" id="start">
@@ -724,11 +725,11 @@
       useImages: 'auto',
       // 각 캐릭터의 바깥 윤곽이 포함되는 세 위치 [가로, 세로]
       characters: {
-        '쵸리': [[0.28, 0.16], [0.30, 0.82], [0.80, 0.58]],
-        '방울이': [[0.22, 0.55], [0.32, 0.16], [0.82, 0.34]],
-        '꾸리': [[0.73, 0.17], [0.26, 0.25], [0.21, 0.64]],
-        '그리미': [[0.25, 0.34], [0.78, 0.86], [0.77, 0.34]],
-        '두루뭉': [[0.66, 0.12], [0.15, 0.34], [0.24, 0.86]]
+        '쵸리': [[0.26, 0.16], [0.33, 0.82], [0.82, 0.58]],
+        '방울이': [[0.34, 0.52], [0.25, 0.16], [0.84, 0.36]],
+        '꾸리': [[0.30, 0.16], [0.83, 0.39], [0.21, 0.60]],
+        '그리미': [[0.19, 0.29], [0.76, 0.16], [0.80, 0.61]],
+        '두루뭉': [[0.62, 0.14], [0.25, 0.39], [0.67, 0.78]]
       }
     };
 
@@ -785,7 +786,7 @@
     async function loadCharacter([name, centers]) {
       const image = new Image();
       image.alt = '캐릭터';
-      image.src = `images/${encodeURIComponent(name)}/character.webp`;
+      image.src = `images/${encodeURIComponent(name)}/character.webp?v=2`;
       try {
         await image.decode();
         return { character: { name, centers, image }, sample: pixels(image) };
