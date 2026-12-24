@@ -143,6 +143,8 @@ async function activity(db, network, attempt) {
 // 발급과 만료 모두 D1의 UTC 시각을 사용한다. 결과 제출에는 입장 기한을 적용하지 않는다.
 const codeLifetime = 300;
 const cutoff = `datetime('now', '-${codeLifetime} seconds')`;
+const usableCode = `v.issue_key GLOB 'v4:*' AND v.issued_at > ${cutoff}`;
+const expiredCode = `v.result = 'unused' AND NOT (${usableCode})`;
 
 async function startDirect(db, key, network) {
   // 직전 상태 조회 후 운영자가 모드를 껐거나 IP를 차단했을 수도 있다.
@@ -164,18 +166,20 @@ async function startDirect(db, key, network) {
 }
 
 async function start(db, body, network) {
-  const { key, code } = body;
+  const { key } = body;
+  // 기존 D1의 6자리 UNIQUE 제약을 유지한다. 예전 00xxxx 발급 건과도 충돌하지 않는다.
+  const code = '00' + body.code;
   // 한 요청만 코드를 사용할 수 있다. 다른 브라우저와 경쟁해도 같은 행을 두 번 소비하지 않는다.
   const row = await db.prepare(`
     UPDATE game_visits SET visit_key = ?, network = ?, visited_at = CURRENT_TIMESTAMP, result = 'pending'
-    WHERE code = ? AND result = 'unused' AND issued_at > ${cutoff}
+    WHERE code = ? AND issue_key GLOB 'v4:*' AND result = 'unused' AND issued_at > ${cutoff}
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network = ? AND blocked = 1)
     RETURNING visit_no
   `).bind(key, network, code, network).first();
   if (row) return reply(200, { visitNo: row.visit_no });
   // 응답 유실로 같은 요청을 다시 보낸 경우만 허용한다.
   const same = await db.prepare(`SELECT visit_no, result, issued_at <= ${cutoff} AS expired FROM game_visits v
-    WHERE code = ? AND (result = 'unused' OR (visit_key = ? AND result = 'pending'))
+    WHERE code = ? AND issue_key GLOB 'v4:*' AND (result = 'unused' OR (visit_key = ? AND result = 'pending'))
     AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = v.visit_no)`).bind(code, key).first();
   if (same?.expired) return reply(410);
   if (same?.result === 'pending') return reply(200, { visitNo: same.visit_no });
@@ -206,17 +210,24 @@ async function finish(db, { key, reason, round, elapsedMs }) {
 }
 
 async function issue(db, { key, retryOf = null, count = 1 }) {
-  if (typeof key !== 'string' || !keyPattern.test(key) || !positive(count) || count > 100
+  if (typeof key !== 'string' || !keyPattern.test(key) || !positive(count) || count > 10
     || (retryOf !== null && (!positive(retryOf) || count !== 1))) return reply(400);
 
-  for (let i = 0; i < 8; i++) {
+  key = 'v4:' + key;
+  for (let i = 0; i < 4; i++) {
     const random = crypto.getRandomValues(new Uint32Array(count * 2 + 8));
-    const candidates = new Set(Array.from(random, n => String(n % 1000000).padStart(6, '0')));
+    const candidates = new Set(Array.from(random, n => String(n % 10000).padStart(6, '0')));
     // 한 문장 안에서 기존 코드와 겹치지 않는 후보가 충분할 때만 전부 발급한다.
     // 첫 행은 기존 단건 키, 나머지는 같은 UUID에 코드 접미사를 붙여 재전송을 구분한다.
+    // 남은 조합이 적으면 마지막 시도에서 전체 범위를 찾아 실제 소진과 충돌을 구별한다.
+    const source = i === 3 ? `(
+      WITH RECURSIVE numbers(n) AS (
+        SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < 9999
+      ) SELECT printf('%06d', n) AS value FROM numbers ORDER BY random()
+    )` : 'json_each(?1)';
     const issued = await db.prepare(`
       WITH available AS MATERIALIZED (
-        SELECT j.value AS code FROM json_each(?1) j
+        SELECT j.value AS code FROM ${source} j
         WHERE NOT EXISTS (SELECT 1 FROM game_visits g WHERE g.code = j.value)
         LIMIT ?2
       )
@@ -245,17 +256,17 @@ async function issue(db, { key, retryOf = null, count = 1 }) {
       }
       if (!rows.length) continue;
     }
-    const tickets = rows.map(({ visit_no, code }) => ({ visit_no, code })).sort((a, b) => b.visit_no - a.visit_no);
+    const tickets = rows.map(({ visit_no, code }) => ({ visit_no, code: code.slice(-4) })).sort((a, b) => b.visit_no - a.visit_no);
     return reply(200, count === 1 ? tickets[0] : { tickets });
   }
-  return reply(503);
+  return reply(507);
 }
 
 const pageSize = 10;
 async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
   const filters = {
-    all: '1', unused: `v.result = 'unused' AND v.issued_at > ${cutoff}`,
-    expired: `v.result = 'unused' AND v.issued_at <= ${cutoff}`,
+    all: '1', unused: `v.result = 'unused' AND ${usableCode}`,
+    expired: expiredCode,
     pending: "v.result = 'pending' AND c.visit_no IS NULL",
     clear: "v.result = 'clear'", lost: "v.result IN ('wrong','timeout')",
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
@@ -265,8 +276,9 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
   const term = query.trim().toLowerCase();
   const args = term ? [term, term, term, term] : [];
+  const displayCode = "CASE WHEN v.issue_key GLOB 'v4:*' THEN substr(v.code, 3) ELSE v.code END";
   const selection = `FROM game_visits v LEFT JOIN game_visits c ON c.retry_of = v.visit_no
-    WHERE ${filters[filter]}${term ? ` AND (CAST(v.visit_no AS TEXT) = ? OR instr(v.code, ?) > 0
+    WHERE ${filters[filter]}${term ? ` AND (CAST(v.visit_no AS TEXT) = ? OR instr(${displayCode}, ?) > 0
       OR instr(v.network, ?) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?) > 0)` : ''}`;
   const now = Math.floor(Date.now() / 1000);
   const statements = [
@@ -278,7 +290,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
       count(*) FILTER (WHERE v.result IN ('wrong','timeout')) AS lost,
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
       FROM game_visits v`),
-    db.prepare(`SELECT v.visit_no, v.code, v.issued_at, v.visited_at, v.round_no,
+    db.prepare(`SELECT v.visit_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
         CASE WHEN ${filters.expired} THEN 'expired' ELSE v.result END AS result,
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
@@ -330,7 +342,7 @@ async function statistics(db, { day = 'today' }) {
       min(elapsed_ms) FILTER (WHERE result='clear') AS fastest,
       max(elapsed_ms) FILTER (WHERE result='clear') AS slowest`),
     group(`count(*) AS issued, count(visited_at) AS used,
-      count(*) FILTER (WHERE result='unused' AND issued_at <= ${cutoff}) AS expired`, '', true),
+      count(*) FILTER (WHERE ${expiredCode}) AS expired`, '', true),
     group(`round_no AS round, count(*) FILTER (WHERE result='wrong') AS wrong,
       count(*) FILTER (WHERE result='timeout') AS timeout`,
       "AND result IN ('wrong','timeout') GROUP BY round_no ORDER BY round_no"),
@@ -410,7 +422,7 @@ async function handle(request, env) {
 
   const attempt = route === '/api/start';
   const direct = attempt && body.direct === true && body.code === undefined;
-  if (attempt && !direct && (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code))) return reply(400);
+  if (attempt && !direct && (typeof body.code !== 'string' || !/^\d{4}$/.test(body.code))) return reply(400);
   if (direct) {
     const mode = await env.DB.prepare('SELECT enabled FROM admission_status').first();
     if (mode?.enabled !== 1) return reply(428);

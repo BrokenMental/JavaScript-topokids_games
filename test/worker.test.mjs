@@ -241,7 +241,7 @@ test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도�
   const { issue, start, finish, admin, db } = await setup(t);
   const requestId = uuid();
   const ticket = await issue(null, requestId);
-  assert.match(ticket.code, /^\d{6}$/);
+  assert.match(ticket.code, /^\d{4}$/);
   assert.deepEqual(await issue(null, requestId), ticket);
   assert.equal((await admin('prize', { no: ticket.visit_no })).status, 409);
   const keys = [uuid(), uuid()];
@@ -275,23 +275,23 @@ test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도�
 test('동시 일괄 발급과 재전송에서 각 코드와 요청이 한 번만 저장된다', async t => {
   const { admin, issue, db } = await setup(t);
   const key = uuid();
-  const batch = () => admin('issue', { key, count: 100 });
-  const [first, repeated, other] = await Promise.all([batch(), batch(), admin('issue', { key: uuid(), count: 100 })]);
+  const batch = () => admin('issue', { key, count: 10 });
+  const [first, repeated, other] = await Promise.all([batch(), batch(), admin('issue', { key: uuid(), count: 10 })]);
   assert.equal(first.status, 200);
   assert.deepEqual(first, repeated);
-  assert.equal(first.tickets.length, 100);
-  assert.equal(other.tickets.length, 100);
+  assert.equal(first.tickets.length, 10);
+  assert.equal(other.tickets.length, 10);
   const codes = [...first.tickets, ...other.tickets].map(row => row.code);
-  assert.equal(new Set(codes).size, 200);
-  assert.ok(codes.every(code => /^\d{6}$/.test(code)));
+  assert.equal(new Set(codes).size, 20);
+  assert.ok(codes.every(code => /^\d{4}$/.test(code)));
   assert.equal((await issue(null, key)).status, 409);
-  for (const count of [0, -1, 1.5, '10', 101, null])
+  for (const count of [0, -1, 1.5, '10', 11, 100, null])
     assert.equal((await admin('issue', { key: uuid(), count })).status, 400);
   assert.equal((await admin('issue', { key: uuid(), count: 2, retryOf: 1 })).status, 400);
-  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 200);
+  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 20);
 });
 
-test('후보 중복과 기존 사용 코드 제외, 수량 부족 시 일부만 저장하지 않는다', async t => {
+test('후보 중복과 기존 사용 코드를 제외하고 앞자리 0을 유지한다', async t => {
   const { admin, issue, start, db } = await setup(t);
   let values = [0];
   t.mock.method(crypto, 'getRandomValues', array => {
@@ -299,21 +299,44 @@ test('후보 중복과 기존 사용 코드 제외, 수량 부족 시 일부만 
     return array;
   });
   const first = await issue();
-  assert.equal(first.code, '000000');
+  assert.equal(first.code, '0000');
   await start(first.code);
-  values = [0, 1, 1];
   const key = uuid();
-  assert.equal((await admin('issue', { key, count: 2 })).status, 503);
-  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 1);
   values = [0, 1, 1, 2];
   const result = await admin('issue', { key, count: 2 });
-  assert.deepEqual(result.tickets.map(row => row.code).sort(), ['000001', '000002']);
-  await start('000001');
+  assert.deepEqual(result.tickets.map(row => row.code).sort(), ['0001', '0002']);
+  await start('0001');
   const list = await admin('list', { filter: 'unused' });
   assert.equal(list.total, 1);
-  assert.equal(list.rows[0].code, '000002');
-  assert.equal((await admin('list', { filter: 'unused', query: '000001' })).total, 0);
+  assert.equal(list.rows[0].code, '0002');
+  assert.equal((await admin('list', { filter: 'unused', query: '0001' })).total, 0);
   assert.deepEqual(await admin('issue', { key, count: 2 }), result);
+});
+
+test('기존 6자리 기록과 새 4자리 코드를 분리하고 잘못된 길이는 거절한다', async t => {
+  const { db, start, admin, issue } = await setup(t);
+  db.prepare("INSERT INTO game_visits(code,issue_key) VALUES ('001234',?)").run(uuid());
+  assert.equal((await admin('list', { filter: 'unused' })).total, 0);
+  assert.equal((await admin('statistics', { day: 'all' })).codes.expired, 1);
+  assert.equal((await start('1234')).status, 409);
+  assert.equal((await start('001234')).status, 400);
+  t.mock.method(crypto, 'getRandomValues', a => { a.set([1234, 42]); return a.fill(42, 2); });
+  assert.equal((await issue()).code, '0042');
+  assert.equal((await start('000042')).status, 400);
+  assert.equal((await start('0042')).status, 200);
+  assert.deepEqual((await admin('list')).rows.map(r => r.code), ['0042', '001234']);
+  assert.equal((await admin('list', { query: '000042' })).total, 0);
+});
+
+test('4자리 마지막 한 개를 찾고 수량 부족 시 일부만 발급하지 않는다', async t => {
+  const { db, issue, admin } = await setup(t);
+  db.exec("WITH RECURSIVE nums(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM nums WHERE n<9998) " +
+    "INSERT INTO game_visits(code, issue_key) SELECT printf('%06d',n),'v4:'||n FROM nums");
+  t.mock.method(crypto, 'getRandomValues', a => a.fill(0));
+  assert.equal((await admin('issue', { key: uuid(), count: 2 })).status, 507);
+  assert.equal((await issue()).code, '9999');
+  assert.equal((await issue()).status, 507);
+  assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 10000);
 });
 
 test('발급 후 5분에 입장은 만료되고 이미 시작한 판은 결과를 제출할 수 있다', async t => {

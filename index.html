@@ -43,7 +43,39 @@
       padding: max(20px, env(safe-area-inset-top), env(safe-area-inset-bottom)) clamp(14px, 5vw, 24px);
     }
 
-    #instagram { text-align: center; margin-bottom: 12px; color: var(--muted); overflow-wrap: anywhere; }
+    #instagram {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(105deg, #7036ae, #bc2062); color: white;
+      min-height: 44px; margin: 0 14px 14px; border-radius: 13px;
+      font-size: .94rem; font-weight: 800; text-decoration: none;
+    }
+    #instagram svg { width: 20px; height: 20px; }
+    #meet {
+      --ink: #173f3a; color: var(--ink); text-align: center;
+      border: 2px solid; box-shadow: 0 6px #75cdb2, 0 8px var(--ink);
+      padding: clamp(10px, 3.5dvh, 28px) 12px; background: white;
+    }
+    #meet-step { display: inline-block; background: #dbf9ee; border-radius: 24px; padding: 6px 16px; font-size: .9rem; font-weight: 800; }
+    #portrait { margin: 12px auto 4px; }
+    #portrait canvas { display: block; width: min(61vw, 36dvh, 254px); margin: auto; }
+    #meet-name { font-size: clamp(1.55rem, 5dvh, 2.3rem); font-weight: 900; }
+    #ready-panel { margin-top: 14px; }
+    #ready-panel h2 { font-size: 1.35rem; }
+    #ready { margin: 12px auto; }
+    #ready-panel p { color: #426057; font-size: .87rem; word-break: keep-all; }
+    @media (prefers-reduced-motion: no-preference) {
+      #portrait canvas { animation: greet .32s ease-out both; }
+      @keyframes greet { from { transform: translateY(8px) scale(.93); opacity: .4; } }
+    }
+    @media (max-height: 480px) {
+      #meet-step { font-size: .8rem; padding-block: 3px; }
+      #meet-name { font-size: 1.22rem; }
+      #ready { margin: 6px auto; min-height: 44px; }
+      #ready-panel h2 { font-size: 1.05rem; }
+      #portrait, #ready-panel { margin-block: 4px; }
+      #portrait canvas { width: min(43vw, 30dvh); }
+      #ready-panel p { font-size: .78rem; }
+    }
 
     section {
       padding: clamp(16px, 5vw, 24px);
@@ -55,7 +87,7 @@
 
     h1, h2, p, dl { margin: 0; }
     h1, #result-title { letter-spacing: -.055em; }
-    body:has(#intro:not([hidden])) {
+    body:has(:is(#intro, #meet):not([hidden])) {
       --base: #e5fbef;
       --check: #63c2ab21;
       --glow: #fffce5;
@@ -430,7 +462,7 @@
       --accent: #2055b8;
       --banner: linear-gradient(155deg, #1671cf, #274ebd);
     }
-    body[data-outcome] :is(#message, #instagram) { color: var(--accent); }
+    body[data-outcome] #message { color: var(--accent); }
     #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #result {
       position: relative;
@@ -593,7 +625,7 @@
       #friends canvas { max-width: min(14dvh, 48px); }
       #round-preview, #game { justify-self: center; width: min(100%, 440px); }
       #result { display: grid; grid-template-columns: 42% 1fr; }
-      #result .banner { grid-row: 1 / 3; align-content: center; }
+      #result .banner { grid-row: 1 / 4; align-content: center; }
       #result dl { align-self: center; padding-inline: 10px; }
       #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
       #result-title { font-size: 1.45rem; }
@@ -609,7 +641,7 @@
     @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
 
     #message { margin: 14px 2px 0; color: #8b2b46; font-size: .9rem; }
-    #code-dialog, #recovery-dialog {
+    #code-dialog, #recovery-dialog, #pass-dialog {
       width: min(360px, 94vw); max-width: none; max-height: 94dvh;
       padding: 22px; color: #173f3a; border: 2px solid; border-radius: 24px;
     }
@@ -790,6 +822,34 @@
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
       #admin .foot { justify-content: center; }
     }
+    #pass-dialog { width: min(94vw, 520px); padding: 16px; text-align: center; }
+    #pass-dialog::backdrop { background: #153e38; }
+    #pass-dialog canvas { display: block; width: min(100%, 94dvh - 186px); height: auto; margin: auto; image-rendering: pixelated; }
+    #pass-number { display: block; font: 850 min(31vw, 162px, 45dvh)/1.2 system-ui; font-variant-numeric: tabular-nums; }
+    #pass-dialog:has(canvas:not([hidden])) #pass-number { font-size: 1.45rem; letter-spacing: .18em; }
+    #pass-close { margin: 8px auto 0; padding: 10px 32px; background: #146556; color: white; border-radius: 12px; font-weight: 750; }
+    @media (orientation: landscape) and (max-height: 480px) {
+      #pass-dialog:has(canvas:not([hidden]))[open] { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: center; padding: 8px; }
+      #pass-dialog canvas { width: min(48vw, 84dvh, 300px); grid-row: 1 / 5; }
+    }
+    .pass-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; justify-content: center; }
+    #admin .pass-buttons button { color: #146556; min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; }
+    #admin .issue-panel .pass-buttons { justify-content: start; }
+    @media (max-width: 760px) { .pass-buttons { justify-content: start; } }
+    @media (max-height: 560px) {
+      #instagram { min-height: 36px; margin: 0 8px 6px; font-size: .84rem; }
+    }
+    @media (min-height: 561px) and (max-height: 660px) {
+      #result .banner { padding-block: 10px; }
+      #result #result-logo { max-height: 94px; }
+      #result dl { padding-block: 10px; gap: 7px; }
+    }
+    @media (max-height: 440px) and (max-width: 459px) {
+      #result:has(#review:not([hidden])) #result-logo { display: none; }
+      #result:has(#review:not([hidden])) .banner { display: block; }
+      #result:has(#review:not([hidden])) .banner, #result #review { padding-block: 3px; }
+      #result #review { gap: 2px; }
+    }
   </style>
 </head>
 <body>
@@ -824,9 +884,9 @@
     <div class="desk">
       <div class="issue-panel">
         <div><h2 id="issue-title">참가 코드</h2><output id="ticket" aria-live="polite">― ― ―</output>
-          <small>발급 후 5분간 유효</small></div>
+          <small>발급 후 5분간 유효</small><div id="ticket-buttons"></div></div>
         <form id="issue-form">
-          <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="100" required value="1"></label>
+          <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="10" required value="1" title="1~10개"></label>
           <button id="issue-code" type="submit">＋ 코드 발급</button>
         </form>
       </div>
@@ -906,7 +966,6 @@
   </div>
   <canvas id="fireworks" hidden aria-hidden="true"></canvas>
   <main>
-    <p id="instagram" hidden></p>
     <section id="intro" aria-labelledby="intro-title">
       <div>
         <img id="intro-logo" src="images/topokids-v1.webp" width="900" height="636" alt="토포키즈">
@@ -937,6 +996,16 @@
         <div id="friends" hidden></div>
       </div>
       <button type="button" id="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
+    </section>
+    <section id="meet" aria-label="토포키즈 친구 소개" hidden>
+      <p id="meet-step"></p>
+      <div id="portrait"></div>
+      <p id="meet-name"></p>
+      <div id="ready-panel" hidden>
+        <h2>준비됐나요?</h2>
+        <button type="button" class="action key" id="ready"><span>준비 완료</span></button>
+        <p>준비 완료 버튼을 누르면 게임이 시작됩니다.</p>
+      </div>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
       <p id="preview-round"></p>
@@ -994,6 +1063,13 @@
           <div id="review-choice" class="art"></div>
         </figure>
       </div>
+      <a id="instagram" target="_blank" rel="noopener noreferrer" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="5"/>
+          <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+        </svg>
+        토포키즈 인스타그램 ↗
+      </a>
     </section>
     <p id="message" role="status" hidden></p>
     <noscript>게임을 시작하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
@@ -1012,12 +1088,19 @@
       <div><button id="cancel-recovery" type="button">취소</button><button type="submit">변경하기</button></div>
     </form>
   </dialog>
+  <dialog id="pass-dialog" aria-labelledby="pass-heading">
+    <h2 id="pass-heading">참가 코드</h2>
+    <canvas id="pass-qr" role="img" aria-label="참가 코드 자동 입력 QR" hidden></canvas>
+    <strong id="pass-number"></strong>
+    <p id="pass-note"></p>
+    <button id="pass-close" type="button" autofocus>닫기</button>
+  </dialog>
   <dialog id="code-dialog" aria-labelledby="code-heading">
     <form id="code-form">
       <h2 id="code-heading">참가 코드 입력</h2>
-      <p>발급 후 5분 안에 숫자 6자리를 입력하고 게임을 시작하세요.</p>
-      <input id="entry-code" type="text" aria-label="참가 코드 6자리" inputmode="numeric" maxlength="6" autocomplete="off" autofocus placeholder="000000">
-      <small>시작하면 코드가 사용됩니다. 게임 중에는 새로고침하지 마세요.</small>
+      <p>발급 후 5분 안에 숫자 4자리를 입력하고 게임을 시작하세요.</p>
+      <input id="entry-code" type="text" aria-label="참가 코드 4자리" inputmode="numeric" maxlength="4" autocomplete="off" autofocus placeholder="0000">
+      <small>시작하면 코드가 사용됩니다. 새로고침해도 제한 시간은 계속 흐릅니다.</small>
       <p id="entry-error" role="status"></p>
       <div><button type="button" id="cancel-code">취소</button><button type="submit" id="confirm-code">게임 시작</button></div>
     </form>
@@ -1035,7 +1118,8 @@
       // 미리보기와 일반 정적 서버는 운영 기록에 포함하지 않는다.
       recordVisits: ['https://game.topokids.workers.dev', 'http://localhost:8787',
         'http://127.0.0.1:8787'].includes(location.origin),
-      instagramId: '',
+      instagramId: 'topokki_08',
+      friendMs: 1600,
       previewSeconds: 3,
       roundSeconds: 5,
       feedbackMs: 450,
@@ -1058,6 +1142,19 @@
     const STORAGE_KEY = 'illustration-fair-game-result-v1';
     const VISIT_KEY = STORAGE_KEY + '-visit';
     const DIRECT_KEY = VISIT_KEY + '-direct';
+    const RUN_KEY = STORAGE_KEY + '-run-v1';
+    // URL 조각은 서버에 전달되지 않는다. 입장 버튼을 누르기 전까지는 코드를 예약하지 않는다.
+    let scannedCode;
+    function readScan() {
+      scannedCode = GAME_CONFIG.recordVisits && location.hash.match(/^#code=(\d{4})$/)?.[1];
+      get('start-label').textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
+      get('retry-code').textContent = scannedCode ? 'QR로 재도전' : '재도전 코드';
+    }
+    function clearScan() {
+      if (!scannedCode) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      readScan();
+    }
     const RESET_TAP_COUNT = 10;
     const RESET_WINDOW_MS = 10_000;
     const ROUND_MS = GAME_CONFIG.roundSeconds * 1000;
@@ -1169,15 +1266,24 @@
 
     codeDialog.addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
     get('cancel-code').onclick = () => codeDialog.close();
-    get('retry-code').onclick = openCode;
+    function useScan() {
+      get('entry-code').value = scannedCode;
+      get('code-form').requestSubmit();
+    }
+    get('retry-code').onclick = () => scannedCode ? useScan() : openCode();
     get('code-form').onsubmit = async event => {
       event.preventDefault();
       if (submitting) return;
       const code = get('entry-code').value.trim();
       const error = get('entry-error');
-      if (!/^[0-9]{6}$/.test(code)) {
-        error.textContent = '숫자 6자리를 입력해 주세요.';
+      if (!/^[0-9]{4}$/.test(code)) {
+        error.textContent = '숫자 4자리를 입력해 주세요.';
         return;
+      }
+      const viaQR = !codeDialog.open;
+      if (viaQR) {
+        start.disabled = get('retry-code').disabled = true;
+        showMessage('참가 코드를 확인하고 있어요.');
       }
       submitting = true;
       get('entry-code').readOnly = true;
@@ -1195,6 +1301,11 @@
         sessionStorage.setItem(VISIT_KEY, JSON.stringify({ key, code }));
         const answer = await postData('/api/start', { key, code });
         if (!Number.isSafeInteger(answer.visitNo) || answer.visitNo < 1) {
+          if (viaQR) {
+            if ([400, 409, 410].includes(answer.error)) clearScan();
+            showMessage('');
+            codeDialog.showModal();
+          }
           error.textContent = ({
             403: '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.',
             409: '이미 사용했거나 올바르지 않은 코드예요.',
@@ -1204,13 +1315,16 @@
           return;
         }
         sessionStorage.removeItem(VISIT_KEY);
+        clearScan();
         codeDialog.close();
         if (saved) localStorage.removeItem(STORAGE_KEY);
         visitKey = key;
         play();
       } catch {
         error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
+        if (viaQR) showMessage(error.textContent);
       } finally {
+        if (viaQR) start.disabled = get('retry-code').disabled = false;
         submitting = false;
         get('entry-code').readOnly = false;
         get('confirm-code').disabled = get('cancel-code').disabled = false;
@@ -1445,7 +1559,7 @@
       return hint;
     }
 
-    function makeQuestion(target) {
+    function makeQuestion(target, hintPoint) {
       if (!target) {
         return { type: 'text', target: '정답', label: '글자 찾기', prompt: '힌트와 같은 글자를 선택하세요.', hint: '정답' };
       }
@@ -1461,7 +1575,7 @@
       }
       if (type === 'pieces' && characters.every(c => c.centers.length)) {
         // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
-        for (const point of shuffle([...target.centers])) {
+        for (const point of hintPoint ? [hintPoint] : shuffle([...target.centers])) {
           const hintArea = cropBounds(target.image, point);
           const answerPoints = target.centers.filter(other => {
             const area = cropBounds(target.image, other);
@@ -1469,17 +1583,32 @@
               Math.abs(area.top - hintArea.top) >= area.size;
           });
           if (answerPoints.length) {
-            return { target, type, hint: crop(target.image, point), answerPoints,
+            return { target, type, hint: crop(target.image, point), hintPoint: point, answerPoints,
               label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 선택하세요.' };
           }
         }
       }
-      const hint = crop(target.image, pick(target.centers) ?? [0.5, 0.5]);
-      return { target, type: 'picture', hint, label: '그림 찾기', prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
+      const point = hintPoint ?? pick(target.centers) ?? [0.5, 0.5];
+      return { target, type: 'picture', hint: crop(target.image, point), hintPoint: point,
+        label: '그림 찾기', prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
     }
 
-    function prepareRound(moveFocus) {
-      question = makeQuestion(targets[roundIndex]);
+    let layout;
+    function checkpoint(phase, until, friendIndex) {
+      // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
+      const snapshot = { visitKey, phase, until, friendIndex, roundIndex, elapsedMs, layout,
+        targets: targets.map(c => c?.name ?? null) };
+      try {
+        sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
+      } catch {
+        showMessage('이 탭에서는 진행 상황을 저장할 수 없어요. 새로고침하지 마세요.');
+      }
+    }
+
+    const findFriend = name => characters.find(c => c.name === name);
+    function prepareRound(moveFocus, saved) {
+      const original = saved?.layout;
+      question = makeQuestion(targets[roundIndex], original?.hintPoint);
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
       get('preview-round').textContent = '라운드 ' + progress;
       get('round-title').textContent = progress + ' · ' + question.label;
@@ -1490,12 +1619,21 @@
       const columns = question.type === 'chooseName' ? 3 : Math.round(Math.sqrt(count));
       cards.style.setProperty('--columns', columns);
       cards.style.setProperty('--rows', Math.ceil(count / columns));
-      cards.replaceChildren(...makeDeck(question, count).map(makeCard));
+      const deck = original?.deck.length === count && original.type === question.type &&
+        original.deck.every(c => question.type === 'text' || findFriend(c.name))
+        ? original.deck.map(({ name, point }) => ({ choice: findFriend(name) ?? name, point }))
+        : makeDeck(question, count);
+      layout = { type: question.type, hintPoint: question.hintPoint,
+        deck: deck.map(({ choice, point }) => ({ name: choice.name ?? choice, point })) };
+      cards.replaceChildren(...deck.map(makeCard));
       roundPreview.hidden = false;
       roundHint.hidden = true;
       roundGuide.hidden = false;
       get('preview-title').textContent = question.label;
       get('instructions').textContent = question.prompt;
+      if (saved?.phase === 'hint') return showRoundPreview(moveFocus, saved.until);
+      if (saved?.phase === 'cards') return showRound(moveFocus, saved.until);
+      checkpoint('guide');
       if (moveFocus) get('preview-title').focus();
     }
 
@@ -1503,18 +1641,20 @@
       if (!roundPreview.hidden && !roundGuide.hidden) showRoundPreview(event.detail === 0);
     });
 
-    function showRoundPreview(moveFocus) {
+    function showRoundPreview(moveFocus, until = Date.now() + GAME_CONFIG.previewSeconds * 1000) {
+      const left = Math.min(GAME_CONFIG.previewSeconds * 1000, until - Date.now());
+      if (left <= 0) return showRound(moveFocus, until + ROUND_MS);
+      checkpoint('hint', until);
       roundGuide.hidden = true;
       roundHint.hidden = false;
       get('preview-title').textContent = question.prompt;
       get('preview-art').classList.toggle('name', question.type === 'findByName');
       get('preview-art').replaceChildren(question.hint);
       const countdown = get('preview-countdown');
-      const { previewSeconds } = GAME_CONFIG;
-      countdown.textContent = String(previewSeconds);
+      countdown.textContent = String(Math.ceil(left / 1000));
       if (moveFocus) get('preview-title').focus();
 
-      const previewDeadline = performance.now() + previewSeconds * 1000;
+      const previewDeadline = performance.now() + left;
       function tickPreview(now) {
         const remaining = previewDeadline - now;
         if (remaining <= 0) {
@@ -1528,13 +1668,16 @@
       frame = requestAnimationFrame(tickPreview);
     }
 
-    function showRound(moveFocus) {
+    function showRound(moveFocus, until = Date.now() + ROUND_MS) {
       cards.inert = false;
-      updateTimer(ROUND_MS);
+      const left = Math.min(ROUND_MS, until - Date.now());
+      if (left > 0) checkpoint('cards', until);
+      updateTimer(Math.max(0, left));
       roundPreview.hidden = true;
       game.hidden = false;
-      roundStartedAt = performance.now();
-      deadline = roundStartedAt + ROUND_MS;
+      deadline = performance.now() + left;
+      roundStartedAt = deadline - ROUND_MS;
+      if (left <= 0) return finish('timeout', deadline);
       frame = requestAnimationFrame(tick);
       if (moveFocus) get('round-title').focus();
     }
@@ -1570,10 +1713,10 @@
         return;
       }
       elapsedMs += now - roundStartedAt;
-      afterFeedback(() => {
-        roundIndex++;
-        prepareRound(moveFocus);
-      });
+      roundIndex++;
+      layout = undefined;
+      checkpoint('guide');
+      afterFeedback(() => prepareRound(moveFocus));
     }
 
     function finish(reason, now, selected) {
@@ -1594,6 +1737,7 @@
           return;
         }
         saveResult(outcome);
+        sessionStorage.removeItem(RUN_KEY);
       } catch {
         showMessage('결과를 저장할 수 없습니다. 새로고침하면 이 결과가 사라질 수 있습니다.');
       }
@@ -1684,6 +1828,9 @@
     }
 
     function showResult(value, moveFocus = false, fresh = false) {
+      clearTimeout(friendTimer);
+      get('meet').hidden = true;
+      try { sessionStorage.removeItem(RUN_KEY); } catch {}
       codeDialog.close();
       qrDialog.close();
       cancelAnimationFrame(frame);
@@ -1694,6 +1841,7 @@
       game.hidden = true;
       const title = get('result-title');
       const won = value.reason === 'clear';
+      if (won) clearScan();
       document.body.dataset.outcome = won ? 'clear' : 'miss';
       result.classList.toggle('fresh', fresh);
       title.textContent = won ? '게임 클리어!' : `${value.round}라운드 탈락`;
@@ -1742,23 +1890,54 @@
         showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
         return;
       }
-      if (GAME_CONFIG.recordVisits) checkEntry();
+      if (scannedCode) useScan();
+      else if (GAME_CONFIG.recordVisits) checkEntry();
       else play();
     });
 
-    function play() {
+    let friendTimer;
+    function introduce(index, ready) {
+      const meet = get('meet');
+      meet.hidden = false;
+      const friend = characters[index];
+      get('meet-step').textContent = ready ? '토포키즈 친구들'
+        : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
+      friend.portrait ??= drawPortrait(friend.image, 256 * portraitScale);
+      get('portrait').replaceChildren(friend.portrait);
+      get('meet-name').textContent = friend.name;
+      get('ready-panel').hidden = !ready;
+      if (!ready || index === 0) checkpoint(ready ? 'ready' : 'meet', undefined, index);
+      const next = (index + 1) % characters.length;
+      friendTimer = setTimeout(() => introduce(next, ready || next === 0), GAME_CONFIG.friendMs);
+    }
+    get('ready').onclick = () => {
+      clearTimeout(friendTimer);
+      get('meet').hidden = true;
+      prepareRound(true);
+    };
+
+    function play(saved) {
       stopSync();
-      roundIndex = elapsedMs = 0;
+      roundIndex = saved?.roundIndex ?? 0;
+      elapsedMs = saved?.elapsedMs ?? 0;
+      layout = undefined;
       displayedResult = null;
       result.hidden = true;
       delete document.body.dataset.outcome;
       showMessage('');
       intro.hidden = true;
-      const rounds = GAME_CONFIG.roundCardCounts.length;
-      const pool = characters.length >= 2 ? [...characters] : [];
-      while (pool.length < rounds) pool.push(null);
-      targets = shuffle(pool).slice(0, rounds);
-      prepareRound(true);
+      if (saved) {
+        visitKey = saved.visitKey;
+        targets = characters.length >= 2 ? saved.targets.map(findFriend) : saved.targets.map(() => null);
+        if (!['ready', 'meet'].includes(saved.phase)) return prepareRound(false, saved);
+      } else {
+        const rounds = GAME_CONFIG.roundCardCounts.length;
+        const pool = characters.length >= 2 ? [...characters] : [];
+        while (pool.length < rounds) pool.push(null);
+        targets = shuffle(pool).slice(0, rounds);
+      }
+      if (characters.length < 2) prepareRound(true);
+      else introduce((saved?.friendIndex ?? 0) % characters.length, saved?.phase === 'ready');
     }
 
     get('result-title').addEventListener('click', () => {
@@ -1772,6 +1951,8 @@
 
       resetTaps = 0;
       try {
+        clearScan();
+        sessionStorage.removeItem(RUN_KEY);
         sessionStorage.removeItem(VISIT_KEY);
         sessionStorage.removeItem(DIRECT_KEY);
         localStorage.removeItem(STORAGE_KEY);
@@ -1800,8 +1981,87 @@
     get('choice-duration').textContent = '(' + GAME_CONFIG.roundSeconds + '초)';
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
-    instagram.textContent = '@' + GAME_CONFIG.instagramId.replace(/^@/, '');
+    instagram.href = 'https://www.instagram.com/' + encodeURIComponent(GAME_CONFIG.instagramId.replace(/^@/, '')) + '/';
     timer.max = ROUND_MS;
+
+    // 참가 URL 전용 QR 버전 3-L. 바이트 모드 한 블록, 마스크 0, 사방 4칸 여백.
+    function drawPassQR(canvas, url) {
+      const bytes = new TextEncoder().encode(url);
+      if (bytes.length > 53) return false;
+      const data = [0x40 | bytes.length >> 4];
+      let carry = bytes.length << 4;
+      for (const byte of bytes) {
+        data.push((carry & 255) | byte >> 4);
+        carry = byte << 4;
+      }
+      data.push(carry & 255);
+      for (let pad = 0; data.length < 55; pad++) data.push(pad % 2 ? 0x11 : 0xec);
+
+      // GF(256)에서 생성 다항식으로 나눈 나머지 15바이트를 붙인다.
+      function multiply(a, b) {
+        let out = 0;
+        while (b) {
+          if (b & 1) out ^= a;
+          b >>= 1;
+          a = (a << 1) ^ (a & 128 ? 0x11d : 0);
+        }
+        return out;
+      }
+      let generator = [1];
+      for (let root = 1; generator.length <= 15; root = multiply(root, 2)) {
+        const next = [...generator, 0];
+        generator.forEach((n, i) => next[i + 1] ^= multiply(n, root));
+        generator = next;
+      }
+      const check = Array(15).fill(0);
+      for (const byte of data) {
+        const factor = byte ^ check.shift();
+        check.push(0);
+        for (let i = 0; i < 15; i++) check[i] ^= multiply(generator[i + 1], factor);
+      }
+      data.push(...check);
+
+      const grid = Array.from({ length: 29 }, () => Array(29));
+      for (let i = 0; i < 29; i++) grid[i][6] = grid[6][i] = i % 2 === 0;
+      for (const [x, y] of [[3, 3], [25, 3], [3, 25], [22, 22]]) {
+        const radius = x === 22 ? 2 : 4;
+        for (let r = -radius; r <= radius; r++) for (let c = -radius; c <= radius; c++) {
+          const d = Math.max(Math.abs(r), Math.abs(c));
+          if (grid[y + r] && x + c >= 0 && x + c < 29)
+            grid[y + r][x + c] = radius === 2 ? d !== 1 : d !== 2 && d !== 4;
+        }
+      }
+      for (let i = 0; i < 15; i++) {
+        const bit = (0x77c4 >> i) & 1;
+        grid[i < 6 ? i : i < 8 ? i + 1 : 14 + i][8] = bit;
+        grid[8][i < 8 ? 28 - i : i === 8 ? 7 : 14 - i] = bit;
+      }
+      grid[21][8] = true;
+      let pos = 0, up = true;
+      for (let right = 28; right > 0; right -= 2) {
+        if (right === 6) right--;
+        for (let i = 0; i < 29; i++) {
+          const y = up ? 28 - i : i;
+          for (const x of [right, right - 1]) {
+            if (grid[y][x] !== undefined) continue;
+            const bit = (data[pos >> 3] >> (7 - pos % 8)) & 1;
+            grid[y][x] = bit ^ ((x + y) % 2 === 0);
+            pos++;
+          }
+        }
+        up = !up;
+      }
+      const size = 20;
+      canvas.width = canvas.height = 37 * size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'black';
+      grid.forEach((row, y) => row.forEach((dark, x) => {
+        if (dark) ctx.fillRect((x + 4) * size, (y + 4) * size, size, size);
+      }));
+      return true;
+    }
 
     function adminPage() {
       document.title = '토포키즈 부스 관리';
@@ -1886,6 +2146,7 @@
         }
       };
       async function showLogin(message = '', blocked = false) {
+        get('pass-dialog').close();
         if (!desk.hidden) {
           desk.hidden = true;
           location.reload();
@@ -1976,10 +2237,32 @@
         get('admin-note').hidden = !text;
       }
       function failure(error) {
+        if (error === 507) return '남은 4자리 코드가 발급 수량보다 적습니다. 발급 수량을 줄여 주세요.';
         if (error === 412) return '기존 DB의 참가 코드 열을 최신 구조로 이전한 뒤 다시 시도하세요.';
         if (error === 403) return '관리자 권한을 확인한 뒤 다시 로그인하세요.';
         if (error === 409) return '이미 처리됐거나 상태가 바뀌었습니다. 내역을 다시 확인하세요.';
         return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
+      }
+      const passDialog = get('pass-dialog');
+      get('pass-close').onclick = () => passDialog.close();
+      passDialog.onclick = event => { if (event.target === passDialog) passDialog.close(); };
+      function passButtons(code) {
+        const box = el('div', undefined, 'pass-buttons');
+        function present(qr) {
+          const canvas = get('pass-qr');
+          canvas.hidden = !qr || !drawPassQR(canvas, location.origin + '/#code=' + code);
+          get('pass-number').textContent = code;
+          get('pass-heading').textContent = canvas.hidden ? '참가 코드' : '게임 입장 QR';
+          get('pass-note').textContent = canvas.hidden ? '게임 시작하기를 누르고 숫자 4자리를 입력하세요.'
+            : '스캔 후 게임 시작하기를 누르세요.';
+          passDialog.showModal();
+        }
+        box.append(button('QR', () => present(true)), button('크게', () => present(false)));
+        for (const b of box.children) {
+          b.setAttribute('aria-label', code + ' ' + b.textContent + ' 보기');
+          b.setAttribute('aria-haspopup', 'dialog');
+        }
+        return box;
       }
       const directEntry = get('direct-entry');
       const duration = get('direct-minutes');
@@ -2062,10 +2345,12 @@
         get('empty-list').textContent = unused && !state.query ? '남은 미사용 코드가 없습니다.' : '조건에 맞는 기록이 없습니다.';
         get('empty-list').hidden = !!data.rows.length;
         const ticket = get('ticket');
-        if (/^\d{6}$/.test(ticket.textContent) && !data.rows.some(row =>
-          row.code === ticket.textContent && row.result === 'unused')) {
+        const usable = code => data.rows.some(row => row.code === code && row.result === 'unused');
+        if (passDialog.open && !usable(get('pass-number').textContent)) passDialog.close();
+        if (/^\d{4}$/.test(ticket.textContent) && !usable(ticket.textContent)) {
           get('issue-title').textContent = '참가 코드';
           ticket.textContent = '― ― ―';
+          get('ticket-buttons').replaceChildren();
         }
         get('entries').replaceChildren(...data.rows.map(row => {
           const tr = el('tr');
@@ -2082,6 +2367,7 @@
           if (row.retry_of) cells[0].append(el('small', row.retry_of + '번에서 재발급'));
           if (row.expires_at) cells[2].append(el('small', stamp(row.expires_at).slice(-8) + ' 만료'));
           if (row.seconds_left != null) {
+            if (row.code.length === 4) cells[1].append(passButtons(row.code));
             const node = el('small', '', 'countdown');
             cells[2].append(node);
             countdowns.push({ node, end: performance.now() + row.seconds_left * 1000 });
@@ -2265,7 +2551,7 @@
             note('로그아웃을 확인하지 못했습니다. 연결을 확인하고 다시 로그아웃하세요.');
             return;
           }
-          const uncertain = body.action === 'issue' && response.error >= 500;
+          const uncertain = body.action === 'issue' && response.error >= 500 && response.error !== 507;
           if (body.action === 'issue' && !uncertain) pendingIssue = null;
           note(uncertain ? '발급 응답이 없습니다. 같은 발급 버튼을 다시 누르면 중복 없이 확인합니다.' : failure(response.error));
           return;
@@ -2276,6 +2562,7 @@
           const batch = Array.isArray(response.tickets);
           get('ticket').classList.toggle('batch', batch);
           get('ticket').textContent = batch ? response.tickets.length + '개 발급' : response.code;
+          get('ticket-buttons').replaceChildren(...(batch ? [] : [passButtons(response.code)]));
           get('issue-title').textContent = batch ? '최근 일괄 발급'
             : response.visit_no + '번 · ' + (body.retryOf ? '재도전 코드' : '참가 코드');
           get('issue-count').value = '1';
@@ -2319,13 +2606,32 @@
       document.addEventListener('visibilitychange', refreshIfVisible);
     }
 
-    function loadGame() {
+    async function loadGame() {
+      readScan();
+      window.addEventListener('hashchange', () => {
+        if (submitting || (intro.hidden && result.hidden)) return;
+        readScan();
+        if (scannedCode) codeDialog.close();
+        if (displayedResult?.reason === 'clear') clearScan();
+      });
+      let saved;
       try {
         const previous = readResult();
         if (previous) showResult(previous);
+        else saved = JSON.parse(sessionStorage.getItem(RUN_KEY) || 'null');
       } catch {
         start.disabled = true;
         showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
+      }
+      if (saved && saved.targets?.length === GAME_CONFIG.roundCardCounts.length &&
+          Number.isInteger(saved.roundIndex) && saved.roundIndex >= 0 && saved.roundIndex < saved.targets.length &&
+          (!GAME_CONFIG.recordVisits || saved.visitKey)) {
+        await prepareArtwork();
+        if (!displayedResult) {
+          clearScan();
+          play(saved);
+        }
+        return;
       }
       if (!intro.hidden && GAME_CONFIG.recordVisits && !start.disabled) {
         postData('/api/visit', {});
