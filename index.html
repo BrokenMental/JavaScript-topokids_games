@@ -356,6 +356,7 @@
       margin: 12px auto 0; font-size: clamp(.82rem, 3.65vw, .94rem); color: #664814;
       line-height: 1.55; word-break: keep-all; text-wrap: balance; letter-spacing: -.025em;
     }
+    #round-tip > span { display: inline-block; }
     #round-tip strong {
       color: #724709; font-weight: 800;
       background: linear-gradient(transparent 59%, #ffe9a1 59%);
@@ -1156,7 +1157,7 @@
       <h2 id="preview-title" tabindex="-1"></h2>
       <div id="round-guide" hidden>
         <p id="instructions"></p>
-        <p id="round-tip"><strong id="repeat-rule"></strong> <span id="answer-rule"></span></p>
+        <p id="round-tip"><span id="repeat-rule"></span> <span><strong id="answer-rule"></strong> <span id="answer-action"></span></span></p>
         <p id="round-timing">
           <span>힌트 보기 <strong id="hint-duration"></strong></span>
           <span>정답 선택 <strong id="choice-duration"></strong></span>
@@ -1838,6 +1839,21 @@
     }
 
     const findFriend = name => characters.find(c => c.name === name);
+    function showRoundTip({ type, members }) {
+      const sequence = type === 'sequence';
+      const twoFriends = sequence && members.length === 2;
+      const rules = {
+        pieces: '같은 친구의 조각이 여러 개 나오면',
+        chooseName: '같은 이름이 여러 개 나오면',
+        missingName: '같은 이름이 여러 개 나오면',
+        text: '같은 글자가 여러 개 나오면',
+        sequence: twoFriends ? '두 친구를' : '같은 친구가 두 번 나오면'
+      };
+      get('repeat-rule').textContent = rules[type] ?? '같은 친구가 여러 번 나오면';
+      get('answer-rule').textContent = sequence ? (twoFriends ? '한 번씩' : '두 번 모두') : '그중 하나만';
+      get('answer-action').textContent = sequence ? '눌러요.' : '골라요.';
+    }
+
     function prepareRound(moveFocus, saved) {
       const original = saved?.layout;
       question = makeQuestion(targets[roundIndex], original);
@@ -1870,16 +1886,7 @@
       roundGuide.hidden = false;
       get('preview-title').textContent = question.label;
       get('instructions').textContent = question.prompt;
-      const nameCards = ['chooseName', 'missingName'].includes(question.type);
-      const repeated = nameCards ? '같은 이름이' : question.type === 'text' ? '같은 글자가' : '같은 그림이';
-      if (sequence) {
-        const mayRepeat = question.members.length > 2;
-        get('repeat-rule').textContent = mayRepeat ? '같은 친구가 두 번' : '두 친구를 한 번씩';
-        get('answer-rule').textContent = mayRepeat ? '나올 수 있어요.' : '눌러요.';
-      } else {
-        get('repeat-rule').textContent = repeated + ' 여러 장';
-        get('answer-rule').textContent = '나와도 하나만 골라요.';
-      }
+      showRoundTip(question);
       if (saved?.phase === 'hint') return showRoundPreview(moveFocus, saved.until);
       if (saved?.phase === 'cards') return showRound(moveFocus, saved.until);
       checkpoint('guide');
