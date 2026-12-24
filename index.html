@@ -759,8 +759,7 @@
     #entry-code::placeholder { color: #c1cdc9; }
     #code-form #entry-error { color: #a5273e; margin-block: 12px; }
     #code-form > div { display: grid; grid-template-columns: 1fr 1.7fr; gap: 8px; }
-    #code-form button, #retry-code { place-items: center; }
-    #code-form button { background: #eaf3ee; color: #173f3a; border-radius: 12px; min-height: 46px; font-weight: 800; }
+    #code-form button { place-items: center; background: #eaf3ee; color: #173f3a; border-radius: 12px; min-height: 46px; font-weight: 800; }
     #code-form #confirm-code { background: #ffda61; }
     #visit-row, #visit-row dd { align-items: center; }
     #visit-row dd { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -1278,8 +1277,7 @@
           <span><span id="clear-total"></span>명 중 <strong id="clear-rank"></strong></span>
         </dd></div>
         <div id="visit-row" hidden><dt>결과 저장</dt><dd><span id="save-state" role="status"></span>
-          <button type="button" id="retry-save" hidden>다시 저장</button>
-          <button type="button" id="retry-code" hidden>재도전 코드</button></dd></div>
+          <button type="button" id="retry-save" hidden>다시 저장</button></dd></div>
         <div><dt>종료 사유</dt><dd id="reason"></dd></div>
         <div id="cleared-at-row" hidden><dt>통과 시각</dt><dd><time id="cleared-at"></time></dd></div>
       </dl>
@@ -1384,7 +1382,6 @@
     function readScan() {
       scannedCode = GAME_CONFIG.recordVisits && location.hash.match(/^#code=(\d{4})$/)?.[1];
       get('start-label').textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
-      get('retry-code').textContent = scannedCode ? 'QR로 재도전' : '재도전 코드';
     }
     function clearScan() {
       if (!scannedCode) return;
@@ -1568,10 +1565,9 @@
       get('entry-code').value = scannedCode;
       get('code-form').requestSubmit();
     }
-    get('retry-code').onclick = () => scannedCode ? useScan() : openCode();
     get('code-form').onsubmit = async event => {
       event.preventDefault();
-      if (submitting) return;
+      if (submitting || intro.hidden) return;
       const code = get('entry-code').value.trim();
       const error = get('entry-error');
       if (!/^[0-9]{4}$/.test(code)) {
@@ -1581,7 +1577,7 @@
       const viaQR = !codeDialog.open;
       if (!await claimTurn()) return;
       if (viaQR) {
-        start.disabled = get('retry-code').disabled = true;
+        start.disabled = true;
         showMessage('참가 코드를 확인하고 있어요.');
       }
       submitting = true;
@@ -1590,11 +1586,7 @@
       error.textContent = '참가 코드를 확인하고 있어요.';
       try {
         const saved = readResult();
-        if (saved && (saved.visitKey !== displayedResult?.visitKey || !canRetry(saved))) {
-          codeDialog.close();
-          showResult(saved, true);
-          return;
-        }
+        if (saved) return showResult(saved, true);
         const pending = JSON.parse(sessionStorage.getItem(VISIT_KEY) || 'null');
         const key = pending?.code === code ? pending.key : crypto.randomUUID();
         sessionStorage.setItem(VISIT_KEY, JSON.stringify({ key, code }));
@@ -1616,7 +1608,6 @@
         sessionStorage.removeItem(VISIT_KEY);
         clearScan();
         codeDialog.close();
-        if (saved) localStorage.removeItem(STORAGE_KEY);
         visitKey = key;
         play();
       } catch {
@@ -1624,7 +1615,7 @@
         if (viaQR) showMessage(error.textContent);
       } finally {
         if (!intro.hidden || !result.hidden) endTurn();
-        if (viaQR) start.disabled = get('retry-code').disabled = false;
+        if (viaQR) start.disabled = false;
         submitting = false;
         get('entry-code').readOnly = false;
         get('confirm-code').disabled = get('cancel-code').disabled = false;
@@ -1683,18 +1674,12 @@
       get('percentile').textContent = percent ? '상위 ' + percent + '%' : '상위 0.1% 미만';
     }
 
-    function canRetry(value) {
-      return GAME_CONFIG.recordVisits && (value.rejected || (value.reason !== 'clear' && value.visitNo));
-    }
-
     function showResultStatus(value) {
-      const retry = canRetry(value);
       const summary = get('round-summary');
       summary.hidden = value.reason !== 'clear' || !value.visitKey || !GAME_CONFIG.recordVisits;
-      summary.textContent = value.rejected ? '새 참가 코드로 다시 시작해 주세요.'
+      summary.textContent = value.rejected ? '운영자에게 문의해 주세요.'
         : value.visitNo ? '상품을 받아가세요!' : '기록을 확인하고 있어요.';
-      get('retry-code').hidden = !retry;
-      get('visit-row').hidden = !retry && !(value.visitKey && !value.visitNo && GAME_CONFIG.recordVisits);
+      get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey || (value.reason === 'clear' && !!value.visitNo);
       get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '완료' : '';
       showStanding(value);
     }
@@ -1772,7 +1757,7 @@
       if (GAME_CONFIG.useImages === false || start.disabled) return;
 
       const startLabel = get('start-label');
-      start.disabled = get('retry-code').disabled = get('retry-art').disabled = true;
+      start.disabled = get('retry-art').disabled = true;
       startLabel.textContent = '그림을 불러오는 중…';
       get('art-status').textContent = '그림을 다시 불러오고 있어요.';
       const entries = Object.entries(GAME_CONFIG.characters);
@@ -1807,7 +1792,7 @@
         }));
       }
       startLabel.textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
-      start.disabled = get('retry-code').disabled = get('retry-art').disabled = false;
+      start.disabled = get('retry-art').disabled = false;
     }
     get('retry-art').onclick = () => prepareArtwork(true);
 
@@ -2372,7 +2357,7 @@
       game.hidden = true;
       const title = get('result-title');
       const won = value.reason === 'clear';
-      if (won && !value.rejected) clearScan();
+      clearScan();
       document.body.dataset.outcome = won ? 'clear' : 'miss';
       result.classList.toggle('fresh', fresh);
       title.textContent = won ? '모든 문제를 맞췄어요!' : `${value.round}라운드 탈락`;
@@ -2400,6 +2385,7 @@
     }
 
     start.addEventListener('click', () => {
+      if (intro.hidden) return;
       try {
         const previous = readResult();
         if (previous) {
@@ -3251,7 +3237,7 @@
         if (submitting || (intro.hidden && result.hidden)) return;
         readScan();
         if (scannedCode) codeDialog.close();
-        if (displayedResult?.reason === 'clear' && !displayedResult.rejected) clearScan();
+        if (displayedResult) clearScan();
       });
       let saved;
       try {
@@ -3279,9 +3265,7 @@
       if (!intro.hidden && GAME_CONFIG.recordVisits && !start.disabled) {
         postData('/api/visit', {});
       }
-      // 응답이 유실된 판은 재전송 후에야 재도전 가능 여부가 결정된다.
-      const confirmedClear = displayedResult?.reason === 'clear' && displayedResult.visitNo;
-      if (!intro.hidden || (GAME_CONFIG.recordVisits && !confirmedClear)) prepareArtwork();
+      if (!intro.hidden) prepareArtwork();
     }
 
     if (location.pathname === '/admin') adminPage();
