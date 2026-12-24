@@ -59,20 +59,55 @@
     #portrait { margin: 12px auto 4px; }
     #portrait canvas { display: block; width: min(61vw, 36dvh, 254px); margin: auto; }
     #meet-name { font-size: clamp(1.55rem, 5dvh, 2.3rem); font-weight: 900; }
-    #ready-panel { margin-top: 14px; }
-    #ready-panel h2 { font-size: 1.35rem; }
-    #ready { margin: 12px auto; }
-    #ready-panel p { color: #426057; font-size: .87rem; word-break: keep-all; }
+    #meet-nav {
+      display: grid; grid-template-columns: 2fr 3fr; gap: 12px;
+      margin: clamp(12px, 3dvh, 24px) auto 0; max-width: 320px;
+    }
+    #meet-prev { --side: #bfebdc; --front: #76bfa8; }
+    #meet-prev > span { background: #effff8; box-shadow: inset 0 2px white, 0 1px 0 1px #46836f; }
+    #meet-prev span::before, #meet-next span::after {
+      content: ''; width: 9px; height: 9px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg);
+    }
+    #meet-prev span::before { transform: rotate(-135deg); }
+    #ready-panel { position: relative; display: flow-root; }
+    #ready-panel h2 { font-size: clamp(1.5rem, 4dvh, 2rem); letter-spacing: -.05em; }
+    #ready-title:focus { outline: none; }
+    #ready-panel p { margin: 6px auto 0; color: #426057; font-size: .95rem; line-height: 1.55; word-break: keep-all; text-wrap: balance; }
+    #friend-strip {
+      display: flex; overflow: hidden; margin: clamp(12px, 3dvh, 24px) -10px;
+      mask-image: linear-gradient(to right, transparent, black 7% 93%, transparent);
+    }
+    .friend-group { display: flex; flex: none; min-width: 100%; }
+    .friend-group div { width: clamp(94px, 31vw, 140px); flex-grow: 1; font-weight: 800; }
+    .friend-group img { display: block; width: 100%; height: min(29vw, 22dvh, 130px); object-fit: contain; margin-bottom: 5px; }
+    #strip-toggle {
+      position: absolute; top: -39px; right: 0; width: 44px; height: 44px; place-items: center;
+      border: 0; border-radius: 50%; background: transparent; color: var(--ink);
+    }
+    #strip-toggle::before { content: ''; width: 12px; height: 14px; border-inline: 4px solid; }
+    #ready-panel:has(.paused) #strip-toggle::before { width: 0; border: 8px solid transparent; border-left: 12px solid; margin-left: 10px; }
     @media (prefers-reduced-motion: no-preference) {
       #portrait canvas { animation: greet .32s ease-out both; }
       @keyframes greet { from { transform: translateY(8px) scale(.93); opacity: .4; } }
+      .friend-group { animation: parade var(--parade-time) linear infinite; }
+      #friend-strip.paused .friend-group { animation-play-state: paused; }
+      @keyframes parade { to { transform: translateX(-100%); } }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #strip-toggle, .friend-group[aria-hidden] { display: none; }
+      #friend-strip { mask-image: none; }
+      .friend-group { width: 100%; flex-wrap: wrap; }
+      .friend-group div { width: 20%; min-width: 49px; font-size: .82rem; }
+      .friend-group img { height: min(16vw, 16dvh, 76px); }
     }
     @media (max-height: 480px) {
       #meet-step { font-size: .8rem; padding-block: 3px; }
       #meet-name { font-size: 1.22rem; }
-      #ready { margin: 6px auto; min-height: 44px; }
+      #meet-nav { margin-top: 8px; }
+      #meet-nav button { min-height: 44px; }
       #ready-panel h2 { font-size: 1.05rem; }
-      #portrait, #ready-panel { margin-block: 4px; }
+      #portrait, #friend-strip { margin-block: 4px; }
+      #strip-toggle { top: -34px; }
       #portrait canvas { width: min(43vw, 30dvh); }
       #ready-panel p { font-size: .78rem; }
     }
@@ -795,14 +830,19 @@
     #report .rounds td { letter-spacing: normal; font-size: .9rem; font-weight: 500; }
     #report .rounds td:last-child { min-width: 120px; }
     #report-note { padding: 16px; border-radius: 12px; background: #fff6dc; }
-    .desk { display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px; margin: 22px 0; }
+    .desk { display: grid; grid-template-columns: minmax(410px, 1fr) 2fr; gap: 16px; margin: 22px 0; }
     .issue-panel, #totals, .ledger, #warnings { border-radius: 18px; background: white; border: 1px solid var(--edge); }
     .issue-panel {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       padding: 20px; background: #184e44; color: white; border: none;
     }
     #admin #issue-title, #admin .issue-panel small { color: #c6ebe0; font-size: .9rem; }
-    #ticket { display: block; font-size: 1.9rem; font-weight: 850; letter-spacing: .08em; }
+    .pass-line, .pass-buttons { display: inline-flex; align-items: center; vertical-align: middle; gap: 10px; }
+    .pass-line { white-space: nowrap; }
+    .pass-buttons { gap: 6px; }
+    #ticket-buttons:empty { display: none; }
+    #admin .pass-buttons button { color: var(--green); min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; letter-spacing: normal; }
+    #ticket { font-size: 1.9rem; font-weight: 850; letter-spacing: .08em; }
     #ticket.batch { letter-spacing: -.04em; font-size: 1.5rem; }
     #issue-form { display: grid; gap: 8px; }
     #issue-form label { display: flex; align-items: center; gap: 8px; font-weight: 650; }
@@ -830,6 +870,8 @@
     #admin th, #admin td { padding: 12px; text-align: center; border-bottom: 1px solid var(--edge); white-space: nowrap; }
     #admin th { background: #eaf2ef; color: #3a6057; }
     #admin td:nth-child(2) { font-size: 1rem; font-weight: 750; letter-spacing: .05em; }
+    #ledger-table:not(.unused-only) :is(th,td):nth-child(2) { text-align: left; }
+    #ledger-table :is(th,td) { padding-inline: 8px; }
     #admin .tag { display: inline-block; padding: 5px 8px; border-radius: 8px; background: #eef1f2; font-weight: 700; }
     #admin .pending { background: #fff5d3; color: #744b14; }
     #admin .expired { background: #f1ecf2; color: #72516e; }
@@ -839,6 +881,9 @@
     @media (max-width: 1040px) {
       #totals { grid-template-columns: repeat(3, 1fr); }
       #totals div:nth-child(3n) { border: none; }
+    }
+    @media (min-width: 761px) and (max-width: 1040px) {
+      #ledger-table :is(th,td) { padding-inline: 5px; white-space: normal; word-break: keep-all; }
     }
     @media (max-width: 760px) {
       #report .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
@@ -854,17 +899,27 @@
       #admin .ledger .bar, #admin .foot { padding: 14px; }
       #admin #find-form { display: grid; grid-template-columns: 1fr auto auto; width: 100%; gap: 6px; }
       #admin #query { grid-column: 1 / -1; width: 100%; font-size: 1rem; }
+      #admin .foot { justify-content: center; }
       #admin thead { display: none; }
       #admin table, #admin tbody { display: block; }
       #admin tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-top: 1px solid var(--edge); }
       #admin td { display: block; text-align: left; white-space: normal; padding: 0; border: none; overflow-wrap: anywhere; }
       #admin td::before { content: attr(data-label); font-size: .76rem; font-weight: 500; letter-spacing: normal; display: block; color: var(--soft); margin-bottom: 2px; }
       #admin td:last-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+      #entries tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      #entries td { grid-column: span 2; }
+      #entries td:first-child { grid-column: span 1; }
+      #entries td:nth-child(2) { grid-column: span 3; }
+      #entries td:nth-child(4) { grid-column: 1 / -1; }
+      #entries td:nth-child(5) { grid-area: 2 / 3 / 3 / -1; }
       #admin .unused-only td:nth-child(3) { grid-column: 1 / -1; }
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
-      #admin .foot { justify-content: center; }
     }
     @media (max-width: 440px) {
+      .issue-panel > div { width: 100%; }
+      .issue-panel .pass-line { gap: 16px; }
+      #issue-form { width: 100%; grid-template-columns: auto 1fr; }
+      #admin #issue-count { width: 58px; }
       #admin #find-form { grid-template-columns: 1fr 1fr; }
       #admin #filter { grid-column: 1 / -1; min-width: 0; }
     }
@@ -878,10 +933,6 @@
       #pass-dialog:has(canvas:not([hidden]))[open] { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: center; padding: 8px; }
       #pass-dialog canvas { width: min(48vw, 84dvh, 300px); grid-row: 1 / 5; }
     }
-    .pass-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; justify-content: center; }
-    #admin .pass-buttons button { color: #146556; min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; }
-    #admin .issue-panel .pass-buttons { justify-content: start; }
-    @media (max-width: 760px) { .pass-buttons { justify-content: start; } }
     @media (max-height: 560px) {
       #instagram { min-height: 36px; margin: 0 8px 6px; font-size: .84rem; }
     }
@@ -929,8 +980,9 @@
     <div id="management">
     <div class="desk">
       <div class="issue-panel">
-        <div><h2 id="issue-title">참가 코드</h2><output id="ticket" aria-live="polite">― ― ―</output>
-          <small>발급 후 5분간 유효</small><div id="ticket-buttons"></div></div>
+        <div><h2 id="issue-title">참가 코드</h2>
+          <div class="pass-line"><output id="ticket" aria-live="polite">― ― ―</output><div id="ticket-buttons"></div></div>
+          <small>발급 후 5분간 유효</small></div>
         <form id="issue-form">
           <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="10" required value="1" title="1~10개"></label>
           <button id="issue-code" type="submit">＋ 코드 발급</button>
@@ -974,7 +1026,7 @@
       <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
         <table aria-label="접속 번호 내림차순">
-          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시각</th><th>종료 시각</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 · 재도전</th></tr></thead>
+          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 · 재도전</th></tr></thead>
           <tbody id="entries"></tbody>
         </table>
         <p id="empty-list" hidden>조건에 맞는 기록이 없습니다.</p>
@@ -1053,12 +1105,20 @@
     </section>
     <section id="meet" aria-label="토포키즈 친구 소개" hidden>
       <p id="meet-step"></p>
-      <div id="portrait"></div>
-      <p id="meet-name"></p>
+      <div id="meet-friend">
+        <div id="portrait"></div>
+        <p id="meet-name" aria-live="polite"></p>
+      </div>
       <div id="ready-panel" hidden>
-        <h2>준비됐나요?</h2>
-        <button type="button" class="action key" id="ready"><span>준비 완료</span></button>
-        <p>준비 완료 버튼을 누르면 게임이 시작됩니다.</p>
+        <button id="strip-toggle" type="button" aria-label="일시 정지" aria-controls="friend-strip"></button>
+        <div id="friend-strip"></div>
+        <h2 tabindex="-1" id="ready-title">준비됐나요?</h2>
+        <p>준비가 됐으면 아래 버튼을 눌러 게임을 시작하세요.</p>
+      </div>
+      <div id="meet-nav">
+        <button type="button" class="action key" id="meet-prev"><span>이전</span></button>
+        <button type="button" class="action key" id="meet-next"><span>다음</span></button>
+        <button type="button" class="action key" id="ready" hidden><span>준비 완료</span></button>
       </div>
     </section>
     <section id="round-preview" aria-labelledby="preview-title" hidden>
@@ -1175,7 +1235,7 @@
       recordVisits: ['https://game.topokids.workers.dev', 'http://localhost:8787',
         'http://127.0.0.1:8787'].includes(location.origin),
       instagramId: 'topokki_08',
-      friendMs: 1600,
+      paradeSeconds: 12,
       previewSeconds: 3,
       roundSeconds: 5,
       feedbackMs: 450,
@@ -2021,7 +2081,6 @@
     }
 
     function showResult(value, moveFocus = false, fresh = false) {
-      clearTimeout(friendTimer);
       get('meet').hidden = true;
       try { sessionStorage.removeItem(RUN_KEY); } catch {}
       codeDialog.close();
@@ -2088,23 +2147,54 @@
       else play();
     });
 
-    let friendTimer;
-    function introduce(index, ready) {
-      const meet = get('meet');
-      meet.hidden = false;
-      const friend = characters[index];
+    const strip = get('friend-strip');
+    function showParade() {
+      if (strip.childElementCount) return;
+      const group = document.createElement('div');
+      group.className = 'friend-group';
+      for (const friend of characters) {
+        const item = document.createElement('div');
+        const image = friend.image.cloneNode();
+        image.alt = '';
+        item.append(image, friend.name);
+        group.append(item);
+      }
+      // 두 묶음을 같은 거리만큼 옮겨 한 바퀴가 끝나는 지점을 이어 붙인다.
+      const copy = group.cloneNode(true);
+      copy.setAttribute('aria-hidden', 'true');
+      strip.style.setProperty('--parade-time', GAME_CONFIG.paradeSeconds + 's');
+      strip.append(group, copy);
+    }
+    get('strip-toggle').onclick = event => {
+      const paused = strip.classList.toggle('paused');
+      event.currentTarget.setAttribute('aria-label', paused ? '재생' : '일시 정지');
+    };
+
+    let friendIndex;
+    function introduce(index) {
+      friendIndex = index;
+      const ready = index === characters.length;
+      get('meet').hidden = false;
+      get('meet-friend').hidden = get('meet-next').hidden = ready;
+      get('ready-panel').hidden = get('ready').hidden = !ready;
+      get('meet-prev').disabled = index === 0;
       get('meet-step').textContent = ready ? '토포키즈 친구들'
         : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
-      friend.portrait ??= drawPortrait(friend.image, 256 * portraitScale);
-      get('portrait').replaceChildren(friend.portrait);
-      get('meet-name').textContent = friend.name;
-      get('ready-panel').hidden = !ready;
-      if (!ready || index === 0) checkpoint(ready ? 'ready' : 'meet', undefined, index);
-      const next = (index + 1) % characters.length;
-      friendTimer = setTimeout(() => introduce(next, ready || next === 0), GAME_CONFIG.friendMs);
+      if (ready) {
+        showParade();
+        get('ready-title').focus();
+      } else {
+        const friend = characters[index];
+        friend.portrait ??= drawPortrait(friend.image, 256 * portraitScale);
+        get('portrait').replaceChildren(friend.portrait);
+        get('meet-name').textContent = friend.name;
+        if (!index) get('meet-next').focus();
+      }
+      checkpoint(ready ? 'ready' : 'meet', undefined, index);
     }
+    get('meet-prev').onclick = () => introduce(friendIndex - 1);
+    get('meet-next').onclick = () => introduce(friendIndex + 1);
     get('ready').onclick = () => {
-      clearTimeout(friendTimer);
       get('meet').hidden = true;
       prepareRound(true);
     };
@@ -2133,7 +2223,7 @@
         targets = shuffle(pool).slice(0, rounds);
       }
       if (characters.length < 2) prepareRound(true);
-      else introduce((saved?.friendIndex ?? 0) % characters.length, saved?.phase === 'ready');
+      else introduce(saved?.phase === 'ready' ? characters.length : (saved?.friendIndex ?? 0) % characters.length);
     }
 
     get('result-title').addEventListener('click', () => {
@@ -2275,6 +2365,12 @@
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
         day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
       const stamp = s => s ? kst.format(new Date(s.replace(' ', 'T') + 'Z')).slice(5) : '—';
+      function playTimes(row) {
+        const start = row.visited_at ? stamp(row.visited_at) : '-';
+        const end = row.finished_at ? stamp(row.finished_at) : '-';
+        const sameDay = row.finished_at && start.slice(0, 5) === end.slice(0, 5);
+        return start + ' / ' + (sameDay ? end.slice(-8) : end);
+      }
       let serial = 0;
       let expiryTimer;
       let busy = false;
@@ -2555,28 +2651,37 @@
           const tr = el('tr');
           const n = row.visit_no;
           const status = row.replaced_by && row.result === 'pending' ? '재발급' : labels[row.result];
-          const cells = [n, row.code ?? '코드 없이', row.code ? stamp(row.issued_at) : '—', stamp(row.visited_at), stamp(row.finished_at),
-            row.elapsed_ms === null ? '—' : (row.elapsed_ms / 1000).toFixed(2) + '초',
-            '', row.network?.slice(0, 10) || '—', ''].map((text, i) => {
-              const td = el('td', text);
-              td.dataset.label = cellLabels[i];
-              tr.append(td);
-              return td;
-            });
-          if (row.retry_of) cells[0].append(el('small', row.retry_of + '번에서 재발급'));
-          if (row.expires_at) cells[2].append(el('small', stamp(row.expires_at).slice(-8) + ' 만료'));
+          function addCell(text) {
+            const td = el('td', text);
+            td.dataset.label = cellLabels[tr.cells.length];
+            tr.append(td);
+            return td;
+          }
+          const number = addCell(n);
+          if (row.retry_of) number.append(el('small', row.retry_of + '번에서 재발급'));
+          const code = addCell(row.code ?? '코드 없이');
+          if (row.seconds_left != null && row.code?.length === 4) {
+            const line = el('div', row.code, 'pass-line');
+            line.append(passButtons(row.code));
+            code.replaceChildren(line);
+          }
+          const issued = addCell(row.code ? stamp(row.issued_at) : '—');
+          if (row.expires_at) issued.append(el('small', stamp(row.expires_at).slice(-8) + ' 만료'));
           if (row.seconds_left != null) {
-            if (row.code.length === 4) cells[1].append(passButtons(row.code));
             const node = el('small', '', 'countdown');
-            cells[2].append(node);
+            issued.append(node);
             countdowns.push({ node, end: performance.now() + row.seconds_left * 1000 });
           }
+          addCell(playTimes(row));
+          addCell(row.elapsed_ms === null ? '—' : (row.elapsed_ms / 1000).toFixed(2) + '초');
+          const result = addCell();
           const resultLabel = ['wrong','timeout'].includes(row.result) ? row.round_no + 'R ' + status : status;
-          cells[6].append(el('span', resultLabel, 'tag ' + row.result));
+          result.append(el('span', resultLabel, 'tag ' + row.result));
           if (['wrong', 'timeout'].includes(row.result)) {
-            cells[6].append(el('small', TYPE_LABELS[row.failed_type] ?? '유형 기록 없음'));
+            result.append(el('small', TYPE_LABELS[row.failed_type] ?? '유형 기록 없음'));
           }
-          const action = cells[8];
+          addCell(row.network?.slice(0, 10) || '—');
+          const action = addCell();
           if (row.prize_at) action.append('지급 완료', el('small', stamp(row.prize_at)));
           else if (row.result === 'clear') {
             action.append(button('상품 지급', () => {
