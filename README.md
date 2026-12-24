@@ -92,13 +92,15 @@ location.reload();
 
 ### 캐릭터 추가와 교체
 
+시작 화면과 개별 소개, 준비 화면에는 아래 표와 같은 `GAME_CONFIG.characters` 등록 순서로 친구가 나옵니다. 게임의 목표 캐릭터와 문제 유형은 매번 섞습니다.
+
 게임에서 읽는 이미지는 `images/`에 둡니다. 캐릭터마다 폴더 하나를 만들고 모든 라운드에서 같은 `character.webp`를 사용합니다. 로고 PNG 원본과 아래 표의 JPG 5개는 `originals/`에, 구버전 편집용 PNG는 `originals/legacy/캐릭터이름/character.png`에 보관합니다. `originals/`는 Git과 배포에서 제외되므로 별도로 백업하세요.
 
 | 캐릭터 | 폴더 | 원본 | 조각 후보 |
 | --- | --- | --- | --- |
 | 쵸리 | [images/쵸리](images/쵸리/) | `chori_v2.jpg` | 눈과 머리, 발과 배, 팔 |
-| 방울이 | [images/방울이](images/방울이/) | `bang-wool_v2.jpg` | 목줄과 방울, 귀, 수염 |
 | 꾸리 | [images/꾸리](images/꾸리/) | `kkuri_v2.jpg` | 머리와 눈, 볼, 팔 |
+| 방울이 | [images/방울이](images/방울이/) | `bang-wool_v2.jpg` | 목줄과 방울, 귀, 수염 |
 | 그리미 | [images/그리미](images/그리미/) | `grimi_v2.jpg` | 눈과 볼, 귀, 팔 |
 | 두루뭉 | [images/두루뭉](images/두루뭉/) | `durumung_v2.jpg` | 머리, 얼굴 옆선과 눈, 발 |
 
