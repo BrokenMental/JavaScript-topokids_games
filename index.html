@@ -63,6 +63,7 @@
       display: grid; grid-template-columns: 2fr 3fr; gap: 12px;
       margin: clamp(12px, 3dvh, 24px) auto 0; max-width: 320px;
     }
+    #ready { grid-column: 1 / -1; justify-self: center; }
     #meet-prev { --side: #bfebdc; --front: #76bfa8; }
     #meet-prev > span { background: #effff8; box-shadow: inset 0 2px white, 0 1px 0 1px #46836f; }
     #meet-prev span::before, #meet-next span::after {
@@ -2175,7 +2176,8 @@
       friendIndex = index;
       const ready = index === characters.length;
       get('meet').hidden = false;
-      get('meet-friend').hidden = get('meet-next').hidden = ready;
+      get('meet-friend').hidden = ready;
+      get('meet-prev').hidden = get('meet-next').hidden = ready;
       get('ready-panel').hidden = get('ready').hidden = !ready;
       get('meet-prev').disabled = index === 0;
       get('meet-step').textContent = ready ? '토포키즈 친구들'
