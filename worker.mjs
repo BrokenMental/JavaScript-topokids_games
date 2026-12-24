@@ -187,26 +187,32 @@ async function start(db, body, network) {
   return reply(409);
 }
 
-function validResult({ reason, round, elapsedMs }) {
+const questionTypes = ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture', 'text'];
+const failedType = "CASE WHEN v.result IN ('wrong','timeout') THEN json_extract(v.question_types, '$[#-1]') END";
+
+function validResult({ reason, round, elapsedMs, types }) {
   return ['clear', 'wrong', 'timeout'].includes(reason)
     && Number.isInteger(round) && round >= 1 && round <= 5
+    && (types === undefined || (Array.isArray(types) && types.length === round
+      && types.every(type => questionTypes.includes(type))))
     && (reason !== 'clear' || round === 5)
     && Number.isInteger(elapsedMs) && elapsedMs >= 0 && elapsedMs <= round * 5000
     && (reason !== 'timeout' || elapsedMs >= 5000);
 }
 
-async function finish(db, { key, reason, round, elapsedMs }) {
+async function finish(db, { key, reason, round, elapsedMs, types }) {
+  const history = types ? JSON.stringify(types) : null;
   const row = await db.prepare(`
-    UPDATE game_visits SET result = ?, round_no = ?, elapsed_ms = ?, finished_at = CURRENT_TIMESTAMP
+    UPDATE game_visits SET result = ?, round_no = ?, elapsed_ms = ?, question_types = ?, finished_at = CURRENT_TIMESTAMP
     WHERE visit_key = ? AND result = 'pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = game_visits.visit_no)
     RETURNING visit_no
-  `).bind(reason, round, elapsedMs, key).first();
+  `).bind(reason, round, elapsedMs, history, key).first();
   if (row) return row;
   return db.prepare(`
     SELECT visit_no FROM game_visits
-    WHERE visit_key = ? AND result = ? AND round_no = ? AND elapsed_ms = ?
-  `).bind(key, reason, round, elapsedMs).first();
+    WHERE visit_key = ? AND result = ? AND round_no = ? AND elapsed_ms = ? AND question_types IS ?
+  `).bind(key, reason, round, elapsedMs, history).first();
 }
 
 async function issue(db, { key, retryOf = null, count = 1 }) {
@@ -272,6 +278,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
     retry: 'v.retry_of IS NOT NULL', direct: 'v.code IS NULL'
   };
+  for (const type of questionTypes) filters['lost:' + type] = `(${failedType}) = '${type}'`;
   if (!positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
     || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
   const term = query.trim().toLowerCase();
@@ -291,6 +298,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
       FROM game_visits v`),
     db.prepare(`SELECT v.visit_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
+        ${failedType} AS failed_type,
         CASE WHEN ${filters.expired} THEN 'expired' ELSE v.result END AS result,
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
@@ -318,15 +326,15 @@ async function statistics(db, { day = 'today' }) {
   if (day !== 'all' && (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)
     || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) return reply(400);
 
-  function group(fields, suffix = '', codes = false) {
+  function group(fields, suffix = '', codes = false, join = '') {
     const column = codes ? 'issued_at' : 'visited_at';
     const scope = day === 'all' ? '' : `AND ${column} >= datetime(?1,'-9 hours')
       AND ${column} < datetime(?1,'+15 hours')`;
-    const q = db.prepare(`SELECT ${fields} FROM game_visits v
+    const q = db.prepare(`SELECT ${fields} FROM game_visits v ${join}
       WHERE ${codes ? 'code' : 'visited_at'} IS NOT NULL ${scope} ${suffix}`);
     return day === 'all' ? q : q.bind(day);
   }
-  const [plays, codes, rounds, dates, hours] = await db.batch([
+  const [plays, codes, rounds, dates, hours, types] = await db.batch([
     group(`count(*) AS started, count(finished_at) AS finished,
       count(*) FILTER (WHERE result='clear') AS cleared,
       count(*) FILTER (WHERE result='wrong') AS wrong,
@@ -347,10 +355,15 @@ async function statistics(db, { day = 'today' }) {
       count(*) FILTER (WHERE result='timeout') AS timeout`,
       "AND result IN ('wrong','timeout') GROUP BY round_no ORDER BY round_no"),
     group("date(visited_at, '+9 hours') AS day, count(*) AS n", 'GROUP BY day ORDER BY day DESC'),
-    group("strftime('%H',visited_at,'+9 hours') AS hour, count(*) AS n", 'GROUP BY hour ORDER BY hour')
+    group("strftime('%H',visited_at,'+9 hours') AS hour, count(*) AS n", 'GROUP BY hour ORDER BY hour'),
+    // 마지막 문제에서만 탈락한다. 같은 판의 앞선 문제는 출제 횟수에만 더한다.
+    group(`q.value AS type, count(*) AS shown,
+      count(*) FILTER (WHERE q.key + 1 = round_no AND result='wrong') AS wrong,
+      count(*) FILTER (WHERE q.key + 1 = round_no AND result='timeout') AS timeout`,
+      'GROUP BY q.value ORDER BY shown DESC, q.value', false, 'JOIN json_each(v.question_types) q')
   ]);
   return reply(200, { day, today, plays: plays.results[0], codes: codes.results[0],
-    rounds: rounds.results, dates: dates.results, hours: hours.results });
+    rounds: rounds.results, dates: dates.results, hours: hours.results, types: types.results });
 }
 
 async function admin(db, body) {

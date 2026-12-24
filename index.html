@@ -357,6 +357,48 @@
       font-weight: 750;
       font-variant-numeric: tabular-nums;
     }
+    #preview-art.group {
+      width: min(100%, 38dvh, 244px);
+      padding: 6px; border: none; background: #f1ebff;
+    }
+    #preview-art.names {
+      grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+      gap: 8px; aspect-ratio: auto; width: min(100%, 300px);
+    }
+    #preview-art.names span {
+      display: grid; place-items: center; width: 100%; min-height: clamp(42px, 9dvh, 70px);
+      background: white; color: var(--purple); font-size: 1.25rem; border-radius: 10px;
+    }
+    #hint-step { font-size: .92rem; font-weight: 800; color: var(--purple); margin-bottom: 5px; }
+    #sequence-progress {
+      display: flex; gap: 7px; justify-content: center; align-items: center;
+      padding: 8px; margin-bottom: 12px; background: #f5f1ff; border-radius: 15px;
+    }
+    #sequence-progress > span {
+      display: grid; place-items: center; width: min(14vw, 7dvh, 52px); aspect-ratio: 1;
+      font-weight: 750; font-size: .9rem; color: #776997; border: 1px dashed #bfb2df;
+      background: white; border-radius: 25%;
+    }
+    #sequence-progress > span.done { border: 2px solid #00854b; }
+    #sequence-progress canvas { width: 100%; border-radius: 25%; }
+    #sequence-progress > span.next { color: white; background: var(--purple); border: none; }
+    #cards.sequence { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    #cards.sequence .card { grid-column: span 2; max-height: min(25dvh, 128px); }
+    #cards.sequence .card:nth-child(4) { grid-column: 2 / span 2; }
+    #cards.sequence .card:only-child, #cards.sequence .card:nth-child(4):last-child { grid-column: 3 / span 2; }
+    #cards.dense .word { font-size: clamp(.7rem, 3.15vw, .96rem); letter-spacing: -.06em; padding: 0; white-space: nowrap; }
+    #review .art.path {
+      display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+      gap: 2px 4px; height: auto; min-height: clamp(48px, 13dvh, 100px);
+    }
+    #review .path span { font-size: clamp(.67rem, 2.95vw, .84rem); padding: 0; line-height: 1.35; }
+    @media (max-height: 460px) {
+      #sequence-progress { padding: 4px; margin-bottom: 6px; }
+      #preview-art.group { width: min(100%, 34dvh); }
+      #preview-art.names { width: min(100%, 270px); }
+      #preview-art.names span { font-size: 1rem; }
+      #hint-step { margin: 0; }
+    }
 
     .art span {
       padding: 5px 10px;
@@ -822,6 +864,10 @@
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
       #admin .foot { justify-content: center; }
     }
+    @media (max-width: 440px) {
+      #admin #find-form { grid-template-columns: 1fr 1fr; }
+      #admin #filter { grid-column: 1 / -1; min-width: 0; }
+    }
     #pass-dialog { width: min(94vw, 520px); padding: 16px; text-align: center; }
     #pass-dialog::backdrop { background: #153e38; }
     #pass-dialog canvas { display: block; width: min(100%, 94dvh - 186px); height: auto; margin: auto; image-rendering: pixelated; }
@@ -920,6 +966,7 @@
             <option value="lost">탈락</option><option value="due">지급 대기</option>
             <option value="paid">지급 완료</option><option value="retry">재도전</option>
             <option value="direct">코드 없이 입장</option>
+            <optgroup label="탈락한 문제 유형" id="lost-filter"></optgroup>
           </select>
           <button type="submit">검색</button><button type="reset">초기화</button>
         </form>
@@ -958,6 +1005,13 @@
               <tbody id="round-data"></tbody>
             </table>
           </article>
+          <article class="rounds"><h2>문제 유형별 탈락</h2><small>유형을 기록한 완료 게임만 집계합니다. 탈락률은 해당 유형이 나온 횟수를 기준으로 계산합니다.</small>
+            <table aria-label="문제 유형별 탈락 통계">
+              <thead><tr><th>문제 유형</th><th>출제</th><th>오답</th><th>시간 초과</th><th>탈락 합계</th><th>탈락률</th></tr></thead>
+              <tbody id="type-data"></tbody>
+            </table>
+            <small id="no-type-data" hidden>이 기간에 문제 유형을 기록한 결과가 없습니다.</small>
+          </article>
           <article><h2>참여와 결과</h2><small>성공률은 완료 기준, 오답과 시간 초과 비율은 탈락 기준입니다.</small><div id="play-stats"></div></article>
           <article><h2>참가 코드</h2><small>선택 기간에 발급한 코드의 현재 상태입니다.</small><div id="code-stats"></div></article>
         </div>
@@ -989,7 +1043,7 @@
             <circle cx="22" cy="27" r="2.4" fill="#173f3a" stroke="none"/>
           </svg>
           <span>힌트를 보고 <strong id="round-rule"></strong> 안에 선택!
-            <small>정답이 여러 개면 하나만 눌러요!</small>
+            <small>순서 문제는 차례대로 모두 눌러요!</small>
           </span>
         </p>
         <p id="cast-rule" hidden>친구들의 이름을 기억해 두세요!</p>
@@ -1022,6 +1076,7 @@
         </button>
       </div>
       <div id="round-hint" hidden>
+        <p id="hint-step" hidden></p>
         <div id="preview-art" class="art"></div>
         <p><strong id="preview-countdown"></strong>초 후 보기 공개</p>
       </div>
@@ -1032,6 +1087,7 @@
         <span id="seconds" aria-hidden="true"></span>
       </div>
       <progress id="timer" aria-label="라운드 남은 시간"></progress>
+      <div id="sequence-progress" aria-label="입력 순서" hidden></div>
       <div id="cards"></div>
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
@@ -1125,7 +1181,8 @@
       feedbackMs: 450,
       roundCardCounts: [9, 12, 15, 20, 25],
       roundVarieties: [3, 4, 5, 5, 5],
-      questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'],
+      questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture'],
+      sequenceLengths: [2, 3, 3, 4, 5],
       // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
       hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
       useImages: 'auto',
@@ -1139,6 +1196,10 @@
       }
     };
 
+    const TYPE_LABELS = {
+      picture: '그림 찾기', findByName: '이름 보고 찾기', chooseName: '이름 맞히기', pieces: '조각 찾기',
+      sequence: '순서 기억하기', missingName: '빠진 이름 찾기', missingPicture: '빠진 얼굴 찾기', text: '글자 찾기'
+    };
     const STORAGE_KEY = 'illustration-fair-game-result-v1';
     const VISIT_KEY = STORAGE_KEY + '-visit';
     const DIRECT_KEY = VISIT_KEY + '-direct';
@@ -1187,6 +1248,8 @@
     const characters = [];
     let question;
     let targets;
+    let types;
+    let roundEndsAt;
     let resetTaps = 0;
     let resetDeadline = 0;
 
@@ -1349,7 +1412,7 @@
       number.textContent = sync.attempt ? '다시 저장 중…' : '저장 중…';
       const { visitKey: key, reason, round, elapsedMs } = value;
       const { visitNo, error } = await postData('/api/result', {
-        key, reason, round, elapsedMs: Math.round(elapsedMs)
+        key, reason, round, elapsedMs: Math.round(elapsedMs), types: value.types
       });
       if (resultSync !== sync) return;
       sync.sending = false;
@@ -1472,8 +1535,10 @@
     });
 
     function makeDeck({ type, target, answerPoints }, count) {
+      if (type === 'sequence') return shuffle([...characters]).map(choice => ({ choice }));
       const others = type === 'text' ? ['오답'] : characters.filter(c => c !== target);
-      const varieties = Math.min(count, GAME_CONFIG.roundVarieties[roundIndex] ?? characters.length);
+      const varieties = type === 'missingName' || type === 'missingPicture' ? 5
+        : Math.min(count, GAME_CONFIG.roundVarieties[roundIndex] ?? characters.length);
       // 나누어떨어지지 않을 때 추가 한 장을 받을 캐릭터도 무작위로 정한다.
       const pool = shuffle([target, ...shuffle(others).slice(0, varieties - 1)]);
       let points;
@@ -1495,9 +1560,8 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'card';
-      const correct = choice === question.target;
-      button.addEventListener('click', event => selectCard(correct, event.detail === 0, button, choice));
-      if (question.type === 'chooseName') {
+      button.addEventListener('click', event => selectCard(event.detail === 0, button, choice));
+      if (question.type === 'chooseName' || question.type === 'missingName') {
         button.classList.add('word');
         const label = document.createElement('span');
         label.textContent = choice.name;
@@ -1543,7 +1607,8 @@
 
     function cropBounds(image, [x, y]) {
       const { naturalWidth: width, naturalHeight: height } = image;
-      const size = Math.round(Math.min(width, height) * (GAME_CONFIG.hintSizes[roundIndex] ?? 0.25));
+      const fraction = GAME_CONFIG.hintSizes[roundIndex] ?? 0.25;
+      const size = Math.round(Math.min(width, height) * (types[roundIndex] === 'pieces' ? Math.min(.35, fraction) : fraction));
       const left = Math.max(0, Math.min(width - size, Math.round(width * x - size / 2)));
       const top = Math.max(0, Math.min(height - size, Math.round(height * y - size / 2)));
       return { left, top, size };
@@ -1559,19 +1624,71 @@
       return hint;
     }
 
-    function makeQuestion(target, hintPoint) {
-      if (!target) {
-        return { type: 'text', target: '정답', label: '글자 찾기', prompt: '힌트와 같은 글자를 선택하세요.', hint: '정답' };
+    function randomTypes(rounds) {
+      const available = GAME_CONFIG.questionTypes.filter(type => {
+        if (type === 'missingName' || type === 'missingPicture') return characters.length === 5;
+        if (type === 'sequence') return characters.length >= 3 && characters.length <= 5;
+        return true;
+      });
+      if (!available.length) return Array(rounds).fill('picture');
+      const plan = [];
+      while (plan.length < rounds) plan.push(...shuffle([...available]));
+      return plan.slice(0, rounds);
+    }
+
+    function makeSequence(first) {
+      const order = [first];
+      const length = Math.min(GAME_CONFIG.sequenceLengths[roundIndex], characters.length * 2);
+      while (order.length < length) {
+        const candidates = characters.filter(friend => friend !== order.at(-1) &&
+          order.filter(item => item === friend).length < 2);
+        order.push(pick(candidates));
       }
-      const type = GAME_CONFIG.questionTypes[roundIndex];
+      return order;
+    }
+
+    function groupHint(members, namesOnly) {
+      if (namesOnly) return members.map(friend => friend.name);
+      const sheet = document.createElement('canvas');
+      sheet.width = sheet.height = 480;
+      const ctx = sheet.getContext('2d');
+      ctx.fillStyle = '#f1ebff';
+      ctx.fillRect(0, 0, 480, 480);
+      members.forEach((friend, i) => {
+        ctx.drawImage(drawPortrait(friend.image, 234), (i % 2) * 246, Math.floor(i / 2) * 246);
+      });
+      sheet.setAttribute('role', 'img');
+      sheet.setAttribute('aria-label', '네 친구의 얼굴');
+      return sheet;
+    }
+
+    function makeQuestion(target, original) {
+      const hintPoint = original?.hintPoint;
+      if (!target) {
+        return { type: 'text', target: '정답', prompt: '힌트와 같은 글자를 선택하세요.', hint: '정답' };
+      }
+      const type = types[roundIndex];
+      const restored = original?.members?.map(findFriend);
+      if (type === 'sequence' && characters.length >= 3 && characters.length <= 5) {
+        const members = restored?.every(Boolean) ? restored : makeSequence(target);
+        return { target, type, members, prompt: '친구 ' + members.length + '명을 나온 순서대로 눌러요.',
+          hint: members.map(c => drawPortrait(c.image)) };
+      }
+      if ((type === 'missingName' || type === 'missingPicture') && characters.length === 5) {
+        const members = restored?.every(Boolean) ? restored : shuffle(characters.filter(c => c !== target));
+        const namesOnly = type === 'missingPicture';
+        return { target, type, members, hint: groupHint(members, namesOnly), prompt: namesOnly
+          ? '토포키즈 다섯 친구 중 이름이 나오지 않은 친구의 얼굴을 골라요.'
+          : '토포키즈 다섯 친구 중 그림에 없는 친구의 이름을 골라요.' };
+      }
       if (type === 'findByName') {
-        return { target, type, label: '이름 보고 찾기', prompt: '이름을 보고 알맞은 캐릭터를 선택하세요.', hint: target.name };
+        return { target, type, prompt: '이름을 보고 알맞은 캐릭터를 선택하세요.', hint: target.name };
       }
       if (type === 'chooseName') {
         const hint = drawPortrait(target.image);
         hint.setAttribute('role', 'img');
         hint.setAttribute('aria-label', '캐릭터');
-        return { target, type, label: '이름 맞히기', prompt: '그림을 보고 캐릭터의 이름을 선택하세요.', hint };
+        return { target, type, prompt: '그림을 보고 캐릭터의 이름을 선택하세요.', hint };
       }
       if (type === 'pieces' && characters.every(c => c.centers.length)) {
         // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
@@ -1584,19 +1701,19 @@
           });
           if (answerPoints.length) {
             return { target, type, hint: crop(target.image, point), hintPoint: point, answerPoints,
-              label: '조각 찾기', prompt: '같은 캐릭터의 다른 조각을 선택하세요.' };
+              prompt: '같은 캐릭터의 다른 조각을 선택하세요.' };
           }
         }
       }
       const point = hintPoint ?? pick(target.centers) ?? [0.5, 0.5];
       return { target, type: 'picture', hint: crop(target.image, point), hintPoint: point,
-        label: '그림 찾기', prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
+        prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
     }
 
     let layout;
     function checkpoint(phase, until, friendIndex) {
       // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
-      const snapshot = { visitKey, phase, until, friendIndex, roundIndex, elapsedMs, layout,
+      const snapshot = { visitKey, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
         targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
@@ -1608,29 +1725,36 @@
     const findFriend = name => characters.find(c => c.name === name);
     function prepareRound(moveFocus, saved) {
       const original = saved?.layout;
-      question = makeQuestion(targets[roundIndex], original?.hintPoint);
+      question = makeQuestion(targets[roundIndex], original);
+      types[roundIndex] = question.type;
+      question.label = TYPE_LABELS[question.type];
+      const sequence = question.type === 'sequence';
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
       get('preview-round').textContent = '라운드 ' + progress;
       get('round-title').textContent = progress + ' · ' + question.label;
       get('preview-art').replaceChildren();
       game.hidden = true;
       // 설명 단계에서 모든 보기를 그려 두고 힌트가 끝나면 함께 공개한다.
-      const count = GAME_CONFIG.roundCardCounts[roundIndex];
-      const columns = question.type === 'chooseName' ? 3 : Math.round(Math.sqrt(count));
+      const count = sequence ? characters.length : GAME_CONFIG.roundCardCounts[roundIndex];
+      const columns = sequence ? 3 : Math.round(Math.sqrt(count));
+      cards.classList.toggle('sequence', sequence);
+      cards.classList.toggle('dense', columns >= 4);
+      get('sequence-progress').hidden = !sequence;
       cards.style.setProperty('--columns', columns);
       cards.style.setProperty('--rows', Math.ceil(count / columns));
       const deck = original?.deck.length === count && original.type === question.type &&
         original.deck.every(c => question.type === 'text' || findFriend(c.name))
         ? original.deck.map(({ name, point }) => ({ choice: findFriend(name) ?? name, point }))
         : makeDeck(question, count);
-      layout = { type: question.type, hintPoint: question.hintPoint,
+      layout = { type: question.type, hintPoint: question.hintPoint, members: question.members?.map(c => c.name),
+        entered: sequence && original?.type === 'sequence' ? original.entered : 0,
         deck: deck.map(({ choice, point }) => ({ name: choice.name ?? choice, point })) };
       cards.replaceChildren(...deck.map(makeCard));
       roundPreview.hidden = false;
       roundHint.hidden = true;
       roundGuide.hidden = false;
       get('preview-title').textContent = question.label;
-      get('instructions').textContent = question.prompt;
+      get('instructions').textContent = question.prompt + (sequence ? ' 같은 친구가 두 번 나올 수 있어요.' : '');
       if (saved?.phase === 'hint') return showRoundPreview(moveFocus, saved.until);
       if (saved?.phase === 'cards') return showRound(moveFocus, saved.until);
       checkpoint('guide');
@@ -1648,8 +1772,31 @@
       roundGuide.hidden = true;
       roundHint.hidden = false;
       get('preview-title').textContent = question.prompt;
-      get('preview-art').classList.toggle('name', question.type === 'findByName');
-      get('preview-art').replaceChildren(question.hint);
+      const art = get('preview-art');
+      const sequence = question.type === 'sequence';
+      const names = question.type === 'missingPicture';
+      art.classList.toggle('name', question.type === 'findByName');
+      art.classList.toggle('group', names || question.type === 'missingName');
+      art.classList.toggle('names', names);
+      const step = get('hint-step');
+      step.hidden = !sequence;
+      let visible = -1;
+      function reveal(remaining) {
+        const length = question.members.length;
+        const passed = Math.max(0, 1 - remaining / (GAME_CONFIG.previewSeconds * 1000));
+        const index = Math.min(length - 1, Math.floor(length * passed));
+        if (index === visible) return;
+        visible = index;
+        step.textContent = (index + 1) + ' / ' + length;
+        art.replaceChildren(question.hint[index]);
+      }
+      if (sequence) reveal(left);
+      else if (names) art.replaceChildren(...question.hint.map(name => {
+        const tag = document.createElement('span');
+        tag.textContent = name;
+        return tag;
+      }));
+      else art.replaceChildren(question.hint);
       const countdown = get('preview-countdown');
       countdown.textContent = String(Math.ceil(left / 1000));
       if (moveFocus) get('preview-title').focus();
@@ -1661,6 +1808,7 @@
           showRound(moveFocus);
           return;
         }
+        if (sequence) reveal(remaining);
         const seconds = String(Math.ceil(remaining / 1000));
         if (countdown.textContent !== seconds) countdown.textContent = seconds;
         frame = requestAnimationFrame(tickPreview);
@@ -1668,8 +1816,26 @@
       frame = requestAnimationFrame(tickPreview);
     }
 
+    function renderSequence() {
+      const box = get('sequence-progress');
+      box.replaceChildren(...question.members.map((friend, index) => {
+        const slot = document.createElement('span');
+        if (index < layout.entered) {
+          slot.className = 'done';
+          slot.append(drawPortrait(friend.image, 96));
+          slot.setAttribute('aria-label', (index + 1) + '번째 정답');
+        } else {
+          slot.textContent = index + 1;
+          if (index === layout.entered) slot.className = 'next';
+        }
+        return slot;
+      }));
+    }
+
     function showRound(moveFocus, until = Date.now() + ROUND_MS) {
       cards.inert = false;
+      roundEndsAt = until;
+      if (question.type === 'sequence') renderSequence();
       const left = Math.min(ROUND_MS, until - Date.now());
       if (left > 0) checkpoint('cards', until);
       updateTimer(Math.max(0, left));
@@ -1691,16 +1857,27 @@
       frame = requestAnimationFrame(wait);
     }
 
-    function selectCard(correct, moveFocus, button, choice) {
+    function selectCard(moveFocus, button, choice) {
       if (game.hidden || cards.inert || !cards.contains(button)) return;
       const now = performance.now();
       if (now >= deadline) {
         finish('timeout', deadline);
         return;
       }
-      if (!correct) {
+      const sequence = question.type === 'sequence';
+      const expected = sequence ? question.members[layout.entered] : question.target;
+      if (choice !== expected) {
         finish('wrong', now, { name: choice.name ?? choice, image: button.querySelector('canvas')?.toDataURL() });
         return;
+      }
+      if (sequence) {
+        layout.entered++;
+        renderSequence();
+        if (layout.entered < question.members.length) {
+          checkpoint('cards', roundEndsAt);
+          navigator.vibrate?.(15);
+          return;
+        }
       }
       cancelAnimationFrame(frame);
       cards.inert = true;
@@ -1720,14 +1897,21 @@
     }
 
     function finish(reason, now, selected) {
-      const outcome = { reason, round: roundIndex + 1, elapsedMs: elapsedMs + now - roundStartedAt };
+      const outcome = { reason, round: roundIndex + 1, elapsedMs: elapsedMs + now - roundStartedAt,
+        types: types.slice(0, roundIndex + 1) };
       if (visitKey) outcome.visitKey = visitKey;
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
       else {
         // 무작위로 뽑은 힌트와 선택한 조각을 그대로 복원한다.
-        const hint = typeof question.hint === 'string'
-          ? { name: question.hint }
-          : { image: question.hint.toDataURL() };
+        const sequence = question.type === 'sequence';
+        const hint = sequence ? { path: layout.members }
+          : question.type === 'missingPicture' ? { names: layout.members }
+          : typeof question.hint === 'string' ? { name: question.hint } : { image: question.hint.toDataURL() };
+        if (sequence) {
+          const path = layout.members.slice(0, layout.entered);
+          if (selected) path.push(selected.name);
+          selected = path.length ? { path } : undefined;
+        }
         outcome.mistake = { prompt: question.prompt, hint, selected };
       }
       try {
@@ -1805,6 +1989,15 @@
     function showReviewItem(id, item, fallback) {
       const box = get(id);
       box.textContent = item?.name || fallback;
+      box.classList.toggle('path', !!(item?.path || item?.names));
+      if (item?.path || item?.names) {
+        box.replaceChildren(...(item.path ?? item.names).map((name, i) => {
+          const tag = document.createElement('span');
+          tag.textContent = (item.path ? (i + 1) + '.' : '') + name;
+          return tag;
+        }));
+        return;
+      }
       if (typeof item?.image !== 'string' || !item.image.startsWith('data:image/png;base64,')) return;
       const img = new Image();
       img.alt = item.name || '제시된 그림';
@@ -1928,10 +2121,13 @@
       intro.hidden = true;
       if (saved) {
         visitKey = saved.visitKey;
+        // 이전 버전의 진행 기록에는 고정 순서만 있었다.
+        types = saved.types ?? ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'];
         targets = characters.length >= 2 ? saved.targets.map(findFriend) : saved.targets.map(() => null);
         if (!['ready', 'meet'].includes(saved.phase)) return prepareRound(false, saved);
       } else {
         const rounds = GAME_CONFIG.roundCardCounts.length;
+        types = randomTypes(rounds);
         const pool = characters.length >= 2 ? [...characters] : [];
         while (pool.length < rounds) pool.push(null);
         targets = shuffle(pool).slice(0, rounds);
@@ -2071,6 +2267,9 @@
       const password = get('admin-password');
       const desk = get('admin');
       const state = { page: 1, query: '', filter: 'all' };
+      for (const [type, label] of Object.entries(TYPE_LABELS)) {
+        get('lost-filter').append(new Option('탈락 · ' + label, 'lost:' + type));
+      }
       const labels = { unused: '미사용', expired: '만료', pending: '진행 중', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
       const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
@@ -2374,6 +2573,9 @@
           }
           const resultLabel = ['wrong','timeout'].includes(row.result) ? row.round_no + 'R ' + status : status;
           cells[6].append(el('span', resultLabel, 'tag ' + row.result));
+          if (['wrong', 'timeout'].includes(row.result)) {
+            cells[6].append(el('small', TYPE_LABELS[row.failed_type] ?? '유형 기록 없음'));
+          }
           const action = cells[8];
           if (row.prize_at) action.append('지급 완료', el('small', stamp(row.prize_at)));
           else if (row.result === 'clear') {
@@ -2428,7 +2630,22 @@
         }));
         if (!rows.length) container.append(el('small', '해당 기간에 시작한 게임이 없습니다.'));
       }
-      function renderReport({ day, plays: p, codes: c, rounds, dates, hours }) {
+      function renderLossTable(id, rows) {
+        const body = get(id);
+        const labels = [...body.closest('table').querySelectorAll('th')].map(node => node.textContent);
+        body.replaceChildren(...rows.map(({ label, shown, wrong, timeout }) => {
+          const total = wrong + timeout;
+          const tr = el('tr');
+          [label, shown, wrong, timeout, total, rate(total, shown)].forEach((value, col) => {
+            const cell = el('td', value);
+            cell.dataset.label = labels[col];
+            tr.append(cell);
+          });
+          tr.lastChild.append(track(total, shown));
+          return tr;
+        }));
+      }
+      function renderReport({ day, plays: p, codes: c, rounds, dates, hours, types = [] }) {
         get('report-title').textContent = (day === 'all' ? '전체 기간' : day) + ' 통계';
         const lost = p.wrong + p.timeout;
         get('metrics').replaceChildren(...[
@@ -2443,21 +2660,15 @@
         }));
         bars('hour-bars', hours);
         bars('day-bars', dates);
-        const labels = [...report.querySelectorAll('th')].map(node => node.textContent);
         let reached = p.finished;
-        get('round-data').replaceChildren(...GAME_CONFIG.roundCardCounts.map((_, i) => {
+        renderLossTable('round-data', GAME_CONFIG.roundCardCounts.map((_, i) => {
           const { wrong, timeout } = rounds.find(r => r.round === i + 1) ?? { wrong: 0, timeout: 0 };
-          const total = wrong + timeout;
-          const tr = el('tr');
-          [i + 1 + 'R', reached, wrong, timeout, total, rate(total, reached)].forEach((value, col) => {
-            const cell = el('td', value);
-            cell.dataset.label = labels[col];
-            tr.append(cell);
-          });
-          tr.lastChild.append(track(total, reached));
-          reached -= total;
-          return tr;
+          const shown = reached;
+          reached -= wrong + timeout;
+          return { label: i + 1 + 'R', shown, wrong, timeout };
         }));
+        get('no-type-data').hidden = types.length > 0;
+        renderLossTable('type-data', types.map(row => ({ ...row, label: TYPE_LABELS[row.type] })));
         measures('play-stats', [
           ['참여 완료', countText(p.finished)], ['상품 미지급', countText(p.due)],
           ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)],

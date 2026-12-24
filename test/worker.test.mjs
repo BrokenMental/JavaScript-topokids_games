@@ -202,6 +202,48 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   assert.equal(all.codes.issued, 6);
 });
 
+test('실제 출제 유형별 집계와 탈락 필터는 이전 기록과 재전송을 구분한다', async t => {
+  const { admin, issue, start, finish, db } = await setup(t);
+  const record = async outcome => {
+    const key = uuid();
+    const ticket = await issue();
+    await start(ticket.code, key);
+    assert.equal((await finish(key, outcome)).status, 200);
+    return key;
+  };
+  const failed = { ...wrong, types: ['missingName', 'picture', 'sequence'] };
+  const key = await record(failed);
+  assert.equal((await finish(key, failed)).status, 200);
+  assert.equal((await finish(key, { ...failed, types: ['picture', 'sequence', 'missingName'] })).status, 409);
+  await record({ ...timeout, types: ['sequence', 'missingPicture'] });
+  await record({ ...success, types: ['findByName', 'chooseName', 'pieces', 'sequence', 'missingPicture'] });
+  await record(wrong);
+  const list = (filter, query) => admin('list', { filter, query });
+  assert.deepEqual((await list('all')).rows.map(r => r.failed_type), [null, null, 'missingPicture', 'sequence']);
+  assert.equal((await list('lost')).total, 3);
+  assert.equal((await list('lost:sequence')).total, 1);
+  assert.equal((await list('lost:sequence', '없는 기록')).total, 0);
+  assert.equal((await list('lost:missingName')).total, 0);
+  assert.equal((await list('lost:unknown')).status, 400);
+  const stats = async day => (await admin('statistics', { day })).types;
+  const rows = await stats('all');
+  assert.equal(rows.reduce((n,r) => n + r.shown, 0), 10);
+  assert.deepEqual(rows.find(r => r.type === 'sequence'), { type: 'sequence', shown: 3, wrong: 1, timeout: 0 });
+  assert.deepEqual(rows.find(r => r.type === 'missingPicture'), { type: 'missingPicture', shown: 2, wrong: 0, timeout: 1 });
+  db.prepare("UPDATE game_visits SET visited_at='2020-01-01 15:00:00' WHERE visit_key=?").run(key);
+  assert.equal((await stats('2020-01-02')).length, 3);
+  assert.deepEqual(await stats('2020-01-01'), []);
+});
+
+test('잘못된 출제 기록을 거부해도 정상 결과를 제출할 수 있다', async t => {
+  const { issue, start, finish } = await setup(t);
+  const key = uuid();
+  await start((await issue()).code, key);
+  for (const types of [[], null, 'abc', ['picture'], ['unknown','text','text'], ['text',null,'sequence']])
+    assert.equal((await finish(key, { ...wrong, types })).status, 400);
+  assert.equal((await finish(key, { ...wrong, types: ['text','text','text'] })).status, 200);
+});
+
 test('세션 쿠키 보호, 로그아웃, 만료와 비밀번호 초기화', async t => {
   const { send, db, login, register } = await setup(t, false);
   const { cookie } = await register();
