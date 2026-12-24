@@ -585,7 +585,7 @@
       padding: 5px;
       box-shadow: 0 5px 0 #2b104933;
     }
-    [data-outcome="clear"] #result-logo { border-color: #ffdf62; }
+    .result-art { display: contents; }
     #result-title {
       font-size: clamp(1.85rem, 8vw, 2.6rem);
       font-weight: 900;
@@ -977,6 +977,64 @@
       #result:has(#review:not([hidden])) .banner, #result #review { padding-block: 3px; }
       #result #review { gap: 2px; }
     }
+    [data-outcome="clear"] #result {
+      overflow-y: auto;
+      --art-height: min(74vw, 100dvh - 476px, 294px);
+    }
+    [data-outcome="clear"] .result-art {
+      position: relative;
+      display: block;
+      width: fit-content;
+      margin: 0 auto 38px;
+    }
+    [data-outcome="clear"] #result #result-logo {
+      margin: 0;
+      height: var(--art-height);
+      max-height: none;
+      border-color: #ffdf62;
+      border-radius: 16%;
+    }
+    [data-outcome="clear"] #result:has(#retry-save:not([hidden])) #result-logo {
+      height: calc(var(--art-height) - 16px);
+    }
+    [data-outcome="clear"] #visit-row:has(#retry-save:not([hidden])) {
+      gap: 4px;
+      font-size: .85rem;
+    }
+    [data-outcome="clear"] #result-title {
+      position: absolute;
+      right: max(-6vw, -24px);
+      bottom: -24px;
+      margin: 0;
+      padding: 0 .8em;
+      min-height: 44px;
+      display: grid;
+      align-items: center;
+      white-space: nowrap;
+      font-size: clamp(1.1rem, 5.4vw, 1.45rem);
+      color: #143978;
+      text-shadow: 0 1px white;
+      background: linear-gradient(#fff494, #ffce39);
+      border: 3px solid white;
+      border-radius: 24px;
+      box-shadow: 0 4px 0 #123885, 0 6px 12px #102e6855;
+    }
+    @media (max-height: 660px) {
+      [data-outcome="clear"] #result { --art-height: min(70vw, 100dvh - 398px, 208px); }
+    }
+    @media (max-height: 560px) {
+      [data-outcome="clear"] #result { --art-height: min(100dvh - 348px, 180px); }
+      [data-outcome="clear"] #result-title { font-size: 1rem; }
+    }
+    @media (max-height: 460px) {
+      [data-outcome="clear"] #result { --art-height: min(27vw, 100dvh - 182px, 170px); }
+      [data-outcome="clear"] #result-title { right: -10px; font-size: .92rem; }
+      [data-outcome="clear"] #round-summary { line-height: 1.35; }
+    }
+    @media (max-height: 440px) and (max-width: 459px) {
+      [data-outcome="clear"] .result-art { grid-row: 1 / 3; margin-inline: 4px 16px; }
+      [data-outcome="clear"] #result { --art-height: 31vw; }
+    }
   </style>
 </head>
 <body>
@@ -1187,8 +1245,10 @@
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
       <div class="banner">
-        <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
-        <h2 id="result-title" tabindex="-1"></h2>
+        <div class="result-art">
+          <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
+          <h2 id="result-title" tabindex="-1"></h2>
+        </div>
         <p id="round-summary">
           모든 문제를 맞혔어요! 축하해요!
           <strong>플레이 해주셔서 감사해요! 상품을 받아가세요!</strong>
@@ -1219,7 +1279,7 @@
           <rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="5"/>
           <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/>
         </svg>
-        토포키즈 인스타그램 ↗
+        인스타그램 방문하기
       </a>
     </section>
     <p id="message" role="status" hidden></p>
