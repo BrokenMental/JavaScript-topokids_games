@@ -187,6 +187,26 @@ async function start(db, body, network) {
   return reply(409);
 }
 
+// 입장 시각은 코드 사용 집계에 남긴다. 이전 버전의 완료 기록만 입장 시각으로 집계한다.
+const playStart = 'coalesce(v.started_at, CASE WHEN v.finished_at IS NOT NULL THEN v.visited_at END)';
+// 오프라인 중에 누른 경우 서버 수신 시각에서 경과 초를 빼되 입장보다 앞서지 않게 한다.
+const readyTime = "datetime(max(unixepoch(visited_at), unixepoch('now') - ?), 'unixepoch')";
+
+async function ready(db, { key, readyAge = 0 }) {
+  const row = await db.prepare(`
+    UPDATE game_visits SET started_at = ${readyTime}
+    WHERE visit_key = ? AND result = 'pending' AND started_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = game_visits.visit_no)
+    RETURNING visit_no
+  `).bind(readyAge, key).first();
+  // 새로고침이나 응답 유실로 다시 받아도 최초 시각은 바꾸지 않는다.
+  if (row) return row;
+  return db.prepare(`SELECT visit_no FROM game_visits v
+    WHERE visit_key = ? AND started_at IS NOT NULL AND result = 'pending'
+      AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = v.visit_no)
+  `).bind(key).first();
+}
+
 const questionTypes = ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture', 'text'];
 const failedType = "CASE WHEN v.result IN ('wrong','timeout') THEN json_extract(v.question_types, '$[#-1]') END";
 
@@ -200,14 +220,15 @@ function validResult({ reason, round, elapsedMs, types }) {
     && (reason !== 'timeout' || elapsedMs >= 5000);
 }
 
-async function finish(db, { key, reason, round, elapsedMs, types }) {
+async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
   const history = types ? JSON.stringify(types) : null;
   const row = await db.prepare(`
-    UPDATE game_visits SET result = ?, round_no = ?, elapsed_ms = ?, question_types = ?, finished_at = CURRENT_TIMESTAMP
+    UPDATE game_visits SET result = ?, round_no = ?, elapsed_ms = ?, question_types = ?, finished_at = CURRENT_TIMESTAMP,
+      started_at = coalesce(started_at, ${readyTime})
     WHERE visit_key = ? AND result = 'pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = game_visits.visit_no)
     RETURNING visit_no
-  `).bind(reason, round, elapsedMs, history, key).first();
+  `).bind(reason, round, elapsedMs, history, readyAge ?? null, key).first();
   if (row) return row;
   return db.prepare(`
     SELECT visit_no FROM game_visits
@@ -273,7 +294,8 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
   const filters = {
     all: '1', unused: `v.result = 'unused' AND ${usableCode}`,
     expired: expiredCode,
-    pending: "v.result = 'pending' AND c.visit_no IS NULL",
+    preparing: "v.result = 'pending' AND v.started_at IS NULL AND c.visit_no IS NULL",
+    pending: "v.result = 'pending' AND v.started_at IS NOT NULL AND c.visit_no IS NULL",
     clear: "v.result = 'clear'", lost: "v.result IN ('wrong','timeout')",
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
     retry: 'v.retry_of IS NOT NULL', direct: 'v.code IS NULL'
@@ -298,8 +320,8 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
       FROM game_visits v`),
     db.prepare(`SELECT v.visit_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
-        ${failedType} AS failed_type,
-        CASE WHEN ${filters.expired} THEN 'expired' ELSE v.result END AS result,
+        ${playStart} AS started_at, ${failedType} AS failed_type,
+        CASE WHEN ${filters.expired} THEN 'expired' WHEN ${filters.preparing} THEN 'preparing' ELSE v.result END AS result,
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
         v.elapsed_ms, v.finished_at, v.network, v.retry_of, v.prize_at, c.visit_no AS replaced_by
@@ -327,11 +349,11 @@ async function statistics(db, { day = 'today' }) {
     || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) return reply(400);
 
   function group(fields, suffix = '', codes = false, join = '') {
-    const column = codes ? 'issued_at' : 'visited_at';
+    const column = codes ? 'issued_at' : playStart;
     const scope = day === 'all' ? '' : `AND ${column} >= datetime(?1,'-9 hours')
       AND ${column} < datetime(?1,'+15 hours')`;
     const q = db.prepare(`SELECT ${fields} FROM game_visits v ${join}
-      WHERE ${codes ? 'code' : 'visited_at'} IS NOT NULL ${scope} ${suffix}`);
+      WHERE ${codes ? 'code' : playStart} IS NOT NULL ${scope} ${suffix}`);
     return day === 'all' ? q : q.bind(day);
   }
   const [plays, codes, rounds, dates, hours, types] = await db.batch([
@@ -354,8 +376,8 @@ async function statistics(db, { day = 'today' }) {
     group(`round_no AS round, count(*) FILTER (WHERE result='wrong') AS wrong,
       count(*) FILTER (WHERE result='timeout') AS timeout`,
       "AND result IN ('wrong','timeout') GROUP BY round_no ORDER BY round_no"),
-    group("date(visited_at, '+9 hours') AS day, count(*) AS n", 'GROUP BY day ORDER BY day DESC'),
-    group("strftime('%H',visited_at,'+9 hours') AS hour, count(*) AS n", 'GROUP BY hour ORDER BY hour'),
+    group(`date(${playStart}, '+9 hours') AS day, count(*) AS n`, 'GROUP BY day ORDER BY day DESC'),
+    group(`strftime('%H',${playStart},'+9 hours') AS hour, count(*) AS n`, 'GROUP BY hour ORDER BY hour'),
     // 마지막 문제에서만 탈락한다. 같은 판의 앞선 문제는 출제 횟수에만 더한다.
     group(`q.value AS type, count(*) AS shown,
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='wrong') AS wrong,
@@ -417,7 +439,7 @@ async function handle(request, env) {
         'Referrer-Policy': 'no-referrer'
       } });
     }
-  } else if (!['/api/visit', '/api/start', '/api/result'].includes(route)) return reply(404);
+  } else if (!['/api/visit', '/api/start', '/api/ready', '/api/result'].includes(route)) return reply(404);
 
   if (request.method !== 'POST') return reply(405);
   if (request.headers.get('Origin') !== url.origin) return reply(403);
@@ -427,6 +449,11 @@ async function handle(request, env) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400);
   if (route === '/admin') return handleAdmin(request, env, body);
   if (route !== '/api/visit' && (typeof body.key !== 'string' || !keyPattern.test(body.key))) return reply(400);
+  if (body.readyAge !== undefined && (!Number.isSafeInteger(body.readyAge) || body.readyAge < 0)) return reply(400);
+  if (route === '/api/ready') {
+    const row = await ready(env.DB, body);
+    return row ? reply(200, { visitNo: row.visit_no }) : reply(409);
+  }
   if (route === '/api/result') {
     if (!validResult(body)) return reply(400);
     const row = await finish(env.DB, body);

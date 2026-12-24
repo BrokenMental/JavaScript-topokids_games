@@ -59,6 +59,8 @@
     #portrait { margin: 12px auto 4px; }
     #portrait canvas { display: block; width: min(61vw, 36dvh, 254px); margin: auto; }
     #meet-name { font-size: clamp(1.55rem, 5dvh, 2.3rem); font-weight: 900; }
+    #meet-tip { margin-top: 6px; color: #426057; font-size: .93rem; letter-spacing: -.025em; }
+    #meet-tip strong { color: #146556; background: linear-gradient(transparent 62%, #c5f3de 62%); }
     #meet-nav {
       display: grid; grid-template-columns: 2fr 3fr; gap: 12px;
       margin: clamp(12px, 3dvh, 24px) auto 0; max-width: 320px;
@@ -104,6 +106,7 @@
     @media (max-height: 480px) {
       #meet-step { font-size: .8rem; padding-block: 3px; }
       #meet-name { font-size: 1.22rem; }
+      #meet-tip { font-size: .8rem; margin-top: 2px; }
       #meet-nav { margin-top: 8px; }
       #meet-nav button { min-height: 44px; }
       #ready-panel h2 { font-size: 1.05rem; }
@@ -176,15 +179,15 @@
       line-height: 1.4;
     }
     .rule svg { width: clamp(28px, 9vw, 38px); flex-shrink: 0; }
-    .rule small { display: block; font-size: .92em; color: #704722; }
+    .rule small { display: block; font-size: .88em; color: #775632; font-weight: 550; }
     #round-rule { color: #b63d21; font-size: 1.25em; font-weight: 900; }
     #cast-rule {
       margin-top: clamp(10px, 2dvh, 18px);
       display: flex;
       align-items: center;
       gap: 8px;
-      color: #346357;
-      font-weight: 650;
+      color: #226553; letter-spacing: -.03em;
+      font-weight: 750; word-break: keep-all;
     }
     #cast-rule::before, #cast-rule::after {
       content: "";
@@ -327,36 +330,48 @@
     #round-preview { text-align: center; }
     #preview-round { color: var(--purple); font-weight: 700; }
     #round-preview:has(#round-guide:not([hidden])) {
-      padding-block: 26px;
-      background: linear-gradient(white 52%, #f9f6ff);
+      padding-block: clamp(20px, 4.2dvh, 34px);
+      border: 2px solid #352957;
+      box-shadow: 0 6px #d6c9fc, 0 8px #352957, 0 18px 32px #48327f14;
+      background: linear-gradient(180deg, #f6f2ff, white 48%);
     }
     #round-preview:has(#round-guide:not([hidden])) #preview-round {
       display: inline-block;
-      padding: 5px 14px;
+      padding: 6px 16px;
       border-radius: 20px;
-      background: #efe9ff;
-      font-size: .92rem;
+      background: #573aa1; color: white;
+      font-size: .86rem; font-weight: 800; font-variant-numeric: tabular-nums;
     }
     #round-preview:has(#round-guide:not([hidden])) #preview-title {
-      margin: 12px 0 10px;
-      font-size: clamp(1.45rem, 6vw, 1.85rem);
+      margin: 16px 0 8px;
+      font-size: clamp(1.65rem, 7vw, 2.05rem); letter-spacing: -.055em; font-weight: 900;
     }
     #instructions {
-      line-height: 1.65;
-      font-size: clamp(.93rem, 4vw, 1.07rem);
+      line-height: 1.55; color: #453e59; font-weight: 600;
+      font-size: clamp(.98rem, 4.2vw, 1.12rem); letter-spacing: -.025em;
       text-wrap: balance;
       word-break: keep-all;
     }
+    #round-tip {
+      margin: 12px auto 0; font-size: clamp(.82rem, 3.65vw, .94rem); color: #664814;
+      line-height: 1.55; word-break: keep-all; text-wrap: balance; letter-spacing: -.025em;
+    }
+    #round-tip strong {
+      color: #724709; font-weight: 800;
+      background: linear-gradient(transparent 59%, #ffe9a1 59%);
+    }
     #round-timing {
-      margin: 20px auto;
-      padding: 12px;
+      display: grid; grid-template-columns: 1fr 1fr; align-items: center;
+      margin: clamp(16px, 3dvh, 24px) auto;
+      padding-block: 13px;
       max-width: 284px;
       border-radius: 14px;
-      background: #efe9ff;
-      color: var(--purple);
-      font-weight: 650;
+      background: #f5f2ff; color: #655c79; border: 1px solid #e5dff6;
+      font-size: .85rem; font-weight: 650; letter-spacing: -.025em;
     }
-    #round-timing strong { font-weight: 850; }
+    #round-timing span { display: flex; align-items: center; justify-content: center; gap: 7px; }
+    #round-timing span + span { border-left: 1px solid #d4c8f0; }
+    #round-timing strong { color: var(--purple); font-size: 1.24rem; line-height: 1.15; font-weight: 900; }
     #begin-round { margin: auto; }
 
     #preview-title {
@@ -659,7 +674,11 @@
       #intro-logo { height: clamp(58px, 27dvh, 110px); margin: 0; }
       #intro-title { margin: 0; font-size: 1.6rem; }
       #round-preview, #round-preview:has(#round-guide:not([hidden])) { padding-block: 12px; }
-      #round-timing { margin-block: 10px; padding: 8px; }
+      #round-preview:has(#round-guide:not([hidden])) #preview-title { font-size: 1.25rem; margin: 6px 0; }
+      #round-preview:has(#round-guide:not([hidden])) #preview-round { padding-block: 3px; }
+      #round-timing { margin-block: 8px; padding-block: 6px; }
+      #instructions { font-size: .9rem; line-height: 1.35; }
+      #round-tip { margin-top: 5px; line-height: 1.3; font-size: .8rem; }
       #preview-title { font-size: 1.05rem; margin: 6px 0 10px; }
       #preview-art { width: min(32dvh, 120px); margin-bottom: 8px; }
       #game { padding: 8px; }
@@ -726,13 +745,18 @@
     dialog::backdrop { background: #0b1727ac; }
     dialog h2 { font-size: 1.3rem; margin-bottom: 6px; }
     dialog p, dialog small { font-size: .86rem; line-height: 1.5; word-break: keep-all; }
+    #code-form { text-align: center; }
+    #code-form h2 { font-size: 1.55rem; font-weight: 900; letter-spacing: -.05em; }
+    #code-form p { color: #426057; letter-spacing: -.02em; text-wrap: balance; }
+    #code-form p strong { color: #146556; }
+    #code-form small { display: block; padding: 9px 10px; border-radius: 10px; background: #eff9f5; color: #305c50; text-wrap: balance; }
     #entry-code {
       display: block; width: 100%; padding: 12px 0 12px .28em; text-align: center;
       margin: 16px auto 10px; font: 800 1.85rem system-ui; letter-spacing: .28em;
       color: #173f3a; border: 2px solid #54ae93; border-radius: 14px;
     }
     #entry-code::placeholder { color: #c1cdc9; }
-    #entry-error { min-height: 26px; color: #a5273e; margin-block: 6px; }
+    #code-form #entry-error { color: #a5273e; margin-block: 12px; }
     #code-form > div { display: grid; grid-template-columns: 1fr 1.7fr; gap: 8px; }
     #code-form button, #retry-code { place-items: center; }
     #code-form button { background: #eaf3ee; color: #173f3a; border-radius: 12px; min-height: 46px; font-weight: 800; }
@@ -815,7 +839,10 @@
     #report .metrics > div:first-child b { color: #ffdc71; }
     #report .metrics > div:first-child small { color: #daf2ec; }
     #report small { word-break: keep-all; text-wrap: pretty; }
-    #report article > small { margin: 6px 0 12px; }
+    #report article > small { margin: 6px 0 12px; line-height: 1.55; }
+    #report article h2 { display: flex; align-items: center; gap: 8px; }
+    #report article h2::before { content: ''; width: 4px; height: 1em; background: #248670; border-radius: 3px; }
+    #report .rounds h2::before { background: #d77542; }
     #report .measure { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--edge); }
     #report .measure:last-child { border: none; }
     #report .measure span { color: var(--soft); }
@@ -874,6 +901,7 @@
     #ledger-table:not(.unused-only) :is(th,td):nth-child(2) { text-align: left; }
     #ledger-table :is(th,td) { padding-inline: 8px; }
     #admin .tag { display: inline-block; padding: 5px 8px; border-radius: 8px; background: #eef1f2; font-weight: 700; }
+    #admin .preparing { background: #f0ebff; color: #583e9d; }
     #admin .pending { background: #fff5d3; color: #744b14; }
     #admin .expired { background: #f1ecf2; color: #72516e; }
     #admin .clear { background: #e0f0ff; color: #194d9a; }
@@ -1015,7 +1043,7 @@
           <select id="filter" aria-label="상태 필터">
             <option value="all">전체 상태</option><option value="unused">미사용</option>
             <option value="expired">만료</option>
-            <option value="pending">진행 중</option><option value="clear">클리어</option>
+            <option value="preparing">준비 중</option><option value="pending">진행 중</option><option value="clear">클리어</option>
             <option value="lost">탈락</option><option value="due">지급 대기</option>
             <option value="paid">지급 완료</option><option value="retry">재도전</option>
             <option value="direct">코드 없이 입장</option>
@@ -1052,13 +1080,13 @@
         <div class="report-grid">
           <article><h2>시간대별 참여</h2><small>시작 기록이 있는 시간대만 표시합니다.</small><div class="bars" id="hour-bars"></div></article>
           <article><h2>날짜별 참여</h2><small>시작 기록이 있는 날짜를 최신순으로 표시합니다.</small><div class="bars" id="day-bars"></div></article>
-          <article class="rounds"><h2>라운드별 탈락</h2><small>결과가 저장된 게임 중 해당 라운드에 도달한 건을 기준으로 계산합니다.</small>
+          <article class="rounds"><h2>라운드별 탈락</h2><small>탈락률은 해당 라운드에 도달한 완료 게임을 기준으로 계산합니다.</small>
             <table aria-label="라운드별 탈락 통계">
               <thead><tr><th>라운드</th><th>도달</th><th>오답</th><th>시간 초과</th><th>탈락 합계</th><th>탈락률</th></tr></thead>
               <tbody id="round-data"></tbody>
             </table>
           </article>
-          <article class="rounds"><h2>문제 유형별 탈락</h2><small>유형을 기록한 완료 게임만 집계합니다. 탈락률은 해당 유형이 나온 횟수를 기준으로 계산합니다.</small>
+          <article class="rounds"><h2>문제 유형별 탈락</h2><small>유형이 기록된 완료 게임 기준 · 탈락률은 탈락 횟수를 출제 횟수로 나눈 값입니다.</small>
             <table aria-label="문제 유형별 탈락 통계">
               <thead><tr><th>문제 유형</th><th>출제</th><th>오답</th><th>시간 초과</th><th>탈락 합계</th><th>탈락률</th></tr></thead>
               <tbody id="type-data"></tbody>
@@ -1099,7 +1127,7 @@
             <small>순서 문제는 차례대로 모두 눌러요!</small>
           </span>
         </p>
-        <p id="cast-rule" hidden>친구들의 이름을 기억해 두세요!</p>
+        <p id="cast-rule" hidden>문제에는 아래 그림만 나와요</p>
         <div id="friends" hidden></div>
       </div>
       <button type="button" id="qr-open" aria-label="게임 접속 QR 열기" aria-haspopup="dialog">QR</button>
@@ -1109,6 +1137,7 @@
       <div id="meet-friend">
         <div id="portrait"></div>
         <p id="meet-name" aria-live="polite"></p>
+        <p id="meet-tip">문제에는 <strong>여기서 본 그림</strong>만 나와요.</p>
       </div>
       <div id="ready-panel" hidden>
         <button id="strip-toggle" type="button" aria-label="일시 정지" aria-controls="friend-strip"></button>
@@ -1127,7 +1156,11 @@
       <h2 id="preview-title" tabindex="-1"></h2>
       <div id="round-guide" hidden>
         <p id="instructions"></p>
-        <p id="round-timing">힌트 확인 후 문제 진행 <strong id="choice-duration"></strong></p>
+        <p id="round-tip"><strong id="repeat-rule"></strong> <span id="answer-rule"></span></p>
+        <p id="round-timing">
+          <span>힌트 보기 <strong id="hint-duration"></strong></span>
+          <span>정답 선택 <strong id="choice-duration"></strong></span>
+        </p>
         <button type="button" class="action key" id="begin-round">
           <span>문제 시작
             <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
@@ -1215,9 +1248,9 @@
   <dialog id="code-dialog" aria-labelledby="code-heading">
     <form id="code-form">
       <h2 id="code-heading">참가 코드 입력</h2>
-      <p>발급 후 5분 안에 숫자 4자리를 입력하고 게임을 시작하세요.</p>
+      <p>발급 후 <strong>5분 안에</strong> 숫자 4자리를 입력하세요.</p>
       <input id="entry-code" type="text" aria-label="참가 코드 4자리" inputmode="numeric" maxlength="4" autocomplete="off" autofocus placeholder="0000">
-      <small>시작하면 코드가 사용됩니다. 새로고침해도 제한 시간은 계속 흐릅니다.</small>
+      <small>입장하면 코드가 사용됩니다.<br>새로고침해도 제한 시간은 계속 흐릅니다.</small>
       <p id="entry-error" role="status"></p>
       <div><button type="button" id="cancel-code">취소</button><button type="submit" id="confirm-code">게임 시작</button></div>
     </form>
@@ -1456,8 +1489,29 @@
     };
 
     const retryDelays = [3, 5, 10];
+    let readyAt;
+    let readySync;
+    const readyAge = at => at ? Math.max(0, Math.floor((Date.now() - at) / 1000)) : undefined;
+    async function recordReady() {
+      const sync = readySync;
+      if (!sync || sync.sending) return;
+      clearTimeout(sync.timer);
+      sync.sending = true;
+      const response = await postData('/api/ready', { key: visitKey, readyAge: readyAge(readyAt) });
+      if (readySync !== sync) return;
+      sync.sending = false;
+      if (!response.error || response.error < 500) {
+        readySync = null;
+        return;
+      }
+      const delay = retryDelays[sync.attempt++];
+      if (delay) sync.timer = setTimeout(recordReady, delay * 1000);
+    }
+    window.addEventListener('online', recordReady);
     let resultSync;
     function stopSync() {
+      clearTimeout(readySync?.timer);
+      readySync = null;
       clearTimeout(resultSync?.timer);
       resultSync = null;
       get('retry-save').hidden = true;
@@ -1473,7 +1527,7 @@
       number.textContent = sync.attempt ? '다시 저장 중…' : '저장 중…';
       const { visitKey: key, reason, round, elapsedMs } = value;
       const { visitNo, error } = await postData('/api/result', {
-        key, reason, round, elapsedMs: Math.round(elapsedMs), types: value.types
+        key, reason, round, elapsedMs: Math.round(elapsedMs), types: value.types, readyAge: readyAge(value.readyAt)
       });
       if (resultSync !== sync) return;
       sync.sending = false;
@@ -1774,7 +1828,7 @@
     let layout;
     function checkpoint(phase, until, friendIndex) {
       // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
-      const snapshot = { visitKey, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
+      const snapshot = { visitKey, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
         targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
@@ -1815,7 +1869,17 @@
       roundHint.hidden = true;
       roundGuide.hidden = false;
       get('preview-title').textContent = question.label;
-      get('instructions').textContent = question.prompt + (sequence ? ' 같은 친구가 두 번 나올 수 있어요.' : '');
+      get('instructions').textContent = question.prompt;
+      const nameCards = ['chooseName', 'missingName'].includes(question.type);
+      const repeated = nameCards ? '같은 이름이' : question.type === 'text' ? '같은 글자가' : '같은 그림이';
+      if (sequence) {
+        const mayRepeat = question.members.length > 2;
+        get('repeat-rule').textContent = mayRepeat ? '같은 친구가 두 번' : '두 친구를 한 번씩';
+        get('answer-rule').textContent = mayRepeat ? '나올 수 있어요.' : '눌러요.';
+      } else {
+        get('repeat-rule').textContent = repeated + ' 여러 장';
+        get('answer-rule').textContent = '나와도 하나만 골라요.';
+      }
       if (saved?.phase === 'hint') return showRoundPreview(moveFocus, saved.until);
       if (saved?.phase === 'cards') return showRound(moveFocus, saved.until);
       checkpoint('guide');
@@ -1960,7 +2024,10 @@
     function finish(reason, now, selected) {
       const outcome = { reason, round: roundIndex + 1, elapsedMs: elapsedMs + now - roundStartedAt,
         types: types.slice(0, roundIndex + 1) };
-      if (visitKey) outcome.visitKey = visitKey;
+      if (visitKey) {
+        outcome.visitKey = visitKey;
+        outcome.readyAt = readyAt;
+      }
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
       else {
         // 무작위로 뽑은 힌트와 선택한 조각을 그대로 복원한다.
@@ -2196,13 +2263,21 @@
     }
     get('meet-prev').onclick = () => introduce(friendIndex - 1);
     get('meet-next').onclick = () => introduce(friendIndex + 1);
-    get('ready').onclick = () => {
+    function enterRounds(saved) {
       get('meet').hidden = true;
-      prepareRound(true);
-    };
+      readyAt ??= Date.now();
+      // 서버 응답을 기다리지 않고 진행한다. 시작 알림이 유실되면 결과와 함께 복구한다.
+      if (visitKey && GAME_CONFIG.recordVisits) {
+        readySync = { attempt: 0 };
+        recordReady();
+      }
+      prepareRound(!saved, saved);
+    }
+    get('ready').onclick = () => enterRounds();
 
     function play(saved) {
       stopSync();
+      readyAt = saved?.readyAt;
       roundIndex = saved?.roundIndex ?? 0;
       elapsedMs = saved?.elapsedMs ?? 0;
       layout = undefined;
@@ -2216,7 +2291,7 @@
         // 이전 버전의 진행 기록에는 고정 순서만 있었다.
         types = saved.types ?? ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'];
         targets = characters.length >= 2 ? saved.targets.map(findFriend) : saved.targets.map(() => null);
-        if (!['ready', 'meet'].includes(saved.phase)) return prepareRound(false, saved);
+        if (!['ready', 'meet'].includes(saved.phase)) return enterRounds(saved);
       } else {
         const rounds = GAME_CONFIG.roundCardCounts.length;
         types = randomTypes(rounds);
@@ -2224,7 +2299,7 @@
         while (pool.length < rounds) pool.push(null);
         targets = shuffle(pool).slice(0, rounds);
       }
-      if (characters.length < 2) prepareRound(true);
+      if (characters.length < 2) enterRounds();
       else introduce(saved?.phase === 'ready' ? characters.length : (saved?.friendIndex ?? 0) % characters.length);
     }
 
@@ -2266,7 +2341,8 @@
     });
 
     get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
-    get('choice-duration').textContent = '(' + GAME_CONFIG.roundSeconds + '초)';
+    get('hint-duration').textContent = GAME_CONFIG.previewSeconds + '초';
+    get('choice-duration').textContent = GAME_CONFIG.roundSeconds + '초';
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.href = 'https://www.instagram.com/' + encodeURIComponent(GAME_CONFIG.instagramId.replace(/^@/, '')) + '/';
@@ -2362,13 +2438,13 @@
       for (const [type, label] of Object.entries(TYPE_LABELS)) {
         get('lost-filter').append(new Option('탈락 · ' + label, 'lost:' + type));
       }
-      const labels = { unused: '미사용', expired: '만료', pending: '진행 중', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
+      const labels = { unused: '미사용', expired: '만료', preparing: '준비 중', pending: '진행 중', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
       const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
         day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
       const stamp = s => s ? kst.format(new Date(s.replace(' ', 'T') + 'Z')).slice(5) : '—';
       function playTimes(row) {
-        const start = row.visited_at ? stamp(row.visited_at) : '-';
+        const start = row.started_at ? stamp(row.started_at) : '-';
         const end = row.finished_at ? stamp(row.finished_at) : '-';
         const sameDay = row.finished_at && start.slice(0, 5) === end.slice(0, 5);
         return start + ' / ' + (sameDay ? end.slice(-8) : end);
@@ -2690,9 +2766,9 @@
               if (confirm(n + '번에 상품을 지급하고 완료 처리할까요?')) change({ action: 'prize', no: n });
             }, 'primary'));
           } else if (row.replaced_by) action.textContent = row.replaced_by + '번 재발급';
-          else if (['pending', 'wrong', 'timeout'].includes(row.result)) {
+          else if (['preparing', 'pending', 'wrong', 'timeout'].includes(row.result)) {
             action.append(button('재도전 허용', () => {
-              if (confirm(n + '번에 새 코드를 발급할까요? 진행 중인 게임은 더 이상 결과를 제출할 수 없습니다.'))
+              if (confirm(n + '번에 새 코드를 발급할까요? 기존 참여자는 이 번호로 결과를 제출할 수 없습니다.'))
                 issue(n);
             }));
           } else action.textContent = '—';

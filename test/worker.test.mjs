@@ -91,6 +91,58 @@ test('D1 복구 키로만 관리자 차단을 풀고 모든 세션과 이전 키
   assert.equal((await send('/admin', { action: 'list' }, token)).total, 1);
 });
 
+test('입장할 때 코드를 소진하고 준비 완료부터 시작 시간과 통계를 기록한다', async t => {
+  const { admin, issue, start, send, finish, db } = await setup(t);
+  const list = filter => admin('list', { filter });
+  const stats = () => admin('statistics', { day: 'all' });
+  const key = uuid();
+  const { code, visit_no } = await issue();
+  await start(code, key);
+  assert.equal((await start(code)).status, 409);
+  const before = (await list('preparing')).rows[0];
+  assert.equal(before.result, 'preparing');
+  assert.equal(before.started_at, null);
+  assert.equal(before.seconds_left, null);
+  assert.equal((await list('pending')).total, 0);
+  assert.equal((await stats()).codes.used, 1);
+  assert.equal((await stats()).plays.started, 0);
+  assert.equal((await send('/api/ready', { key: uuid() })).status, 409);
+  assert.equal((await send('/api/ready', { key, readyAge: -1 })).status, 400);
+  db.exec("UPDATE game_visits SET visited_at='2020-01-01 14:59:59'");
+  assert.equal((await send('/api/ready', { key })).visitNo, visit_no);
+  const started = (await list('pending')).rows[0].started_at;
+  assert.ok(started > '2020-01-01 14:59:59');
+  assert.equal((await list('preparing')).total, 0);
+  assert.equal((await stats()).plays.pending, 1);
+  assert.equal((await send('/api/ready', { key, readyAge: 60 })).visitNo, visit_no);
+  await finish(key, { ...wrong, readyAge: 120 });
+  assert.equal((await list('lost')).rows[0].started_at, started);
+  assert.equal((await send('/api/ready', { key })).status, 409);
+});
+
+test('준비 중 재발급과 직접 입장, 시작 알림 유실 시 결과 저장을 처리한다', async t => {
+  const { admin, issue, start, send, finish, db } = await setup(t);
+  const ticket = await issue();
+  const key = uuid();
+  await start(ticket.code, key);
+  await issue(ticket.visit_no);
+  assert.equal((await send('/api/ready', { key })).status, 409);
+  assert.equal((await admin('list', { filter: 'preparing' })).total, 0);
+  const direct = uuid();
+  await admin('directEntry', { enabled: true, confirmed: true });
+  await send('/api/start', { key: direct, direct: true });
+  await admin('directEntry', { enabled: false });
+  assert.equal((await admin('list', { filter: 'preparing' })).total, 1);
+  assert.equal((await send('/api/ready', { key: direct })).status, 200);
+  const offline = uuid();
+  await start((await issue()).code, offline);
+  db.prepare("UPDATE game_visits SET visited_at=datetime('now','-30 seconds') WHERE visit_key=?").run(offline);
+  assert.equal((await finish(offline, { ...success, readyAge: 15 })).status, 200);
+  const [row] = (await admin('list', { filter: 'clear' })).rows;
+  assert.equal(Date.parse(row.finished_at + 'Z') - Date.parse(row.started_at + 'Z'), 15000);
+  assert.equal((await admin('statistics', { day: 'all' })).plays.started, 2);
+});
+
 test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기존 결과와 발급 코드를 보존한다', async t => {
   const { db, send, admin, issue, start, finish } = await setup(t);
   const direct = key => send('/api/start', { key, direct: true });
@@ -168,6 +220,7 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
     const ticket = await issue(retryOf);
     const key = uuid();
     await start(ticket.code, key);
+    await send('/api/ready', { key });
     if (outcome) await finish(key, outcome);
     return ticket.visit_no;
   };
@@ -181,8 +234,9 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   await send('/api/start', { key, direct: true });
   await finish(key, { ...success, elapsedMs: 3500 });
   db.exec(`UPDATE game_visits SET issued_at='2020-01-01 14:59:59',
-    visited_at=CASE WHEN visited_at IS NOT NULL THEN '2020-01-01 15:00:00' END;
-    UPDATE game_visits SET visited_at='2020-01-02 14:59:59' WHERE visit_no=1;`);
+    visited_at=CASE WHEN visited_at IS NOT NULL THEN '2020-01-01 14:59:59' END,
+    started_at=CASE WHEN visited_at IS NOT NULL THEN '2020-01-01 15:00:00' END;
+    UPDATE game_visits SET started_at='2020-01-02 14:59:59' WHERE visit_no=1;`);
   await play();
   const before = await stats('2020-01-01');
   assert.equal(before.plays.started, 0);
