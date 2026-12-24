@@ -426,7 +426,20 @@
       display: grid; place-items: center; width: 100%; min-height: clamp(42px, 9dvh, 70px);
       background: white; color: var(--purple); font-size: 1.25rem; border-radius: 10px;
     }
-    #hint-step { font-size: .92rem; font-weight: 800; color: var(--purple); margin-bottom: 5px; }
+    #preview-art:has(ol) { width: 100%; aspect-ratio: auto; border: none; background: none; }
+    #preview-art ol {
+      display: flex; justify-content: center; gap: clamp(4px, 1.5vw, 8px);
+      width: 100%; list-style: none; margin: 0; padding: 14px 0 0;
+    }
+    #preview-art li {
+      flex: 1 1 0; min-width: 0; max-width: min(124px, 28dvh); padding-bottom: 4px;
+      border: 1px solid #d4c8f0; border-radius: 12px; background: white;
+    }
+    #preview-art li strong {
+      display: grid; place-items: center; width: 26px; height: 26px; margin: -14px auto 4px;
+      border-radius: 50%; background: var(--purple); color: white; font-size: 1rem; line-height: 1;
+    }
+    #preview-art li canvas { display: block; height: auto; border-radius: 10px; }
     #sequence-progress {
       display: flex; gap: 7px; justify-content: center; align-items: center;
       padding: 8px; margin-bottom: 12px; background: #f5f1ff; border-radius: 15px;
@@ -454,7 +467,6 @@
       #preview-art.group { width: min(100%, 34dvh); }
       #preview-art.names { width: min(100%, 270px); }
       #preview-art.names span { font-size: 1rem; }
-      #hint-step { margin: 0; }
     }
 
     .art span {
@@ -1251,7 +1263,6 @@
         </button>
       </div>
       <div id="round-hint" hidden>
-        <p id="hint-step" hidden></p>
         <div id="preview-art" class="art"></div>
         <p><strong id="preview-countdown"></strong>초 후 보기 공개</p>
       </div>
@@ -1952,6 +1963,21 @@
       return order;
     }
 
+    function sequenceHint(members) {
+      const list = document.createElement('ol');
+      members.forEach((friend, index) => {
+        const item = document.createElement('li');
+        const number = document.createElement('strong');
+        number.textContent = index + 1;
+        const portrait = drawPortrait(friend.image);
+        portrait.setAttribute('role', 'img');
+        portrait.setAttribute('aria-label', friend.name);
+        item.append(number, portrait);
+        list.append(item);
+      });
+      return list;
+    }
+
     function groupHint(members, namesOnly) {
       if (namesOnly) return members.map(friend => friend.name);
       const sheet = document.createElement('canvas');
@@ -1976,8 +2002,7 @@
       const restored = original?.members?.map(findFriend);
       if (type === 'sequence' && characters.length >= 3 && characters.length <= 5) {
         const members = restored?.every(Boolean) ? restored : makeSequence(target);
-        return { target, type, members, prompt: '친구 ' + members.length + '명을 나온 순서대로 눌러요.',
-          hint: members.map(c => drawPortrait(c.image)) };
+        return { target, type, members, prompt: '번호 순서대로 친구를 눌러요.', hint: sequenceHint(members) };
       }
       if ((type === 'missingName' || type === 'missingPicture') && characters.length === 5) {
         const members = restored?.every(Boolean) ? restored : shuffle(characters.filter(c => c !== target));
@@ -2094,25 +2119,11 @@
       roundHint.hidden = false;
       get('preview-title').textContent = question.prompt;
       const art = get('preview-art');
-      const sequence = question.type === 'sequence';
       const names = question.type === 'missingPicture';
       art.classList.toggle('name', question.type === 'findByName');
       art.classList.toggle('group', names || question.type === 'missingName');
       art.classList.toggle('names', names);
-      const step = get('hint-step');
-      step.hidden = !sequence;
-      let visible = -1;
-      function reveal(remaining) {
-        const length = question.members.length;
-        const passed = Math.max(0, 1 - remaining / (GAME_CONFIG.previewSeconds * 1000));
-        const index = Math.min(length - 1, Math.floor(length * passed));
-        if (index === visible) return;
-        visible = index;
-        step.textContent = (index + 1) + ' / ' + length;
-        art.replaceChildren(question.hint[index]);
-      }
-      if (sequence) reveal(left);
-      else if (names) art.replaceChildren(...question.hint.map(name => {
+      if (names) art.replaceChildren(...question.hint.map(name => {
         const tag = document.createElement('span');
         tag.textContent = name;
         return tag;
@@ -2129,7 +2140,6 @@
           showRound(moveFocus, until + ROUND_MS);
           return;
         }
-        if (sequence) reveal(remaining);
         const seconds = String(Math.ceil(remaining / 1000));
         if (countdown.textContent !== seconds) countdown.textContent = seconds;
         frame = requestAnimationFrame(tickPreview);
