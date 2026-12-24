@@ -88,17 +88,17 @@ location.reload();
 
 `index.html`의 `GAME_CONFIG`에서 인스타그램 ID(`instagramId`), 친구 한 명의 소개 시간(`friendMs`, 밀리초), 무작위 출제 후보(`questionTypes`), 순서 길이(`sequenceLengths`), 공통 힌트 시간(`previewSeconds`), 라운드 제한 시간(`roundSeconds`), 전체 보기 수(`roundCardCounts`), 보기의 캐릭터 종류 수(`roundVarieties`)를 수정할 수 있습니다. 인스타그램 ID를 비우면 화면에서 숨깁니다.
 
-시작 화면에는 `topokids_v1.png`를 변환한 [토포키즈 로고](images/topokids-v1.webp)를, 클리어·탈락 화면에는 [기존 로고](images/logo.png)를 표시합니다. 설명·힌트·선택 화면에서는 로고를 숨깁니다. 체크무늬 배경은 시작할 때 민트색, 문제를 풀 때 흰색과 연회색, 클리어하면 파란색, 탈락하면 빨간색입니다. 브라우저 탭 아이콘은 [쵸리 그림](images/쵸리/character.webp)을 사용합니다. 쵸리 폴더 이름을 바꾸면 `link rel="icon"` 경로도 수정합니다.
+시작 화면에는 `originals/topokids_v1.png`를 변환한 [토포키즈 로고](images/topokids-v1.webp)를, 클리어·탈락 화면에는 [기존 로고](images/logo.png)를 표시합니다. 설명·힌트·선택 화면에서는 로고를 숨깁니다. 체크무늬 배경은 시작할 때 민트색, 문제를 풀 때 흰색과 연회색, 클리어하면 파란색, 탈락하면 빨간색입니다. 브라우저 탭 아이콘은 [쵸리 그림](images/쵸리/character.webp)을 사용합니다. 쵸리 폴더 이름을 바꾸면 `link rel="icon"` 경로도 수정합니다.
 
 ### 캐릭터 추가와 교체
 
-라운드와 관계없이 캐릭터당 폴더 하나를 사용합니다. 게임은 각 폴더의 `character.webp`만 읽습니다. `images/` 아래의 로고 PNG 원본(`topokids_v1.png`)과 아래 표의 JPG 5개는 Git에서 제외하므로 따로 백업하세요. 각 폴더의 이전 `character.png`는 구버전입니다.
+게임에서 읽는 이미지는 `images/`에 둡니다. 캐릭터마다 폴더 하나를 만들고 모든 라운드에서 같은 `character.webp`를 사용합니다. 로고 PNG 원본과 아래 표의 JPG 5개는 `originals/`에, 구버전 편집용 PNG는 `originals/legacy/캐릭터이름/character.png`에 보관합니다. `originals/`는 Git과 배포에서 제외되므로 별도로 백업하세요.
 
 | 캐릭터 | 폴더 | 원본 | 조각 후보 |
 | --- | --- | --- | --- |
 | 쵸리 | [images/쵸리](images/쵸리/) | `chori_v2.jpg` | 눈과 머리, 발과 배, 팔 |
-| 방울이 | [images/방울이](images/방울이/) | `banguri_v2.jpg` | 목줄과 방울, 귀, 수염 |
-| 꾸리 | [images/꾸리](images/꾸리/) | `gguri_v2.jpg` | 머리와 눈, 볼, 팔 |
+| 방울이 | [images/방울이](images/방울이/) | `bang-wool_v2.jpg` | 목줄과 방울, 귀, 수염 |
+| 꾸리 | [images/꾸리](images/꾸리/) | `kkuri_v2.jpg` | 머리와 눈, 볼, 팔 |
 | 그리미 | [images/그리미](images/그리미/) | `grimi_v2.jpg` | 눈과 볼, 귀, 팔 |
 | 두루뭉 | [images/두루뭉](images/두루뭉/) | `durumung_v2.jpg` | 머리, 얼굴 옆선과 눈, 발 |
 
