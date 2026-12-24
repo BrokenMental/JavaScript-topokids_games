@@ -946,6 +946,7 @@
       #entries td:nth-child(2) { grid-column: span 3; }
       #entries td:nth-child(4) { grid-column: 1 / -1; }
       #entries td:nth-child(5) { grid-area: 2 / 3 / 3 / -1; }
+      #entries td.no-prize { display: none; }
       #admin .unused-only td:nth-child(3) { grid-column: 1 / -1; }
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
     }
@@ -1121,7 +1122,7 @@
             <option value="expired">만료</option>
             <option value="preparing">준비 중</option><option value="pending">진행 중</option><option value="clear">클리어</option>
             <option value="lost">탈락</option><option value="due">지급 대기</option>
-            <option value="paid">지급 완료</option><option value="retry">재도전</option>
+            <option value="paid">지급 완료</option>
             <option value="direct">코드 없이 입장</option>
             <optgroup label="탈락한 문제 유형" id="lost-filter"></optgroup>
           </select>
@@ -1131,7 +1132,7 @@
       <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
         <table aria-label="접속 번호 내림차순">
-          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 · 재도전</th></tr></thead>
+          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 지급</th></tr></thead>
           <tbody id="entries"></tbody>
         </table>
         <p id="empty-list" hidden>조건에 맞는 기록이 없습니다.</p>
@@ -1143,7 +1144,7 @@
     </div>
     <div id="report" hidden>
       <div class="bar">
-        <div><h2 id="report-title">상세 통계</h2><small>한국 시각 · 게임 시작일 기준 · 재도전 포함</small></div>
+        <div><h2 id="report-title">상세 통계</h2><small>한국 시각 · 게임 시작일 기준</small></div>
         <form id="period-form">
           <select id="period" aria-label="통계 기간"><option value="today">오늘</option><option value="all">전체</option><option value="date">날짜 지정</option></select>
           <input type="date" id="report-date" aria-label="조회 날짜" required hidden disabled>
@@ -1169,7 +1170,7 @@
             </table>
             <small id="no-type-data" hidden>이 기간에 문제 유형을 기록한 결과가 없습니다.</small>
           </article>
-          <article><h2>참여와 결과</h2><small>성공률은 완료 기준, 오답과 시간 초과 비율은 탈락 기준입니다.</small><div id="play-stats"></div></article>
+          <article><h2>참여와 결과</h2><small>오답과 시간 초과 비율은 탈락한 게임을 기준으로 계산합니다.</small><div id="play-stats"></div></article>
           <article><h2>참가 코드</h2><small>선택 기간에 발급한 코드의 현재 상태입니다.</small><div id="code-stats"></div></article>
         </div>
       </div>
@@ -2631,7 +2632,7 @@
       for (const [type, label] of Object.entries(TYPE_LABELS)) {
         get('lost-filter').append(new Option('탈락 · ' + label, 'lost:' + type));
       }
-      const labels = { unused: '미사용', expired: '만료', preparing: '준비 중', pending: '진행 중', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
+      const labels = { unused: '미사용', expired: '만료', preparing: '준비 중', pending: '진행 중', closed: '중단', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
       const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
         day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -2937,15 +2938,14 @@
         get('entries').replaceChildren(...data.rows.map(row => {
           const tr = el('tr');
           const n = row.visit_no;
-          const status = row.replaced_by && row.result === 'pending' ? '재발급' : labels[row.result];
+          const status = labels[row.result];
           function addCell(text) {
             const td = el('td', text);
             td.dataset.label = cellLabels[tr.cells.length];
             tr.append(td);
             return td;
           }
-          const number = addCell(n);
-          if (row.retry_of) number.append(el('small', row.retry_of + '번에서 재발급'));
+          addCell(n);
           const code = addCell(row.code ?? '코드 없이');
           if (row.seconds_left != null && row.code?.length === 4) {
             const line = el('div', row.code, 'pass-line');
@@ -2974,13 +2974,10 @@
             action.append(button('상품 지급', () => {
               if (confirm(n + '번에 상품을 지급하고 완료 처리할까요?')) change({ action: 'prize', no: n });
             }, 'primary'));
-          } else if (row.replaced_by) action.textContent = row.replaced_by + '번 재발급';
-          else if (['preparing', 'pending', 'wrong', 'timeout'].includes(row.result)) {
-            action.append(button('재도전 허용', () => {
-              if (confirm(n + '번에 새 코드를 발급할까요? 기존 참여자는 이 번호로 결과를 제출할 수 없습니다.'))
-                issue(n);
-            }));
-          } else action.textContent = '—';
+          } else {
+            action.className = 'no-prize';
+            action.textContent = '—';
+          }
           return tr;
         }));
         tickClocks();
@@ -3064,8 +3061,6 @@
         measures('play-stats', [
           ['참여 완료', countText(p.finished)], ['상품 미지급', countText(p.due)],
           ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)],
-          ['재도전 시작', countText(p.retries)], ['재도전 성공률', rate(p.retryCleared, p.retryFinished)
-            + ' (' + p.retryCleared + '/' + p.retryFinished + ')'],
           ['코드 없이 입장', countText(p.direct)]
         ]);
         measures('code-stats', [
@@ -3171,7 +3166,7 @@
           get('ticket').textContent = batch ? response.tickets.length + '개 발급' : response.code;
           get('ticket-buttons').replaceChildren(...(batch ? [] : [passButtons(response.code)]));
           get('issue-title').textContent = batch ? '최근 일괄 발급'
-            : response.visit_no + '번 · ' + (body.retryOf ? '재도전 코드' : '참가 코드');
+            : response.visit_no + '번 · 참가 코드';
           get('issue-count').value = '1';
           state.page = 1;
           state.query = get('query').value = '';
@@ -3180,12 +3175,12 @@
         }
         await refresh();
       }
-      function issue(retryOf = null, count = 1) {
+      function issue(count) {
         if (busy) return;
-        if (pendingIssue?.retryOf !== retryOf || pendingIssue.count !== count) {
+        if (pendingIssue?.count !== count) {
           if (pendingIssue && !confirm('이전 발급 결과가 확인되지 않았습니다. 새 발급을 진행할까요?')) return;
           if (count > 1 && !confirm('참가 코드 ' + count + '개를 발급할까요? 모두 5분 후에 만료됩니다.')) return;
-          pendingIssue = { action: 'issue', retryOf, count, key: crypto.randomUUID() };
+          pendingIssue = { action: 'issue', count, key: crypto.randomUUID() };
         }
         change(pendingIssue);
       }
@@ -3197,7 +3192,7 @@
       }
       get('issue-form').onsubmit = event => {
         event.preventDefault();
-        issue(null, get('issue-count').valueAsNumber);
+        issue(get('issue-count').valueAsNumber);
       };
       get('reload-data').onclick = refresh;
       get('find-form').onsubmit = event => { event.preventDefault(); search(); };

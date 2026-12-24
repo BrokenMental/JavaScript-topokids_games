@@ -29,7 +29,7 @@ async function setup(t, authorized = true) {
   const login = (value = proof) => send('/admin', { action: 'login', proof: value });
   const owner = authorized ? (await register()).cookie.split(';')[0] : '';
   const admin = (action, props) => send('/admin', { action, ...props }, owner);
-  const issue = (retryOf, key = uuid()) => admin('issue', { key, retryOf });
+  const issue = (key = uuid()) => admin('issue', { key });
   const start = (code, key = uuid(), address = ip) => send('/api/start', { code, key }, '', origin, address);
   const finish = (key, outcome) => send('/api/result', { key, ...outcome });
   return { db, env, send, admin, issue, start, finish, login, owner, register, proof, key };
@@ -120,14 +120,14 @@ test('입장할 때 코드를 소진하고 준비 완료부터 시작 시간과 
   assert.equal((await send('/api/ready', { key })).status, 409);
 });
 
-test('준비 중 재발급과 직접 입장, 시작 알림 유실 시 결과 저장을 처리한다', async t => {
+test('다른 코드 발급은 준비 중인 판에 영향을 주지 않고 직접 입장과 시작 알림 유실도 처리한다', async t => {
   const { admin, issue, start, send, finish, db } = await setup(t);
   const ticket = await issue();
   const key = uuid();
   await start(ticket.code, key);
-  await issue(ticket.visit_no);
-  assert.equal((await send('/api/ready', { key })).status, 409);
-  assert.equal((await admin('list', { filter: 'preparing' })).total, 0);
+  await issue();
+  assert.equal((await admin('list', { filter: 'preparing' })).total, 1);
+  assert.equal((await send('/api/ready', { key })).status, 200);
   const direct = uuid();
   await admin('directEntry', { enabled: true, confirmed: true });
   await send('/api/start', { key: direct, direct: true });
@@ -140,7 +140,7 @@ test('준비 중 재발급과 직접 입장, 시작 알림 유실 시 결과 저
   assert.equal((await finish(offline, { ...success, readyAge: 15 })).status, 200);
   const [row] = (await admin('list', { filter: 'clear' })).rows;
   assert.equal(Date.parse(row.finished_at + 'Z') - Date.parse(row.started_at + 'Z'), 15000);
-  assert.equal((await admin('statistics', { day: 'all' })).plays.started, 2);
+  assert.equal((await admin('statistics', { day: 'all' })).plays.started, 3);
 });
 
 test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기존 결과와 발급 코드를 보존한다', async t => {
@@ -175,7 +175,7 @@ test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기
   assert.equal(list.stats.unused, 1);
   assert.equal(list.stats.total, 3);
   assert.equal((await start(ticket.code)).visitNo, 1);
-  assert.equal((await issue(3)).visit_no, 4);
+  assert.equal((await issue()).visit_no, 4);
 });
 
 test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 중 결과를 보존한다', async t => {
@@ -206,7 +206,7 @@ test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 �
   assert.equal((await startFree(uuid())).visitNo, 2);
 });
 
-test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 재발급과 직접 입장을 구분한다', async t => {
+test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 직접 입장을 구분한다', async t => {
   const { send, admin, db, issue, start, finish } = await setup(t);
   const stats = day => admin('statistics', { day });
   assert.equal((await send('/admin', { action: 'statistics' })).status, 401);
@@ -216,19 +216,19 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   assert.equal(empty.day, dbTimeInKorea(new Date().toISOString().slice(0, 19)).slice(0, 10));
   assert.equal(empty.plays.started, 0);
   assert.equal(empty.plays.average, null);
-  const play = async (outcome, retryOf) => {
-    const ticket = await issue(retryOf);
+  const play = async outcome => {
+    const ticket = await issue();
     const key = uuid();
     await start(ticket.code, key);
     await send('/api/ready', { key });
     if (outcome) await finish(key, outcome);
     return ticket.visit_no;
   };
-  const first = await play(wrong);
-  const retry = await play(success, first);
-  await admin('prize', { no: retry });
+  await play(wrong);
+  await admin('prize', { no: await play(success) });
   await play(timeout);
-  await issue(await play());
+  await play();
+  await issue();
   await admin('directEntry', { enabled: true, confirmed: true });
   const key = uuid();
   await send('/api/start', { key, direct: true });
@@ -243,14 +243,14 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   assert.deepEqual(before.codes, { issued: 5, used: 4, expired: 1 });
   const next = await stats('2020-01-02');
   assert.deepEqual(next.plays, { started: 5, finished: 4, cleared: 2, wrong: 1, timeout: 1,
-    pending: 0, direct: 1, due: 1, retries: 1, retryFinished: 1, retryCleared: 1,
+    pending: 1, direct: 1, due: 1,
     average: 3000, fastest: 2500, slowest: 3500 });
   assert.equal(next.codes.issued, 0);
   assert.deepEqual(next.dates, [{ day: '2020-01-02', n: 5 }]);
   assert.deepEqual(next.hours, [{ hour: '00', n: 4 }, { hour: '23', n: 1 }]);
   assert.deepEqual(next.rounds, [{ round: 2, wrong: 0, timeout: 1 }, { round: 3, wrong: 1, timeout: 0 }]);
   const all = await stats('all');
-  assert.equal(all.plays.pending, 1);
+  assert.equal(all.plays.pending, 2);
   assert.equal(all.plays.started, 6);
   assert.equal(all.dates.length, 2);
   assert.equal(all.codes.issued, 6);
@@ -333,12 +333,12 @@ test('연속 5회 실패한 IP는 수동 해제까지 관리자 접근만 차단
   assert.equal((await login()).status, 200);
 });
 
-test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도전, 중복 지급 금지', async t => {
+test('관리자 단건 발급과 동시 사용, 오답 및 시간 초과 기록, 중복 지급 금지', async t => {
   const { issue, start, finish, admin, db } = await setup(t);
   const requestId = uuid();
-  const ticket = await issue(null, requestId);
+  const ticket = await issue(requestId);
   assert.match(ticket.code, /^\d{4}$/);
-  assert.deepEqual(await issue(null, requestId), ticket);
+  assert.deepEqual(await issue(requestId), ticket);
   assert.equal((await admin('prize', { no: ticket.visit_no })).status, 409);
   const keys = [uuid(), uuid()];
   const results = await Promise.all(keys.map(key => start(ticket.code, key)));
@@ -348,22 +348,20 @@ test('관리자 단건 발급과 동시 사용, 실패 및 시간 초과 재도�
   assert.equal((await finish(first, wrong)).status, 200);
   assert.equal((await finish(first, wrong)).status, 200);
   assert.equal((await finish(first, success)).status, 409);
-  const retry = await issue(ticket.visit_no);
-  assert.equal(retry.status, 200);
-  assert.equal((await issue(ticket.visit_no)).status, 409);
+  const next = await issue();
+  assert.equal(next.status, 200);
   const second = uuid();
-  await start(retry.code, second);
+  await start(next.code, second);
   assert.equal((await finish(second, timeout)).status, 200);
-  const last = await issue(retry.visit_no);
+  const last = await issue();
   const third = uuid();
   await start(last.code, third);
   await finish(third, success);
-  assert.equal((await issue(last.visit_no)).status, 409);
   for (const status of [200,409]) assert.equal((await admin('prize', { no: last.visit_no })).status, status);
   const list = await admin('list');
   assert.deepEqual(list.stats, { total: 3, finished: 3, cleared: 1, lost: 2, paid: 1, unused: 0 });
   assert.ok(list.rows[0].prize_at && list.rows[0].finished_at && list.rows[0].visited_at);
-  assert.equal(list.rows[2].replaced_by, retry.visit_no);
+  assert.deepEqual(list.rows.map(r => r.result), ['clear', 'timeout', 'wrong']);
   assert.ok(!JSON.stringify(list).includes(first));
   assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 3);
 });
@@ -380,7 +378,7 @@ test('동시 일괄 발급과 재전송에서 각 코드와 요청이 한 번만
   const codes = [...first.tickets, ...other.tickets].map(row => row.code);
   assert.equal(new Set(codes).size, 20);
   assert.ok(codes.every(code => /^\d{4}$/.test(code)));
-  assert.equal((await issue(null, key)).status, 409);
+  assert.equal((await issue(key)).status, 409);
   for (const count of [0, -1, 1.5, '10', 11, 100, null])
     assert.equal((await admin('issue', { key: uuid(), count })).status, 400);
   assert.equal((await admin('issue', { key: uuid(), count: 2, retryOf: 1 })).status, 400);
@@ -456,23 +454,60 @@ test('발급 후 5분에 입장은 만료되고 이미 시작한 판은 결과�
   assert.equal(past.total, 1);
   assert.equal(past.rows[0].result, 'expired');
   assert.equal(past.rows[0].visited_at, null);
-  assert.equal((await issue(expired.visit_no)).status, 409);
   assert.equal((await finish(key, wrong)).status, 200);
-  const retry = await issue(active.visit_no);
-  age.run('-300 seconds', retry.visit_no);
-  assert.equal((await start(retry.code)).status, 410);
+  const extra = await issue();
+  age.run('-300 seconds', extra.visit_no);
+  assert.equal((await start(extra.code)).status, 410);
   assert.equal((await admin('list', { filter: 'expired' })).total, 2);
   assert.equal((await start(fresh.code)).status, 200);
 });
 
-test('중단한 판은 재발급 뒤 종료할 수 없다', async t => {
-  const { issue, start, finish } = await setup(t);
+test('이전 화면의 재도전 요청과 필터를 거절하고 일반 발급은 진행 중인 판을 유지한다', async t => {
+  const { db, admin, send, issue, start, finish } = await setup(t);
   const item = await issue();
   const key = uuid();
   await start(item.code, key);
-  assert.equal((await issue(item.visit_no)).status, 200);
+  await send('/api/ready', { key });
+  const requestId = uuid();
+  for (const retryOf of [item.visit_no, 0, false, '1']) {
+    assert.equal((await admin('issue', { key: requestId, retryOf })).status, 400);
+  }
+  assert.equal((await admin('list', { filter: 'retry' })).status, 400);
+  assert.equal((await admin('list')).total, 1);
+  const normal = await admin('issue', { key: requestId, retryOf: null });
+  assert.equal(normal.status, 200);
+  assert.deepEqual(await issue(requestId), normal);
+  assert.equal((await admin('list', { filter: 'pending' })).total, 1);
+  assert.equal((await finish(key, success)).status, 200);
+  assert.equal(db.prepare('SELECT count(retry_of) n FROM game_visits').get().n, 0);
+});
+
+test('이전 버전의 연결 기록과 상품 지급을 보존하고 중단된 판을 다시 열지 않는다', async t => {
+  const { db, admin, send, issue, start, finish } = await setup(t);
+  const first = await issue();
+  const key = uuid();
+  await start(first.code, key);
+  await send('/api/ready', { key });
+  const requestId = uuid();
+  const second = await issue(requestId);
+  db.prepare('UPDATE game_visits SET retry_of=? WHERE visit_no=?').run(first.visit_no, second.visit_no);
+  assert.equal((await issue(requestId)).status, 409);
+  assert.equal((await start(first.code, key)).status, 409);
+  assert.equal((await send('/api/ready', { key })).status, 409);
   assert.equal((await finish(key, success)).status, 409);
-  assert.equal((await start(item.code, key)).status, 409);
+  const next = uuid();
+  assert.equal((await start(second.code, next)).status, 200);
+  assert.equal((await finish(next, success)).status, 200);
+  assert.equal((await admin('prize', { no: second.visit_no })).status, 200);
+  const { rows } = await admin('list');
+  assert.deepEqual(rows.map(r => r.result), ['clear', 'closed']);
+  assert.ok(rows[0].prize_at);
+  assert.ok(rows.every(r => !('retry_of' in r) && !('replaced_by' in r)));
+  assert.equal((await admin('list', { filter: 'pending' })).total, 0);
+  const { plays } = await admin('statistics', { day: 'all' });
+  assert.equal(plays.pending, 0);
+  assert.equal(plays.cleared, 1);
+  assert.equal(db.prepare('SELECT retry_of FROM game_visits WHERE visit_no=?').get(second.visit_no).retry_of, first.visit_no);
 });
 
 test('발급 내림차순 10건 페이징, 검색, 조건별 총계', async t => {

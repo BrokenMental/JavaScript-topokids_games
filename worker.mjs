@@ -246,9 +246,9 @@ async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
   `).bind(key, reason, round, elapsedMs, history).first();
 }
 
-async function issue(db, { key, retryOf = null, count = 1 }) {
-  if (typeof key !== 'string' || !keyPattern.test(key) || !positive(count) || count > 10
-    || (retryOf !== null && (!positive(retryOf) || count !== 1))) return reply(400);
+async function issue(db, { key, count = 1, retryOf }) {
+  // 구버전의 일반 발급은 null을 보낸다. 이전 참여를 지정한 요청은 새 발급으로 처리하지 않는다.
+  if (typeof key !== 'string' || !keyPattern.test(key) || !positive(count) || count > 10 || retryOf != null) return reply(400);
 
   key = 'v4:' + key;
   for (let i = 0; i < 4; i++) {
@@ -268,29 +268,19 @@ async function issue(db, { key, retryOf = null, count = 1 }) {
         WHERE NOT EXISTS (SELECT 1 FROM game_visits g WHERE g.code = j.value)
         LIMIT ?2
       )
-      INSERT INTO game_visits(code, issue_key, retry_of)
-      SELECT code, CASE WHEN row_number() OVER () = 1 THEN ?3 ELSE ?3 || ':' || code END, ?4
+      INSERT INTO game_visits(code, issue_key)
+      SELECT code, CASE WHEN row_number() OVER () = 1 THEN ?3 ELSE ?3 || ':' || code END
       FROM available
       WHERE (SELECT count(*) FROM available) = ?2
         AND NOT EXISTS (SELECT 1 FROM game_visits WHERE issue_key = ?3)
-        AND (?4 IS NULL OR EXISTS (
-          SELECT 1 FROM game_visits WHERE visit_no = ?4 AND result IN ('wrong','timeout','pending')
-            AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = ?4)
-        ))
       RETURNING visit_no, code
-    `).bind(JSON.stringify([...candidates]), count, key, retryOf).all();
+    `).bind(JSON.stringify([...candidates]), count, key).all();
     let rows = issued.results;
     if (!rows.length) {
       const previous = await db.prepare(`SELECT visit_no, code, retry_of FROM game_visits
         WHERE issue_key GLOB ?`).bind(key + '*').all();
       rows = previous.results;
-      if (rows.length && (rows.length !== count || rows[0].retry_of !== retryOf)) return reply(409);
-      if (!rows.length && retryOf !== null) {
-        const eligible = await db.prepare(`SELECT 1 FROM game_visits WHERE visit_no = ?1
-          AND result IN ('wrong','timeout','pending')
-          AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = ?1)`).bind(retryOf).first();
-        if (!eligible) return reply(409);
-      }
+      if (rows.length && (rows.length !== count || rows[0].retry_of !== null)) return reply(409);
       if (!rows.length) continue;
     }
     const tickets = rows.map(({ visit_no, code }) => ({ visit_no, code: code.slice(-4) })).sort((a, b) => b.visit_no - a.visit_no);
@@ -308,7 +298,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     pending: "v.result = 'pending' AND v.started_at IS NOT NULL AND c.visit_no IS NULL",
     clear: "v.result = 'clear'", lost: "v.result IN ('wrong','timeout')",
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
-    retry: 'v.retry_of IS NOT NULL', direct: 'v.code IS NULL'
+    direct: 'v.code IS NULL'
   };
   for (const type of questionTypes) filters['lost:' + type] = `(${failedType}) = '${type}'`;
   if (!positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
@@ -316,6 +306,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
   const term = query.trim().toLowerCase();
   const args = term ? [term, term, term, term] : [];
   const displayCode = "CASE WHEN v.issue_key GLOB 'v4:*' THEN substr(v.code, 3) ELSE v.code END";
+  // 과거에 교체되어 결과 제출이 막힌 판은 준비·진행 중으로 되돌리지 않는다.
   const selection = `FROM game_visits v LEFT JOIN game_visits c ON c.retry_of = v.visit_no
     WHERE ${filters[filter]}${term ? ` AND (CAST(v.visit_no AS TEXT) = ? OR instr(${displayCode}, ?) > 0
       OR instr(v.network, ?) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?) > 0)` : ''}`;
@@ -331,10 +322,11 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
       FROM game_visits v`),
     db.prepare(`SELECT v.visit_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
         ${playStart} AS started_at, ${failedType} AS failed_type,
-        CASE WHEN ${filters.expired} THEN 'expired' WHEN ${filters.preparing} THEN 'preparing' ELSE v.result END AS result,
+        CASE WHEN ${filters.expired} THEN 'expired' WHEN ${filters.preparing} THEN 'preparing'
+          WHEN v.result='pending' AND c.visit_no IS NOT NULL THEN 'closed' ELSE v.result END AS result,
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
-        v.elapsed_ms, v.finished_at, v.network, v.retry_of, v.prize_at, c.visit_no AS replaced_by
+        v.elapsed_ms, v.finished_at, v.network, v.prize_at
       ${selection} ORDER BY v.visit_no DESC LIMIT ? OFFSET ?`).bind(...args, pageSize, (page - 1) * pageSize),
     db.prepare(`SELECT network, visits, attempts, failed, blocked, last_seen, window_start
       FROM ip_activity WHERE blocked = 1 OR (blocked = 0 AND window_start > ? AND (visits >= 3 OR attempts >= 3))
@@ -375,9 +367,6 @@ async function statistics(db, { day = 'today' }) {
         (SELECT 1 FROM game_visits r WHERE r.retry_of=v.visit_no)) AS pending,
       count(*) FILTER (WHERE code IS NULL) AS direct,
       count(*) FILTER (WHERE result='clear' AND prize_at IS NULL) AS due,
-      count(retry_of) AS retries,
-      count(retry_of) FILTER (WHERE finished_at IS NOT NULL) AS retryFinished,
-      count(retry_of) FILTER (WHERE result='clear') AS retryCleared,
       avg(elapsed_ms) FILTER (WHERE result='clear') AS average,
       min(elapsed_ms) FILTER (WHERE result='clear') AS fastest,
       max(elapsed_ms) FILTER (WHERE result='clear') AS slowest`),
