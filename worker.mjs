@@ -222,20 +222,23 @@ function validResult({ reason, round, elapsedMs, types }) {
 
 async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
   const history = types ? JSON.stringify(types) : null;
+  // 글자 대체 판도 참여·상품 기록은 유지하되 순위를 매기거나 모수에 넣지 않는다.
+  const ranked = reason === 'clear' && !types?.includes('text');
   // 화면에 표시하는 0.01초 단위로 동점 처리한다. 변경 전 클리어 기록에 이번 판을 더한다.
   const lowerMs = Math.round(elapsedMs / 10) * 10 - 5;
   const row = await db.prepare(`
     UPDATE game_visits SET result = ?, round_no = ?, elapsed_ms = ?, question_types = ?, finished_at = CURRENT_TIMESTAMP,
       started_at = coalesce(started_at, ${readyTime}),
-      clear_standing = CASE WHEN ? = 'clear' THEN (
+      clear_standing = CASE WHEN ? = 1 THEN (
         SELECT json_object('rank', 1 + count(*) FILTER (WHERE elapsed_ms < ?),
                            'total', 1 + count(*))
         FROM game_visits WHERE result = 'clear'
+          AND (question_types IS NULL OR instr(question_types, '"text"') = 0)
       ) END
     WHERE visit_key = ? AND result = 'pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = game_visits.visit_no)
     RETURNING visit_no, clear_standing
-  `).bind(reason, round, elapsedMs, history, readyAge ?? null, reason, lowerMs, key).first();
+  `).bind(reason, round, elapsedMs, history, readyAge ?? null, Number(ranked), lowerMs, key).first();
   if (row) return row;
   return db.prepare(`
     SELECT visit_no, clear_standing FROM game_visits
@@ -465,7 +468,8 @@ async function handle(request, env) {
     if (!validResult(body)) return reply(400);
     const row = await finish(env.DB, body);
     if (!row) return reply(409);
-    return reply(200, { visitNo: row.visit_no, standing: row.clear_standing ? JSON.parse(row.clear_standing) : undefined });
+    const standing = row.clear_standing && !body.types?.includes('text') ? JSON.parse(row.clear_standing) : undefined;
+    return reply(200, { visitNo: row.visit_no, standing });
   }
 
   const attempt = route === '/api/start';

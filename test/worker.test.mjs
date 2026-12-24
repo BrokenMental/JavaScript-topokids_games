@@ -527,6 +527,28 @@ test('클리어 순위는 저장 시점의 통과 기록만 세고 표시 시간
   assert.equal(db.prepare('SELECT count(clear_standing) n FROM game_visits').get().n, 4);
 });
 
+test('글자가 하나라도 섞인 판은 상품 기록만 남기고 순위와 집계에서 제외한다', async t => {
+  const { db, start, issue, finish, admin } = await setup(t);
+  const enter = async () => {
+    const key = uuid();
+    assert.equal((await start((await issue()).code, key)).status, 200);
+    return key;
+  };
+  const mixed = { ...success, types: ['picture', 'text', 'pieces', 'sequence', 'findByName'] };
+  const key = await enter();
+  const saved = await finish(key, mixed);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.standing, undefined);
+  assert.equal((await admin('prize', { no: saved.visitNo })).status, 200);
+  db.exec(`UPDATE game_visits SET clear_standing='{"rank":1,"total":1}' WHERE result='clear'`);
+  assert.deepEqual(await finish(key, mixed), saved);
+  assert.equal((await finish(await enter(), { ...success, types: Array(5).fill('text') })).standing, undefined);
+  const normal = { ...success, elapsedMs: 3000, types: ['picture','chooseName','pieces','sequence','findByName'] };
+  assert.deepEqual((await finish(await enter(), normal)).standing, { rank: 1, total: 1 });
+  assert.deepEqual((await finish(await enter(), { ...normal, elapsedMs: 3200 })).standing, { rank: 2, total: 2 });
+  assert.equal((await admin('list')).stats.cleared, 4);
+});
+
 test('기존 클리어는 집계에 포함하고 동시 저장과 재전송은 한 번만 반영한다', async t => {
   const { db, start, issue, finish } = await setup(t);
   const keys = [uuid(), uuid(), uuid()];
