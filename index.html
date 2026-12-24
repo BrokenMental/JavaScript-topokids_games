@@ -564,46 +564,44 @@
       --check: #ee39492b;
       --glow: #fff6ea;
       --accent: #b62d3c;
-      --banner: linear-gradient(155deg, #da3e42, #b62240);
     }
     body[data-outcome="clear"] { --accent: #2055b8; }
     body[data-outcome] #message { color: var(--accent); }
     #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #result {
       position: relative;
-      overflow: hidden;
+      overflow: hidden auto;
       padding: 0;
+      background: white;
       border: 3px solid white;
       box-shadow: 0 8px 0 #ffffff42, 0 18px 48px #120d3659;
     }
-    .banner {
-      color: white;
-      text-align: center;
-      padding: 18px 12px 24px;
-      background:
-        radial-gradient(ellipse at 50% 35%, #ffffff38, transparent 57%),
-        repeating-conic-gradient(from 8deg at 50% 38%, #ffffff0a 0deg 10deg, transparent 10deg 20deg),
-        var(--banner);
-    }
-    #result-logo {
-      display: block;
-      margin: 0 auto 12px;
-      width: auto;
-      height: clamp(108px, 22dvh, 162px);
-      border: 4px solid #ffc1b6;
-      border-radius: 22%;
-      background: white;
-      padding: 5px;
-      box-shadow: 0 5px 0 #2b104933;
-    }
+    .banner { text-align: center; }
+    #result-logo { display: block; margin: 0 auto; width: auto; }
     #result-title {
-      font-size: clamp(1.85rem, 8vw, 2.6rem);
       font-weight: 900;
-      text-shadow: 0 3px 0 #35144c55;
-      margin: 6px 0 8px;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
+    }
+    [data-outcome="miss"] .banner {
+      position: relative; display: flex; flex-direction: column;
+      padding: 8px 8px 25px; border-bottom: 1px solid var(--line);
+    }
+    [data-outcome="miss"] #result-logo {
+      min-height: 0; max-width: 100%; object-fit: contain;
+    }
+    [data-outcome="miss"] #result-title {
+      position: absolute; bottom: 7px; right: 12px;
+      display: grid; place-items: center; min-height: 44px; padding: 4px 16px;
+      color: white; background: var(--accent); border: 3px solid white; border-radius: 24px;
+      box-shadow: 0 3px 8px #821d3629; font-size: clamp(1rem, 5vw, 1.35rem);
+    }
+    @media (min-height: 461px), (max-width: 459px) {
+      [data-outcome="miss"] #result { display: flex; flex-direction: column; }
+      [data-outcome="miss"] .banner { min-height: 72px; }
+      [data-outcome="miss"] #result-logo { height: min(82vw, 349px); }
+      [data-outcome="miss"] #result > :not(.banner) { flex-shrink: 0; }
     }
     #round-summary { color: #126051; font-size: 1rem; font-weight: 700; line-height: 1.5; word-break: keep-all; }
     #standing-row { align-items: center; gap: 4px; }
@@ -628,12 +626,21 @@
       font-weight: 700;
       word-break: keep-all;
     }
-    #review-question {
+    #review header {
       grid-column: 1 / -1;
       border-top: 1px dashed #d8cee7;
-      padding-top: 12px;
+      padding-top: 10px;
+      text-align: left;
+    }
+    #review h3 {
+      margin: 0 0 4px;
+      padding-left: 7px;
+      border-left: 4px solid var(--purple);
+      color: var(--purple); font-size: .84rem; line-height: 1.2;
+    }
+    #review-question {
       line-height: 1.45;
-      text-wrap: balance;
+      letter-spacing: -.025em;
     }
     #review figure {
       margin: 0;
@@ -650,18 +657,12 @@
       height: 100%;
       object-fit: contain;
     }
-    #result:where(:has(#review:not([hidden]))) .banner { padding: 12px; }
-    #result:where(:has(#review:not([hidden]))) #result-logo {
-      height: clamp(72px, 17dvh, 130px);
-      margin-bottom: 6px;
-    }
     #result:where(:has(#review:not([hidden]))) dl { padding-block: 12px; gap: 6px; }
     @media (max-height: 650px) {
       main { padding-block: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom)); }
       #intro { gap: 10px; padding-block: 12px; }
       #intro-logo { height: clamp(70px, 50dvh - 148px, 165px); }
       #friends canvas { max-width: 9dvh; margin-inline: auto; }
-      #result:where(:has(#review:not([hidden]))) #result-logo { height: 72px; }
     }
     @media (max-height: 560px) {
       #intro { gap: 8px; padding-block: 10px; }
@@ -672,14 +673,11 @@
       #friends { font-size: .75rem; }
       #friends canvas { margin-bottom: 4px; }
       .action { min-height: 48px; font-size: 1.05rem; }
-      #result-title { font-size: 1.65rem; margin: 4px 0; }
-      #result .banner { padding: 8px; }
-      #result #result-logo { height: 64px; }
       #result dl { padding: 8px 16px; gap: 4px; font-size: .88rem; }
       dl div:first-child { padding-bottom: 4px; }
       #elapsed { font-size: 1.25rem; }
       #review { padding: 0 10px 8px; gap: 6px; }
-      #review-question { padding-top: 6px; }
+      #review header { padding-top: 6px; }
     }
     @media (max-height: 460px) {
       main { padding-block: 9px; }
@@ -694,6 +692,7 @@
       #round-tip { margin-top: 5px; line-height: 1.3; font-size: .8rem; }
       #preview-title { font-size: 1.05rem; margin: 6px 0 10px; }
       #preview-art { width: min(32dvh, 120px); margin-bottom: 8px; }
+      #review figure { padding: 4px; }
       #game { padding: 8px; }
       #cards { gap: 6px; }
       .card { max-height: max(44px, calc((100dvh - 108px) / var(--rows))); }
@@ -706,7 +705,6 @@
       #intro-logo { max-height: 18vw; }
     }
     @media (max-width: 310px) {
-      #result-logo { max-height: 142px; }
       main { padding-inline: 8px; }
       #game { padding-inline: 6px; }
       #cards { gap: 6px; }
@@ -717,13 +715,26 @@
       #intro .rule { padding: 2px; line-height: 1.2; }
       #cast-rule, #friends { margin-top: 3px; }
       #friends canvas { margin-bottom: 2px; }
-      #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; }
-      #result #result-logo { grid-row: 1 / 4; margin: 0 6px 0 0; height: 54px; }
-      #result-title { font-size: 1.28rem; margin: 0; }
+      [data-outcome="clear"] #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+      [data-outcome="clear"] #result #result-logo { grid-row: 1 / 4; }
       #round-summary { font-size: .77rem; }
       #result dl { padding-block: 4px; gap: 2px; }
+      #result #review { padding-block: 3px; gap: 2px; }
       #review .art { height: clamp(42px, 14dvh, 60px); }
-      #review figure { padding: 4px; }
+      [data-outcome="miss"] #result .banner {
+        min-height: 50px; padding: 3px 8px 3px 12px; align-items: flex-start;
+      }
+      [data-outcome="miss"] #result #result-logo { max-width: 46%; margin: 0; }
+      [data-outcome="miss"] #result-title { bottom: 2px; }
+    }
+    @media (max-height: 380px) and (max-width: 459px) {
+      [data-outcome="miss"] #result dl { padding-block: 2px; font-size: .8rem; line-height: 1.2; }
+      #review header { padding-top: 3px; }
+      #review h3 { display: inline-block; font-size: .74rem; margin: 0 4px 0 0; }
+      #review-question { display: inline; font-size: .75rem; line-height: 1.2; }
+      #review .art { height: 11dvh; }
+      #review .art.path { min-height: 11dvh; }
+      #review figcaption { margin-bottom: 2px; }
     }
     @media (min-width: 460px) and (max-height: 460px) {
       main { max-width: 680px; padding-inline: 12px; }
@@ -738,8 +749,15 @@
       #result .banner { grid-row: 1 / 4; align-content: center; }
       #result dl { align-self: center; padding-inline: 10px; }
       #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
-      #result-title { font-size: 1.45rem; }
       #round-summary { font-size: .82rem; }
+      [data-outcome="miss"] #result .banner { align-self: center; border: none; }
+      [data-outcome="miss"] #result-logo { height: min(36vw, 100dvh - 76px, 270px); }
+      [data-outcome="miss"] #result-title { font-size: 1rem; }
+      [data-outcome="miss"] #result dl { padding-block: 4px; gap: 2px; }
+      #review { padding-bottom: 4px; gap: 4px; }
+      #review .art { height: 14dvh; }
+      #review figcaption { margin-bottom: 2px; }
+      #review header { padding-top: 4px; }
     }
     @media (min-width: 460px) and (max-width: 610px) and (max-height: 460px) {
       #intro .rule { flex-direction: column; gap: 2px; font-size: .78rem; }
@@ -984,19 +1002,9 @@
       #instagram { min-height: 36px; margin: 0 8px 6px; font-size: .84rem; }
     }
     @media (min-height: 561px) and (max-height: 660px) {
-      #result .banner { padding-block: 10px; }
-      #result #result-logo { max-height: 94px; }
       #result dl { padding-block: 10px; gap: 7px; }
     }
-    @media (max-height: 440px) and (max-width: 459px) {
-      #result:has(#review:not([hidden])) #result-logo { display: none; }
-      #result:has(#review:not([hidden])) .banner { display: block; }
-      #result:has(#review:not([hidden])) .banner, #result #review { padding-block: 3px; }
-      #result #review { gap: 2px; }
-    }
     [data-outcome="clear"] #result {
-      overflow-y: auto;
-      background: white;
       --art-height: min(88vw, 100dvh - 428px, 349px);
     }
     [data-outcome="clear"] #result .banner {
@@ -1005,15 +1013,7 @@
       background: none;
       border-bottom: 1px solid var(--line);
     }
-    [data-outcome="clear"] #result #result-logo {
-      margin: 0 auto;
-      height: var(--art-height);
-      max-height: none;
-      border: none;
-      border-radius: 0;
-      padding: 0;
-      box-shadow: none;
-    }
+    [data-outcome="clear"] #result #result-logo { height: var(--art-height); }
     [data-outcome="clear"] #result:has(#retry-save:not([hidden])) #result-logo {
       height: calc(var(--art-height) - 16px);
     }
@@ -1031,7 +1031,6 @@
       font-size: clamp(1.3rem, 6.8vw, 1.85rem);
       line-height: 1.25;
       color: #143978;
-      text-shadow: none;
     }
     @media (min-height: 661px) {
       [data-outcome="clear"] #result dl { padding-block: 12px 14px; gap: 8px; }
@@ -1294,7 +1293,10 @@
         <div id="cleared-at-row" hidden><dt>통과 시각</dt><dd><time id="cleared-at"></time></dd></div>
       </dl>
       <div id="review" hidden>
-        <p id="review-question"></p>
+        <header>
+          <h3>이번에 진행했던 문제</h3>
+          <p id="review-question"></p>
+        </header>
         <figure>
           <figcaption>문제 힌트</figcaption>
           <div id="review-hint" class="art"></div>
@@ -2002,7 +2004,7 @@
       const restored = original?.members?.map(findFriend);
       if (type === 'sequence' && characters.length >= 3 && characters.length <= 5) {
         const members = restored?.every(Boolean) ? restored : makeSequence(target);
-        return { target, type, members, prompt: '번호 순서대로 친구를 눌러요.', hint: sequenceHint(members) };
+        return { target, type, members, prompt: '캐릭터 ' + members.length + '명을 순서대로 눌러요.', hint: sequenceHint(members) };
       }
       if ((type === 'missingName' || type === 'missingPicture') && characters.length === 5) {
         const members = restored?.every(Boolean) ? restored : shuffle(characters.filter(c => c !== target));
