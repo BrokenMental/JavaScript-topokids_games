@@ -504,6 +504,44 @@ function dbTimeInKorea(utc) {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 }
 
+test('클리어 순위는 저장 시점의 통과 기록만 세고 표시 시간이 같으면 공동 순위다', async t => {
+  const { db, start, issue, finish } = await setup(t);
+  const enter = async () => {
+    const key = uuid();
+    assert.equal((await start((await issue()).code, key)).status, 200);
+    return key;
+  };
+  const first = await enter();
+  const second = await enter();
+  assert.equal((await finish(await enter(), wrong)).standing, undefined);
+  assert.equal((await finish(await enter(), timeout)).standing, undefined);
+  await issue();
+  const play = (key, elapsedMs) => finish(key, { ...success, elapsedMs, standing: { rank: 1, total: 999 } });
+  const original = await play(second, 2495);
+  assert.deepEqual(original.standing, { rank: 1, total: 1 });
+  assert.deepEqual((await play(first, 2504)).standing, { rank: 1, total: 2 });
+  assert.deepEqual((await play(await enter(), 2505)).standing, { rank: 3, total: 3 });
+  assert.deepEqual((await play(await enter(), 2494)).standing, { rank: 1, total: 4 });
+  assert.deepEqual(await play(second, 2495), original);
+  assert.equal((await play(second, 2496)).status, 409);
+  assert.equal(db.prepare('SELECT count(clear_standing) n FROM game_visits').get().n, 4);
+});
+
+test('기존 클리어는 집계에 포함하고 동시 저장과 재전송은 한 번만 반영한다', async t => {
+  const { db, start, issue, finish } = await setup(t);
+  const keys = [uuid(), uuid(), uuid()];
+  for (const key of keys) await start((await issue()).code, key);
+  await finish(keys[0], success);
+  db.exec('UPDATE game_visits SET clear_standing=NULL');
+  assert.equal((await finish(keys[0], success)).standing, undefined);
+  const submit = key => finish(key, { ...success, elapsedMs: 3200 });
+  const [a, b, retry] = await Promise.all([submit(keys[1]), submit(keys[2]), submit(keys[1])]);
+  assert.deepEqual(a, retry);
+  assert.deepEqual([a.standing.total, b.standing.total].sort(), [2, 3]);
+  assert.equal(a.standing.rank, 2);
+  assert.equal(b.standing.rank, 2);
+});
+
 test('IP 식별값 경고·차단·해제와 진행 중 결과 보존', async t => {
   const { send, admin, start, finish, issue, db } = await setup(t);
   for(let i=0;i<3;i++) await send('/api/visit', {});

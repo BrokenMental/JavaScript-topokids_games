@@ -8,12 +8,14 @@ crypto.subtle.timingSafeEqual ??= timingSafeEqual;
 const schema = readFileSync(new URL('../migrations/0001_game_visits.sql', import.meta.url), 'utf8');
 const questions = readFileSync(new URL('../migrations/0002_question_types.sql', import.meta.url), 'utf8');
 const started = readFileSync(new URL('../migrations/0003_started_at.sql', import.meta.url), 'utf8');
+const standing = readFileSync(new URL('../migrations/0004_clear_standing.sql', import.meta.url), 'utf8');
 
 export function fixture() {
   const db = new DatabaseSync(':memory:');
   db.exec(schema);
   db.exec(questions);
   db.exec(started);
+  db.exec(standing);
   const DB = {
     prepare(sql) {
       const q = db.prepare(sql);
