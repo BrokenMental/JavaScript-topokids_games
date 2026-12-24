@@ -6,7 +6,9 @@
 
 1. 게임과 같은 계정의 [D1 관리 화면](https://dash.cloudflare.com/?to=/:account/workers/d1)에서 이미 만든 **game-db**를 선택하세요. 개요의 Database ID가 [설정](../../wrangler.jsonc)의 `database_id`와 같은지 확인하세요. DB를 더 만들 필요가 없습니다.
 2. **Console**에서 `PRAGMA table_info(game_visits);`를 실행하세요. 테이블이 없는 빈 DB와 최신 구조(`code` 행의 `notnull` 값이 0이고 `prize_at` 열이 있음)에서는 [기본 SQL 파일](../../migrations/0001_game_visits.sql) 전체를 붙여 넣고 **Execute**를 누르세요. 여러 문장을 한 번에 받지 않는 화면이면 위에서부터 한 문장씩 실행하세요. 이미 테이블이 있고 구조가 다르면 먼저 [기존 참가 기록 이전](#기존-참가-기록-이전)을 확인하세요.
-3. **무작위 문제 버전 배포 전** `PRAGMA table_info(game_visits);`에서 `question_types` 열이 있는지 확인하세요. 없을 때만 [0002 SQL](../../migrations/0002_question_types.sql)을 한 번 실행한 뒤 같은 조회로 열이 생겼는지 확인하세요. 새 DB는 0001 다음에 0002를 실행합니다. 기존 참가 기록과 관리자 설정을 그대로 둡니다. 이 열이 없으면 새 Worker에서 참여 내역 조회와 결과 저장이 실패합니다.
+3. **무작위 문제 버전 배포 전** `PRAGMA table_info(game_visits);`를 단독으로 실행하세요. 결과의 `name`에 `question_types`가 있으면 0002를 건너뜁니다. 결과가 비었거나 `round_no`가 없으면 1~2단계에서 DB와 테이블을 다시 확인하세요. 새 DB는 0001 다음에 0002를 실행합니다.
+   - `round_no`가 있고 `question_types`가 없을 때만 [0002 SQL](../../migrations/0002_question_types.sql)의 `ALTER TABLE` 한 줄을 한 번 실행하세요. 같은 조회에서 `question_types`의 `type`이 `TEXT`인지 확인하세요. 기존 기록은 이 열이 `NULL`이고 새 게임은 실제 도달한 문제 유형을 순서대로 저장합니다. 이 열이 없으면 새 Worker에서 참여 내역 조회와 결과 저장이 실패합니다.
+   - [No SQL statements detected.](https://developers.cloudflare.com/d1/observability/debug-d1/)가 뜨면 콘솔 입력란을 비우고 위 조회부터 한 문장씩 실행하세요. 파일 경로와 `--`로 시작하는 주석은 제외하세요. 조회도 같은 오류가 나면 `SELECT 1 AS ok;`만 실행해 콘솔에서 SQL이 전달되는지 확인하세요.
 4. 아래 쿼리를 실행하세요. 새 DB의 결과는 순서대로 **1, 0, 0, 1, 0, 0, 1, 1**입니다. 자동 종료를 추가하기 전에 이미 관리자 비밀번호를 등록했어도 최신 SQL을 적용해야 합니다. 새 타이머 테이블과 입장 상태 뷰가 추가되며 기존 설정과 키는 유지됩니다. 이미 비밀번호를 등록한 경우에는 아래 ‘2. 최초 비밀번호 설정’만 건너뛰세요.
 
 ```sql
