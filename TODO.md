@@ -55,9 +55,10 @@
 - [운영 배포와 응답 검증](todo_logs/todo_log_2026-12-25.md#운영-배포와-응답-검증) 완료. 위 변경을 포함한 [6f6ff54](https://github.com/BrokenMental/JavaScript-find-the-real-character/commit/6f6ff546daa6b3ca6aa119c5786231dd482bcddf)가 [게임](https://game.topokids.workers.dev/)과 [관리자](https://game.topokids.workers.dev/admin)에 반영됐다. HTML 두 경로와 이미지 8개, 비로그인 관리자 목록 차단을 확인했다. 운영 참여·지급 기록은 만들지 않았다.
 - [최근 접속 세션과 탈락 재시작 및 코드 자동 발급](todo_logs/todo_log_2026-12-26.md#최근-접속-세션과-탈락-재시작-및-코드-자동-발급)을 로컬 검증했다. 최근 1분 응답, 진행 라운드, 5분간 1회 재시작 승인, 게임 시작 시 4자리 자동 발급을 추가했다. 자동 발급은 기본 OFF다. 사용자가 운영 [0005 SQL](migrations/0005_live_sessions.sql)을 실행했다고 알렸다. [모바일 재시작 터치 확인](todo_logs/todo_log_2026-12-26.md#운영-0005-실행-보고와-모바일-재시작-터치-확인) 완료. 운영 DB 직접 확인과 새 버전 배포는 하지 않았다.
 - [세션 관리 버전 로컬 서버 실행](todo_logs/todo_log_2026-12-26.md#세션-관리-버전-로컬-서버-실행) 후 8787 포트에서 게임과 관리자 화면 응답을 확인했다.
-- [검색 초기화 표시와 로컬 결과 복원 확인](todo_logs/todo_log_2026-12-26.md#검색-초기화-표시와-로컬-결과-복원-확인) 완료. 검색어와 상태 필터를 함께 지우는 버튼을 **검색 초기화**로 변경했다. 8787에서 새로고침으로 반영되며 로컬 서버를 재시작해도 브라우저 결과는 유지된다. 미배포.
+- [검색 초기화 표시와 로컬 결과 복원 확인](todo_logs/todo_log_2026-12-26.md#검색-초기화-표시와-로컬-결과-복원-확인) 완료. 검색어와 상태 필터를 함께 지우는 버튼을 **검색 초기화**로 변경했다. 8787에서 새로고침으로 반영되며 로컬 서버를 재시작해도 브라우저 결과는 유지된다. 당시 미배포.
+- [세션 관리와 검색 초기화 main 푸시 및 자동 빌드](todo_logs/todo_log_2026-12-26.md#세션-관리와-검색-초기화-main-푸시-및-자동-빌드) 완료. 위 변경을 포함한 [aad5fe9](https://github.com/BrokenMental/JavaScript-find-the-real-character/commit/aad5fe9385bd0cee443062bf60659fcaa12ceea9)까지 푸시했고 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-find-the-real-character/runs/160327409180)이 성공했다. 운영 URL과 D1은 직접 확인하지 않았다.
 - 다음 작업은 [현장 확인 절차](docs/knowledge/booth-admin.md#4-배포-후-확인과-현장-사용)에 따라 실제 스마트폰에서 QR 입장, 3라운드 배열, 탭 전환 및 상품 안내를 확인하는 것이다. 기존 관리자 탭을 새로고침하고 4자리 코드를 사용한다.
-- 새 버전을 운영에 반영할 경우 배포 전에 [D1 준비 6단계](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 0005의 열과 인덱스를 확인한다. 반영 후에는 [세션 확인과 재시작](docs/knowledge/booth-admin.md#세션-확인과-재시작), 자동 발급과 시간제 종료, 현장 요청량과 D1 사용량도 확인한다.
+- 세션 관리 버전의 현장 확인에서는 [D1 준비 6단계](docs/knowledge/booth-admin.md#1-d1-준비)의 0005 열과 인덱스, [세션 확인과 재시작](docs/knowledge/booth-admin.md#세션-확인과-재시작), 자동 발급과 시간제 종료, 현장 요청량과 D1 사용량도 확인한다.
 - [현장 확인](docs/knowledge/booth-admin.md#4-배포-후-확인과-현장-사용)에서는 공개 게임과 관리자 인증 분리, 스마트폰 카드 배치와 결과 복원, 관리자 지급 완료 표시를 확인한다. 새 버전 배포 후에는 4자리 수동 입장과 개별 QR 스캔, 번호 확대, 소개와 진행 복원, 순서 힌트의 번호와 그림 가독성, 유형별 탈락 기록, 인스타그램 연결을 확인한다.
 
 ## 상세 작업 기록
