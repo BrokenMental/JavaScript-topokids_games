@@ -178,6 +178,134 @@ test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기
   assert.equal((await issue()).visit_no, 4);
 });
 
+test('자동 발급은 시작할 때 한 번만 사용하고 QR, 차단과 자동 종료를 유지한다', async t => {
+  const { db, admin, send, start, issue, finish } = await setup(t);
+  const manual = await issue();
+  const enable = { enabled: true, autoCode: true, minutes: 10, confirmed: true };
+  assert.equal((await admin('directEntry', { ...enable, confirmed: false })).status, 400);
+  assert.equal((await admin('directEntry', enable)).autoCode, true);
+  await send('/api/visit', {});
+  assert.equal((await admin('list')).stats.total, 1);
+  const key = uuid();
+  const enter = key => send('/api/start', { key, direct: true });
+  const [a, b] = await Promise.all([enter(key), enter(key)]);
+  assert.equal(a.status, 200);
+  assert.deepEqual(a, b);
+  assert.match(a.code, /^\d{4}$/);
+  assert.notEqual(a.code, manual.code);
+  assert.equal((await start(a.code)).status, 409);
+  assert.equal((await start(manual.code)).status, 200);
+  const list = await admin('list', { filter: 'auto' });
+  assert.equal(list.total, 1);
+  assert.equal(list.stats.unused, 0);
+  assert.equal(list.directCount, 0);
+  assert.equal(list.rows[0].code, a.code);
+  assert.equal(list.rows[0].result, 'preparing');
+  const network = list.rows[0].network;
+  await admin('block', { network, blocked: true });
+  assert.equal((await enter(uuid())).status, 403);
+  await admin('block', { network, blocked: false });
+  db.exec("UPDATE admission_timer SET ends_at=unixepoch('now')-1");
+  assert.equal((await enter(uuid())).status, 428);
+  assert.equal((await admin('list')).autoCode, false);
+  assert.deepEqual(await enter(key), a);
+  assert.equal((await finish(key, wrong)).status, 200);
+  assert.equal((await enter(key)).status, 428);
+});
+
+test('자동 발급은 마지막 코드까지 사용한 뒤 미사용 판을 만들지 않고 중단한다', async t => {
+  const { db, admin, send } = await setup(t);
+  db.exec("WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<9999) " +
+    "INSERT INTO game_visits(code, issue_key) SELECT printf('%06d',n),'v4:'||n FROM nums");
+  t.mock.method(crypto, 'getRandomValues', a => a.fill(1));
+  await admin('directEntry', { enabled: true, autoCode: true, confirmed: true });
+  const enter = () => send('/api/start', { key: uuid(), direct: true });
+  assert.equal((await enter()).code, '0000');
+  assert.equal((await enter()).status, 507);
+  assert.equal((await admin('list', { filter: 'auto' })).total, 1);
+});
+
+test('같은 IP에서도 최근 응답과 진행 라운드는 세션별로 구분하고 늦은 알림은 무시한다', async t => {
+  const { db, admin, issue, start, send, finish } = await setup(t);
+  const key = uuid();
+  await start((await issue()).code, key);
+  await start((await issue()).code);
+  const active = () => admin('list', { filter: 'active' });
+  assert.equal((await active()).total, 2);
+  const ready = round => send('/api/ready', { key, round });
+  assert.equal((await ready(6)).status, 400);
+  for (const round of [1, 3, 2]) assert.equal((await ready(round)).status, 200);
+  db.exec("UPDATE game_visits SET last_seen=unixepoch('now')-61");
+  assert.equal((await active()).total, 0);
+  assert.equal((await send('/api/session', { key: uuid() })).status, 404);
+  assert.equal((await send('/api/session', { key })).allowed, false);
+  const list = await active();
+  assert.equal(list.total, 1);
+  assert.equal(list.rows[0].live_round, 3);
+  assert.equal(list.rows[0].result, 'pending');
+  assert.ok(!JSON.stringify(list).includes(key));
+  await finish(key, wrong);
+  assert.equal((await ready(4)).status, 409);
+  assert.equal((await active()).rows[0].result, 'wrong');
+});
+
+test('관리자가 승인한 탈락 세션만 한 번 재시작하고 응답 유실과 중복 요청에도 원본을 남긴다', async t => {
+  const { db, admin, issue, start, send, finish } = await setup(t);
+  const key = uuid();
+  const { visit_no: no, code } = await issue();
+  const props = { no, confirmed: true };
+  const allow = () => admin('allowRestart', props);
+  const status = nextKey => send('/api/session', { key, nextKey });
+  const restart = (next = uuid(), from = key) => send('/api/start', { key: next, restartFrom: from });
+  await start(code, key);
+  assert.equal((await allow()).status, 409);
+  await finish(key, wrong);
+  assert.equal((await restart()).status, 409);
+  assert.equal((await send('/admin', { action: 'allowRestart', ...props })).status, 401);
+  assert.equal((await admin('allowRestart', { no })).status, 400);
+  assert.equal((await allow()).status, 200);
+  assert.equal((await allow()).status, 409);
+  assert.equal((await status()).allowed, true);
+  assert.equal((await restart(uuid(), uuid())).status, 409);
+  db.exec("UPDATE game_visits SET restart_until=unixepoch('now')");
+  assert.equal((await status()).allowed, false);
+  assert.equal((await restart()).status, 409);
+  assert.equal((await allow()).status, 200);
+  const keys = [uuid(), uuid()];
+  const results = await Promise.all(keys.map(k => restart(k)));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  const i = results.findIndex(r => r.status === 200);
+  const next = keys[i];
+  assert.equal((await status()).allowed, false);
+  assert.equal((await status(next)).allowed, true);
+  assert.deepEqual(await restart(next), results[i]);
+  assert.notEqual(results[i].code, code);
+  assert.equal((await allow()).status, 409);
+  assert.equal((await finish(next, success)).status, 200);
+  assert.equal((await admin('allowRestart', { ...props, no: results[i].visitNo })).status, 409);
+  const list = await admin('list');
+  assert.deepEqual(list.rows.map(r => r.result), ['clear', 'wrong']);
+  assert.equal(list.rows[0].restarted_from, no);
+  assert.equal(list.rows[1].next_visit, results[i].visitNo);
+  assert.equal((await admin('list', { filter: 'active' })).total, 1);
+});
+
+test('코드 없는 입장도 시간 초과 후 재시작할 수 있고 차단 중에는 승인을 소모하지 않는다', async t => {
+  const { admin, send, finish } = await setup(t);
+  await admin('directEntry', { enabled: true, confirmed: true });
+  const key = uuid();
+  const { visitNo: no } = await send('/api/start', { key, direct: true });
+  await admin('directEntry', { enabled: false });
+  await finish(key, timeout);
+  const { network } = (await admin('list')).rows[0];
+  assert.equal((await admin('allowRestart', { no, confirmed: true })).status, 200);
+  const restart = () => send('/api/start', { key: uuid(), restartFrom: key });
+  await admin('block', { network, blocked: true });
+  assert.equal((await restart()).status, 403);
+  await admin('block', { network, blocked: false });
+  assert.match((await restart()).code, /^\d{4}$/);
+});
+
 test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 중 결과를 보존한다', async t => {
   const { admin, db, send, finish } = await setup(t);
   const startFree = key => send('/api/start', { key, direct: true });

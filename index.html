@@ -795,6 +795,7 @@
     #visit-row dd { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     #visit-row dt { white-space: nowrap; }
     #visit-row button { font-size: .8rem; font-weight: 700; background: #ffe6e5; color: #9b2236; border-radius: 10px; min-height: 36px; padding: 6px 10px; place-items: center; }
+    #visit-row #restart { background: #12654c; color: white; border: 0; min-height: 44px; padding-inline: 16px; }
     @media (max-height: 460px) { #visit-row button { min-height: 30px; padding: 4px 6px; } }
 
     html.managing, .managing body { overflow: visible; background: #f2f6f5; }
@@ -853,6 +854,7 @@
     #entry-mode .duration, #period-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     #admin .countdown { color: #12654c; font-size: .9rem; font-weight: 750; }
     #admin .countdown.urgent { color: #b12138; }
+    #admin .recent { color: #12654c; font-weight: 700; }
     #admin .tabs { margin: 18px 0; padding-bottom: 8px; border-bottom: 1px solid #cfdfd9; }
     #admin .tabs button { border: none; background: transparent; color: var(--soft); }
     #admin .tabs button[aria-pressed=true] { background: var(--green); color: white; }
@@ -1110,12 +1112,16 @@
     <div id="entry-mode" class="bar">
       <div><strong id="mode-note"></strong><small id="mode-time" hidden></small><small id="direct-count"></small></div>
       <div class="duration">
+        <label for="entry-kind">입장 방식</label>
+        <select id="entry-kind">
+          <option value="auto">코드 자동 발급</option><option value="direct">코드 없이 입장</option>
+        </select>
         <label for="direct-minutes">허용 시간</label>
         <select id="direct-minutes">
           <option value="0">직접 끌 때까지</option><option value="10">10분</option>
           <option value="30">30분</option><option value="60">1시간</option>
         </select>
-        <button id="direct-entry" role="switch" aria-label="코드 없이 입장" aria-checked="false">코드 없이 입장 OFF</button>
+        <button id="direct-entry" role="switch" aria-checked="false">코드 자동 발급 OFF</button>
       </div>
     </div>
     <details id="warnings" hidden>
@@ -1129,7 +1135,8 @@
         <form id="find-form">
           <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="번호, 코드, 발급일, IP 식별값">
           <select id="filter" aria-label="상태 필터">
-            <option value="all">전체 상태</option><option value="unused">미사용</option>
+            <option value="all">전체 상태</option><option value="active">최근 1분 접속</option>
+            <option value="auto">코드 자동 발급</option><option value="unused">미사용</option>
             <option value="expired">만료</option>
             <option value="preparing">준비 중</option><option value="pending">진행 중</option><option value="clear">클리어</option>
             <option value="lost">탈락</option><option value="due">지급 대기</option>
@@ -1143,7 +1150,7 @@
       <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
         <table aria-label="접속 번호 내림차순">
-          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>결과</th><th>IP 식별값</th><th>상품 지급</th></tr></thead>
+          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>진행 상태</th><th>IP 식별값</th><th>관리</th></tr></thead>
           <tbody id="entries"></tbody>
         </table>
         <p id="empty-list" hidden>조건에 맞는 기록이 없습니다.</p>
@@ -1287,8 +1294,9 @@
           <span id="percentile"></span>
           <span><span id="clear-total"></span>명 중 <strong id="clear-rank"></strong></span>
         </dd></div>
-        <div id="visit-row" hidden><dt>결과 저장</dt><dd><span id="save-state" role="status"></span>
-          <button type="button" id="retry-save" hidden>다시 저장</button></dd></div>
+        <div id="visit-row" hidden><dt id="visit-label">결과 저장</dt><dd><span id="save-state" role="status"></span>
+          <button type="button" id="retry-save" hidden>다시 저장</button>
+          <button type="button" id="restart" hidden>다시 시작</button></dd></div>
         <div><dt>종료 사유</dt><dd id="reason"></dd></div>
         <div id="cleared-at-row" hidden><dt>통과 시각</dt><dd><time id="cleared-at"></time></dd></div>
       </dl>
@@ -1510,6 +1518,7 @@
     });
 
     let visitKey;
+    let visitCode;
     let displayedResult;
     let submitting = false;
     const codeDialog = get('code-dialog');
@@ -1559,9 +1568,11 @@
           sessionStorage.removeItem(DIRECT_KEY);
           sessionStorage.removeItem(VISIT_KEY);
           visitKey = key;
+          visitCode = answer.code;
           play();
         } else {
           showMessage(answer.error === 403 ? '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.'
+            : answer.error === 507 ? '남은 참가 코드가 없어요. 운영자에게 문의해 주세요.'
             : answer.error === 429 ? '5분 후 다시 시도해 주세요.' : '입장을 확인하지 못했어요. 다시 시도해 주세요.');
         }
       } catch {
@@ -1623,6 +1634,7 @@
         clearScan();
         codeDialog.close();
         visitKey = key;
+        visitCode = code;
         play();
       } catch {
         error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
@@ -1645,7 +1657,7 @@
       if (!sync || sync.sending) return;
       clearTimeout(sync.timer);
       sync.sending = true;
-      const response = await postData('/api/ready', { key: visitKey, readyAge: readyAge(readyAt) });
+      const response = await postData('/api/ready', { key: visitKey, readyAge: readyAge(readyAt), round: roundIndex + 1 });
       if (readySync !== sync) return;
       sync.sending = false;
       if (!response.error || response.error < 500) {
@@ -1694,6 +1706,8 @@
       summary.textContent = value.rejected ? '운영자에게 문의해 주세요.'
         : value.visitNo ? '상품을 받아가세요!' : '기록을 확인하고 있어요.';
       get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey || (value.reason === 'clear' && !!value.visitNo);
+      get('visit-label').textContent = !value.visitNo ? '결과 저장'
+        : value.visitCode ? '코드 ' + value.visitCode : '참여 ' + value.visitNo + '번';
       get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '완료' : '';
       showStanding(value);
     }
@@ -1701,6 +1715,7 @@
     function completeSync(value) {
       stopSync();
       showResultStatus(value);
+      watchSession();
       try {
         const saved = readResult();
         if (saved?.visitKey === value.visitKey && !saved.visitNo && !saved.rejected) saveResult(value);
@@ -1751,6 +1766,80 @@
     }
     get('retry-save').onclick = recordResult;
     window.addEventListener('online', recordResult);
+
+    const restart = get('restart');
+    let sessionTimer;
+    let sessionWatch;
+    function watchSession(immediate = false) {
+      clearTimeout(sessionTimer);
+      sessionWatch = null;
+      const value = displayedResult;
+      const key = value ? value.visitKey : visitKey;
+      if (!GAME_CONFIG.recordVisits || !key || document.hidden || (value && !value.visitNo)) return;
+      const watch = {};
+      sessionWatch = watch;
+      const failed = value && value.reason !== 'clear';
+      const since = Date.now();
+      async function check() {
+        if (sessionWatch !== watch || document.hidden) return;
+        const { allowed } = await postData('/api/session', { key, nextKey: value?.nextKey });
+        if (sessionWatch !== watch || document.hidden) return;
+        if (failed && typeof allowed === 'boolean' && !restart.disabled) {
+          restart.hidden = !allowed;
+          get('save-state').hidden = allowed;
+        }
+        schedule();
+      }
+      function schedule() {
+        const age = Date.now() - since;
+        // 결과를 켜 둔 채 떠나도 계속 요청하지 않는다. 복귀·새로고침 시 즉시 확인한다.
+        const delay = failed && age < 60000 ? 5000 : 25000;
+        if (value && age + delay > 300000) return;
+        sessionTimer = setTimeout(check, delay);
+      }
+      if (immediate) check();
+      else schedule();
+    }
+    function resumeSession() {
+      if (displayedResult || releaseTurn) watchSession(true);
+    }
+    document.addEventListener('visibilitychange', resumeSession);
+    window.addEventListener('online', resumeSession);
+
+    restart.onclick = async () => {
+      const value = displayedResult;
+      if (restart.hidden || !value?.visitNo || value.reason === 'clear' || !await claimTurn()) return;
+      restart.disabled = true;
+      try {
+        if (readResult()?.visitKey !== value.visitKey) return location.reload();
+        // 새 판의 응답을 놓쳐도 같은 키로 다시 확인할 수 있게 먼저 저장한다.
+        value.nextKey ??= crypto.randomUUID();
+        saveResult(value);
+        if (!characters.length) await prepareArtwork();
+        const answer = await postData('/api/start', { key: value.nextKey, restartFrom: value.visitKey });
+        if (displayedResult !== value || readResult()?.visitKey !== value.visitKey) return location.reload();
+        if (!answer.visitNo) {
+          if (answer.error === 409) {
+            restart.hidden = true;
+            get('save-state').hidden = false;
+          }
+          showMessage(answer.error === 409 ? '재시작 허용이 끝났어요. 운영자에게 문의해 주세요.'
+            : [403, 429, 507].includes(answer.error) ? '지금은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
+            : '연결을 확인한 뒤 다시 시도해 주세요.');
+          return;
+        }
+        visitKey = value.nextKey;
+        visitCode = answer.code;
+        clearScan();
+        localStorage.removeItem(STORAGE_KEY);
+        play();
+      } catch {
+        showMessage('재시작할 수 없어요. 브라우저의 저장 설정을 확인해 주세요.');
+      } finally {
+        restart.disabled = false;
+        if (!result.hidden) endTurn();
+      }
+    };
 
     async function loadCharacter([name, centers], retry = false) {
       const image = new Image();
@@ -2045,7 +2134,7 @@
     let layout;
     function checkpoint(phase, until, friendIndex) {
       // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
-      const snapshot = { visitKey, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
+      const snapshot = { visitKey, visitCode, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
         targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
@@ -2071,13 +2160,19 @@
     }
 
     function prepareRound(moveFocus, saved) {
+      // 알림이 지연돼도 힌트와 선택 시간에 영향을 주지 않는다.
+      if (visitKey && GAME_CONFIG.recordVisits) {
+        clearTimeout(readySync?.timer);
+        readySync = { attempt: 0 };
+        recordReady();
+      }
       const original = saved?.layout;
       question = makeQuestion(targets[roundIndex], original);
       types[roundIndex] = question.type;
       question.label = TYPE_LABELS[question.type];
       const sequence = question.type === 'sequence';
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
-      get('preview-round').textContent = '라운드 ' + progress;
+      get('preview-round').textContent = '라운드 ' + progress + (visitCode ? ' · 코드 ' + visitCode : '');
       get('round-title').textContent = progress + ' · ' + question.label;
       get('preview-art').replaceChildren();
       game.hidden = true;
@@ -2234,6 +2329,7 @@
         types: types.slice(0, roundIndex + 1) };
       if (visitKey) {
         outcome.visitKey = visitKey;
+        outcome.visitCode = visitCode;
         outcome.readyAt = readyAt;
       }
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
@@ -2377,7 +2473,10 @@
       get('elapsed').textContent = resultSeconds(value.elapsedMs);
       stopSync();
       displayedResult = value;
+      restart.hidden = true;
+      get('save-state').hidden = false;
       showResultStatus(value);
+      watchSession(!fresh);
       if (value.visitKey && !value.visitNo && !value.rejected && GAME_CONFIG.recordVisits) {
         resultSync = { value, attempt: 0 };
         recordResult();
@@ -2449,6 +2548,7 @@
       get('meet-prev').disabled = index === 0;
       get('meet-step').textContent = ready ? '토포키즈 친구들'
         : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
+      if (visitCode) get('meet-step').textContent += ' · 코드 ' + visitCode;
       if (ready) {
         showParade();
         get('ready-title').focus();
@@ -2466,11 +2566,6 @@
     function enterRounds(saved) {
       get('meet').hidden = true;
       readyAt ??= Date.now();
-      // 서버 응답을 기다리지 않고 진행한다. 시작 알림이 유실되면 결과와 함께 복구한다.
-      if (visitKey && GAME_CONFIG.recordVisits) {
-        readySync = { attempt: 0 };
-        recordReady();
-      }
       prepareRound(!saved, saved);
     }
     get('ready').onclick = () => enterRounds();
@@ -2482,12 +2577,16 @@
       elapsedMs = saved?.elapsedMs ?? 0;
       layout = undefined;
       displayedResult = null;
+      if (saved) {
+        visitKey = saved.visitKey;
+        visitCode = saved.visitCode;
+      }
+      watchSession(!!saved);
       result.hidden = true;
       delete document.body.dataset.outcome;
       showMessage('');
       intro.hidden = true;
       if (saved) {
-        visitKey = saved.visitKey;
         // 이전 버전의 진행 기록에는 고정 순서만 있었다.
         types = saved.types ?? ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'];
         targets = characters.length >= 2 ? saved.targets.map(findFriend) : saved.targets.map(() => null);
@@ -2850,6 +2949,9 @@
         return box;
       }
       const directEntry = get('direct-entry');
+      const entryKind = get('entry-kind');
+      const modeName = () => entryKind.selectedOptions[0].textContent;
+      entryKind.onchange = () => { directEntry.textContent = modeName() + ' OFF'; };
       const duration = get('direct-minutes');
       let modeEnd;
       let countdowns = [];
@@ -2857,8 +2959,10 @@
         const enabled = directEntry.getAttribute('aria-checked') !== 'true';
         const minutes = enabled ? Number(duration.value) : 0;
         const limit = minutes ? minutes + '분 뒤 자동으로 종료됩니다.' : '직접 끌 때까지 유지됩니다.';
-        if (enabled && !confirm('게임 주소를 아는 누구나 참가 코드 없이 시작할 수 있습니다. ' + limit + ' 켤까요?')) return;
-        change({ action: 'directEntry', enabled, confirmed: enabled, minutes });
+        const autoCode = enabled && entryKind.value === 'auto';
+        const warning = autoCode ? '시작할 때마다 4자리 코드가 발급되고 즉시 사용됩니다. ' : '';
+        if (enabled && !confirm('게임 주소를 아는 누구나 코드 입력 없이 시작할 수 있습니다. ' + warning + limit + ' 켤까요?')) return;
+        change({ action: 'directEntry', enabled, autoCode, confirmed: enabled, minutes });
       };
       function remaining(seconds) {
         const digits = n => String(n).padStart(2, '0');
@@ -2890,16 +2994,18 @@
           else get('mode-time').textContent = '자동 종료까지 ' + remaining(left);
         }
       }
-      function renderMode({ directEntry: enabled, directUntil, clock }) {
+      function renderMode({ directEntry: enabled, autoCode, directUntil, clock }) {
         modeEnd = directUntil ? performance.now() + (directUntil - clock) * 1000 : null;
         get('mode-time').hidden = !modeEnd;
         duration.hidden = duration.labels[0].hidden = enabled;
+        if (enabled) entryKind.value = autoCode ? 'auto' : 'direct';
+        entryKind.hidden = entryKind.labels[0].hidden = enabled;
         directEntry.disabled = false;
         directEntry.setAttribute('aria-checked', String(enabled));
-        directEntry.textContent = '코드 없이 입장 ' + (enabled ? 'ON' : 'OFF');
+        directEntry.textContent = modeName() + (enabled ? ' ON' : ' OFF');
         get('entry-mode').classList.toggle('enabled', enabled);
         get('mode-note').textContent = !enabled ? '게임을 시작하려면 참가 코드가 필요합니다.'
-          : '코드 없이 입장 허용 중 · ' + (directUntil
+          : (autoCode ? '4자리 자동 발급' : '코드 없이 입장') + ' · ' + (directUntil
             ? kst.format(new Date(directUntil * 1000)).slice(-8) + ' 자동 종료' : '직접 끌 때까지 유지');
         if (modeEnd) tickClocks();
       }
@@ -2959,6 +3065,8 @@
           }
           addCell(n);
           const code = addCell(row.code ?? '코드 없이');
+          if (row.automatic) code.append(el('small', '자동 발급'));
+          if (row.restarted_from) code.append(el('small', row.restarted_from + '번 재시작'));
           if (row.seconds_left != null && row.code?.length === 4) {
             const line = el('div', row.code, 'pass-line');
             line.append(passButtons(row.code));
@@ -2974,10 +3082,16 @@
           addCell(playTimes(row));
           addCell(row.elapsed_ms === null ? '—' : resultSeconds(row.elapsed_ms));
           const result = addCell();
-          const resultLabel = ['wrong','timeout'].includes(row.result) ? row.round_no + 'R ' + status : status;
+          const round = row.result === 'pending' ? row.live_round : row.round_no;
+          const resultLabel = round && row.result !== 'clear' ? round + 'R ' + status : status;
           result.append(el('span', resultLabel, 'tag ' + row.result));
           if (['wrong', 'timeout'].includes(row.result)) {
             result.append(el('small', TYPE_LABELS[row.failed_type] ?? '유형 기록 없음'));
+          }
+          if (row.last_seen) {
+            const time = kst.format(new Date(row.last_seen * 1000));
+            result.append(el('small', row.active ? '최근 응답 ' + time.slice(-8) : '마지막 ' + time.slice(5),
+              row.active ? 'recent' : ''));
           }
           addCell(row.network?.slice(0, 10) || '—');
           const action = addCell();
@@ -2985,6 +3099,15 @@
           else if (row.result === 'clear') {
             action.append(button('상품 지급', () => {
               if (confirm(n + '번에 상품을 지급하고 완료 처리할까요?')) change({ action: 'prize', no: n });
+            }, 'primary'));
+          } else if (['wrong', 'timeout'].includes(row.result)) {
+            if (row.next_visit) action.textContent = row.next_visit + '번으로 연결됨';
+            else if (row.restart_until) {
+              action.append('재시작 허용 중', el('small', kst.format(new Date(row.restart_until * 1000)).slice(-8) + '까지'));
+            } else action.append(button('재시작 허용', () => {
+              const who = row.code ? n + '번 (코드 ' + row.code + ')' : n + '번';
+              if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? 새 코드가 사용됩니다.'))
+                change({ action: 'allowRestart', no: n, confirmed: true });
             }, 'primary'));
           } else {
             action.className = 'no-prize';

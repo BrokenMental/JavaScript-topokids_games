@@ -9,6 +9,7 @@ const schema = readFileSync(new URL('../migrations/0001_game_visits.sql', import
 const questions = readFileSync(new URL('../migrations/0002_question_types.sql', import.meta.url), 'utf8');
 const started = readFileSync(new URL('../migrations/0003_started_at.sql', import.meta.url), 'utf8');
 const standing = readFileSync(new URL('../migrations/0004_clear_standing.sql', import.meta.url), 'utf8');
+const sessions = readFileSync(new URL('../migrations/0005_live_sessions.sql', import.meta.url), 'utf8');
 
 export function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -16,6 +17,7 @@ export function fixture() {
   db.exec(questions);
   db.exec(started);
   db.exec(standing);
+  db.exec(sessions);
   const DB = {
     prepare(sql) {
       const q = db.prepare(sql);
