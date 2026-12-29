@@ -14,7 +14,7 @@ function advance(race, frames) {
 }
 
 test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', () => {
-  for (const [start, reason] of [[0, 'low'], [44, 'fall'], [82, 'rush']]) {
+  for (const [start, reason] of [[0, 'low'], [44, 'fall'], [28, 'rush']]) {
     const race = createRace(config);
     race.distance = start;
     advance(race, 360);
@@ -64,8 +64,12 @@ test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전
   assert.equal(race.charge, 0);
   assert.ok(race.fever > 3);
   race.jump();
-  assert.equal(race.used, 0);
-  advance(race, 400);
+  assert.equal(race.used, 1);
+  advance(race, 100);
+  assert.equal(race.grounded, true);
+  assert.ok(race.impact > 0);
+  advance(race, 300);
+  assert.equal(race.impact, 0);
   assert.ok(race.distance > 116);
   advance(race, 100);
   assert.equal(race.fever, 0);
@@ -73,6 +77,39 @@ test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전
   assert.equal(race.reason, '');
   advance(race, 300);
   assert.equal(race.reason, 'tower');
+});
+
+test('날아오는 양은 달리면 통과하고 같은 높이로 점프하면 부딪힌다', () => {
+  for (const jump of [false, true]) {
+    const race = createRace(config);
+    race.distance = 83;
+    if (jump) race.jump();
+    advance(race, 105);
+    assert.equal(race.reason, jump ? 'sky' : '');
+    if (!jump) assert.equal(race.total, 2);
+  }
+});
+
+test('피버 2단 점프는 공중에서 끝나도 착지 때 한 번만 흔들리고 일반 착지는 흔들리지 않는다', () => {
+  for (const fever of [0, .55]) {
+    const race = createRace(config);
+    race.distance = 120;
+    race.fever = fever;
+    race.jump();
+    advance(race, 36);
+    race.jump();
+    assert.equal(race.used, 2);
+    advance(race, 40);
+    assert.equal(race.fever, 0);
+    assert.ok(race.y > 0);
+    assert.equal(race.impact, 0);
+    for (let i = 0; i < 120 && !race.grounded; i++) race.step(dt);
+    assert.equal(race.reason, '');
+    assert.equal(race.grounded, true);
+    assert.equal(race.impact, fever ? config.shakeSeconds : 0);
+    advance(race, 32);
+    assert.equal(race.impact, 0);
+  }
 });
 
 // 장애물 중심에 도달하기 약 0.4초 전 점프. 높은 벽과 넓은 틈에서는 먼저 뛰고 정점 부근에서 다시 뛴다.
@@ -84,7 +121,7 @@ function runCourse(settings, offset) {
     if (!race.fever && hazard) {
       const speed = Math.min(settings.maxSpeed, settings.speed + race.distance * settings.acceleration);
       const double = ['tower', 'wide'].includes(hazard.kind);
-      if (hazard.safe) next++;
+      if (hazard.safe || hazard.kind === 'sky') next++;
       else if (hazard.at - race.distance <= speed * ((double ? .67 : .40) + offset)) {
         race.jump();
         if (double) second = frame + 43;
