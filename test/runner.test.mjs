@@ -11,8 +11,8 @@ const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')')
 const dt = 1 / 120;
 // 390×844 세로 화면의 지면은 692px에 있다.
 const portrait = { fallDepth: (844 - 692) / (390 / 16.5) + feverLook(0).size };
-function createRace(settings, field = portrait) {
-  return start(settings, field);
+function createRace(settings, field = portrait, route = 0) {
+  return start(settings, field, route);
 }
 
 function advance(race, frames) {
@@ -315,6 +315,7 @@ test('열 번째 별로 가속해 벽과 낭떠러지를 통과한 뒤에는 다
   race.distance = 60;
   race.charge = 8;
   race.stars.push({ at: 60, y: 1 }, { at: 62, y: 1 });
+  race.stars.sort((a,b) => a.at-b.at);
   race.step(dt);
   assert.equal(race.charge, 9);
   assert.equal(race.fever, 0);
@@ -553,8 +554,8 @@ test('피버 2단 점프는 공중에서 끝나도 착지 때 한 번만 흔들�
 });
 
 // 장애물 중심에 도달하기 약 0.4초 전 점프. 높은 벽과 넓은 틈에서는 먼저 뛰고 정점 부근에서 다시 뛴다.
-function runCourse(settings, offset) {
-  const race = createRace(settings);
+function runCourse(settings, offset, route, delay) {
+  const race = createRace(settings, portrait, route);
   let next = 0, second;
   for (let frame = 0; frame < 15000 && !race.reason; frame++) {
     const hazard = race.hazards[next];
@@ -565,14 +566,14 @@ function runCourse(settings, offset) {
       if (hazard.at + hazard.width/2 < race.distance || hazard.safe || hazard.kind === 'sky') next++;
       else if (hazard.at - race.distance <= speed * ((double ? .67 : .40) + offset)) {
         race.jump();
-        if (double && hazard.at > race.distance) second = frame + 43;
+        if (double && hazard.at > race.distance) second = frame + delay;
         next++;
       }
     }
     if (frame === second) race.jump();
     race.step(dt);
   }
-  assert.equal(race.reason, 'clear', '실패 지점 ' + race.distance);
+  assert.equal(race.reason, 'clear', `코스 ${route} 입력 ${offset}s·${delay}틱 실패 지점 ${race.distance}`);
   assert.equal(race.distance, 1000);
   return race;
 }
@@ -671,11 +672,60 @@ test('구간마다 속도가 계속 오르고 후반 지상 양과 공중 양의
   assert.equal(race.hazards.filter(h => h.gap).length, 15);
 });
 
-test('점프를 0.1초 앞당기거나 늦춰도 피버 유무와 관계없이 완주할 수 있다', () => {
-  for (const offset of [-.10, 0, .10]) {
-    const boosted = runCourse(config, offset);
-    const normal = runCourse({ ...config, stars: Infinity, shieldMeters: [] }, offset);
-    assert.ok(boosted.time < normal.time);
-    assert.ok(boosted.shield && !boosted.shields[1].taken);
+test('세 코스의 연습 구간은 같고 교대 후 배치가 다르며 충돌 검사 순서가 유지된다', () => {
+  const courses = [0,1,2].map(route => createRace(config, portrait, route));
+  for (const race of courses) {
+    assert.deepEqual(race.hazards.filter(h=>h.at<200), courses[0].hazards.filter(h=>h.at<200));
+    assert.equal(race.hazards.length,56);
+    assert.equal(race.stars.filter(s=>s.gold).length,9);
+    assert.ok(race.stars.every((s,i,a)=>!i || a[i-1].at<s.at));
+    assert.ok(race.hazards.every((h,i,a)=>!i || a[i-1].at+a[i-1].width/2 < h.at-h.width/2));
+  }
+  for (const start of [200,400,600,800]) {
+    const layouts = courses.map(r => r.hazards.filter(h=>h.at>=start && h.at<start+200));
+    assert.equal(new Set(layouts.map(layout=>JSON.stringify(layout))).size,3);
   }
 });
+
+test('빠른 후반에도 넓은 틈에서 한 번의 점프로 건널 수 있는 시간이 길어지지 않는다', () => {
+  const settings = {...config, stars: Infinity, shieldMeters: []};
+  for (const gap of createRace(settings).hazards.filter(h=>h.kind==='wide')) {
+    const approach = createRace(settings);
+    approach.distance = gap.at-10;
+    let passed = 0;
+    while (approach.distance < gap.at-gap.width/2) {
+      const r = createRace(settings);
+      r.distance = approach.distance;
+      r.jump();
+      for (let i=0; i<150 && !r.reason && (!r.grounded || r.distance<gap.at+gap.width/2); i++) r.step(dt);
+      if (r.grounded && r.distance>=gap.at+gap.width/2) passed++;
+      approach.step(dt);
+    }
+    assert.ok(passed<=6, gap.at+'m에서 '+passed+'틱');
+  }
+});
+
+test('지상 충돌은 추락 위치로 저장되지 않고 착지 효과는 착지할 때 한 번 시작한다', () => {
+  const r = createRace(config);
+  r.jump();
+  advance(r,100);
+  assert.ok(r.landed>0 && r.grounded);
+  const landed = r.landed;
+  advance(r,180);
+  assert.equal(r.landed,landed);
+  assert.equal(r.reason,'low');
+  assert.equal(r.y,0);
+});
+
+for (const route of [0,1,2]) {
+  test(`코스 ${route+1}에서 첫 점프와 두 번째 입력을 달리해도 피버 유무와 관계없이 완주한다`, () => {
+    for (const offset of [-.10,-.05,0,.05,.10]) {
+      for (const delay of [38,43,48]) {
+        const boosted = runCourse(config,offset,route,delay);
+        const normal = runCourse({ ...config, stars: Infinity, shieldMeters: [] },offset,route,delay);
+        assert.ok(boosted.time < normal.time);
+        assert.ok(boosted.shield && !boosted.shields[1].taken);
+      }
+    }
+  });
+}

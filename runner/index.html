@@ -197,6 +197,7 @@
     #run-action { width: min(78%, 300px); min-height: clamp(52px, 9dvh, 72px); font-size: clamp(18px, 3dvh, 23px); }
     #run-tip {
       position: absolute; inset: 16% 0 auto; pointer-events: none; font-size: clamp(15px, 3.2dvh, 24px);
+      width: fit-content; margin-inline: auto;
     }
     #runner.playing { touch-action: none; cursor: pointer; }
     #runner.playing #run-action { touch-action: none; }
@@ -271,9 +272,9 @@
       <h2 id="rules-title" tabindex="-1" autofocus>게임 방법</h2>
       <p id="relay-rule"></p>
       <p><strong>화면 터치</strong>나 스페이스바로 벽과 낭떠러지, 달려오는 양을 넘으세요. <strong>날개 달린 양</strong>은 점프하지 말고 아래로 지나가세요.</p>
-      <p><strong id="double-rule"></strong>부터는 높이 뛰었을 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
+      <p><strong id="double-rule"></strong>부터는 공중에서 주자 옆에 화살표가 보일 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
       <p>낭떠러지에 빠지면 바로 한 번 더 눌러 <strong>구출 점프!</strong> 누른 곳에서 평소만큼만 뛰니 너무 늦으면 발판에 닿지 않아요. 틈마다 한 번씩 쓸 수 있어요.</p>
-      <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 커진 채로 장애물을 통과하고, 발밑에 <strong>무지개 발판</strong>이 보이는 동안은 낭떠러지도 달려서 건널 수 있어요.</p>
+      <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 커진 채로 장애물을 통과하고, 발밑에 <strong>무지개 발판</strong>이 보이는 동안은 낭떠러지도 달려서 건널 수 있어요. 이때 흐려진 별은 모을 수 없어요.</p>
       <p><strong>왕관 쓴 황금별</strong>은 별 3개예요. <strong>파란 방패</strong>를 먹으면 충돌이나 추락을 한 번 막아 줘요. 보호막은 하나만 가질 수 있어요.</p>
       <form method="dialog"><button class="action key"><span>확인</span></button></form>
     </dialog>
@@ -323,8 +324,10 @@
       return { n, mark, d, span, back: offset(d), front: offset(-d) };
     }
 
-    function createRace(config, field) {
+    function createRace(config, field, route = 0) {
       const goal = config.goal;
+      const speedAt = d => Math.min(config.maxSpeed, config.speed +
+        Math.min(d,config.legMeters)*config.acceleration + Math.max(0,d-config.legMeters)*config.lateAcceleration);
       const hazards = [], stars = [];
       const shields = config.shieldMeters.filter(at => at < goal).map(at => ({ at, y: 1.1 }));
       // 구간마다 점프와 지상 통과의 순서를 달리하고 후반에는 연속 점프 사이에 착지할 거리를 둔다.
@@ -335,12 +338,23 @@
         [607,'low'],[624,'wide'],[643,'sky'],[657,'rush'],[676,'tower'],[695,'gap'],[709,'box'],[727,'wide'],[747,'tower'],[767,'sky'],[787,'rush'],
         [807,'low'],[824,'wide'],[844,'sky'],[856,'rush'],[874,'tower'],[892,'box'],[910,'wide'],[930,'sky'],[942,'rush'],[959,'tower'],[978,'gap'],[992,'rush']
       ];
-      for (const [at,kind] of course) {
+      // 연습 구간과 방패 앞뒤는 고정하고 검증한 순서 중 하나로 달린다.
+      const changes = [
+        {},
+        {234:[236,'box'],292:[290,'rush'],327:[328,'sky'],438:[436,'rush'],452:[451,'sky'],578:[579,'box'],
+         643:[642,'rush'],657:[658,'sky'],709:[708,'rush'],844:[843,'rush'],856:[857,'sky'],892:[893,'rush']},
+        {234:[232,'rush'],292:[294,'box'],379:[377,'box'],490:[488,'sky'],527:[526,'rush'],593:[592,'rush'],
+         657:[656,'box'],709:[710,'sky'],856:[857,'box'],930:[929,'rush'],942:[943,'sky']}
+      ][route];
+      for (const entry of course) {
+        const [at,kind] = changes[entry[0]] || entry;
         if (at > goal - 6) break;
         const gap = kind === 'gap' || kind === 'wide';
         // 2단 점프를 막 익힌 첫 기둥만 입력 여유를 준다. 한 번의 점프로는 넘지 못한다.
         const practice = at === 69;
-        const width = gap ? (kind === 'wide' ? 7.6 : 4) : practice ? .96 : 1.28;
+        const wide = kind === 'wide';
+        const span = at < config.legMeters ? (wide ? 7.6 : 4) : speedAt(at)*(wide ? .79 : .46);
+        const width = gap ? span : practice ? .96 : 1.28;
         const tower = practice ? 2.65 : 2.85 + .25*Math.max(0,Math.floor(at/config.legMeters)-1);
         const height = { low: .88, box: 1.5, tower, rush: 1.1, sky: 1.1 }[kind] || 0;
         const rate = kind === 'rush' ? 1.38 : kind === 'sky' ? 1.27 : 1;
@@ -354,15 +368,15 @@
           stars.push({ at: at + offset, y: peak - (high && offset ? .8 : 0), gold });
         }
       }
-      const speedAt = d => Math.min(config.maxSpeed, config.speed +
-        Math.min(d,config.legMeters)*config.acceleration + Math.max(0,d-config.legMeters)*config.lateAcceleration);
+      let nextStar = 0, nextHazard = 0;
       const race = {
         get speed() { return speedAt(race.distance); },
         get warning() {
           if (!race.fever || race.fever > 1) return '';
           let end = race.distance;
           for (let t=race.fever; t>1e-9; t-=STEP) end += speedAt(end)*config.boost*STEP;
-          for (const h of hazards) {
+          for (let i=nextHazard; i<hazards.length; i++) {
+            const h = hazards[i];
             if (h.safe) continue;
             const dx = h.at-end;
             if (h.gap && dx > EDGE_SUPPORT-h.width/2 && dx <= speedAt(end)*.45+h.width/2-EDGE_SUPPORT) return '낭떠러지';
@@ -372,9 +386,9 @@
           return '';
         },
         get leg() { return Math.min(config.characters.length - 1, Math.floor(race.distance / config.legMeters)); },
-        goal, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
+        goal, route, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
         shields, shield: false, burst: 0, goldTime: -1, rescue: null,
-        charge: 0, total: 0, fever: 0, impact: 0, reason: '', jump, step
+        charge: 0, total: 0, fever: 0, impact: 0, landed: -1, reason: '', jump, step
       };
       // 착지 직전의 입력과 절벽 끝을 살짝 지난 입력도 받는다.
       let buffer = 0, grace = 0, giantJump = false, pit = null;
@@ -406,8 +420,11 @@
           item.taken = race.time;
           race.shield = true;
         }
-        for (const s of stars) {
-          if (s.taken || Math.abs(s.at-race.distance) > .95 || (boosted && !s.gold)) continue;
+        for (let i=nextStar; i<stars.length; i++) {
+          const s = stars[i];
+          if (s.at > race.distance+.95) break;
+          if (s.taken || s.at < race.distance-.95) { nextStar = i+1; continue; }
+          if (boosted && !s.gold) continue;
           const reach = boosted ? feverLook(race.fever, true).size + .35 : 2.15;
           if (s.y < race.y-.55 || s.y > race.y+reach) continue;
           s.taken = race.time;
@@ -460,7 +477,10 @@
         race.y += race.vy * dt;
         collectItems(boosted);
         let overGap = null;
-        for (const h of hazards) {
+        for (let i=nextHazard; i<hazards.length; i++) {
+          const h = hazards[i];
+          if (h.at-h.width/2 > race.distance+.43) break;
+          if (h.at+h.width/2 < race.distance-.43) { nextHazard = i+1; continue; }
           const dx = Math.abs((h.at - race.distance) * h.rate);
           if (h.gap) {
             if ((!h.safe || h === pit) && dx < h.width / 2 - EDGE_SUPPORT) overGap = h;
@@ -472,6 +492,7 @@
             // 마지막 피버 이동으로 이미 몸이 겹친 대상만 마저 통과한다.
             if (boosted) { h.safe = true; continue; }
             if (block(h)) continue;
+            if (race.grounded) race.y = race.vy = 0;
             race.reason = h.kind;
             return;
           }
@@ -496,7 +517,10 @@
           race.grounded = false;
           race.used = 1;
         } else if ((!overGap || race.fever) && race.y <= 0 && race.vy <= 0) {
-          if (giantJump && !overGap) race.impact = config.shakeSeconds;
+          if (!race.grounded && !overGap) {
+            race.landed = race.time;
+            if (giantJump) race.impact = config.shakeSeconds;
+          }
           giantJump = false;
           race.used = race.y = race.vy = 0;
           race.grounded = true;
@@ -579,7 +603,7 @@
         return image;
       }
       const valley = load('valley.webp?v=3');
-      const cliff = load('cliff.webp?v=3');
+      const cliff = load('cliff.webp?v=4');
       const worlds = load('worlds.webp?v=2', null, true);
       const tiles = load('tiles.webp?v=3', null, true);
       const pillars = load('pillars.webp?v=3');
@@ -665,7 +689,7 @@
 
       const ink = '#173d48';
       const controls = get('run-controls');
-      let w, h, floor, unit, ratioLimit = 2;
+      let w, h, floor, unit, ratioLimit = 2, light = false;
       function resize() {
         w = canvas.clientWidth;
         h = canvas.clientHeight;
@@ -735,16 +759,17 @@
         polygon([x,y-r, x+r*.22,y-r*.22, x+r*.72,y, x+r*.22,y+r*.22,
           x,y+r, x-r*.22,y+r*.22, x-r*.72,y, x-r*.22,y-r*.22],color);
       }
-      function collectible(s,x,y,t,leg) {
+      function collectible(s,x,y,t,leg,fever) {
         const age = s.taken ? (t-s.taken)*4 : 0;
         const gem = s.gold ? goldGem : stages[leg].gem;
         const pulse = reduceMotion.matches ? 0 : Math.sin(t*4+s.at);
         const r = (s.gold ? .74 : .50)*(1-age);
         if (r <= 0) return;
         ctx.save();
+        if (fever && !s.gold && !s.taken) ctx.globalAlpha = .3;
         ctx.translate(x,y-unit*(age + (s.gold ? .16 : 0)));
         ctx.scale(unit,unit);
-        if (age && !reduceMotion.matches) {
+        if (age && !light && !reduceMotion.matches) {
           for (let i=0; i<5; i++) {
             const angle = s.at + i*Math.PI*.4;
             const spread = .4+age*.8;
@@ -805,28 +830,41 @@
         glint(.83,-.75,.26,'white');
         ctx.restore();
       }
-      function shieldBubble(x,y,burst) {
-        const age=burst ? 1-burst/config.shieldBurstSeconds : 0;
-        const r=unit*(1.37+age*1.3);
+      function sparks(x,y,p,shield) {
+        const color=shield?'#72faff':'#ffad4e';
+        const n=light?6:12;
         ctx.save();
-        ctx.globalAlpha=1-age;
-        if (!burst) {
-          const bubble=ctx.createRadialGradient(x-r*.32,y-r*.35,0,x,y,r);
-          bubble.addColorStop(0,'#f6ffff91');
-          bubble.addColorStop(.46,'#96fffa00');
-          bubble.addColorStop(.79,'#50bcff57');
-          bubble.addColorStop(.94,'#5867e9b8');
-          bubble.addColorStop(1,'#5affffdd');
-          oval(x,y,r,r,bubble,gradient(y-r,y+r,'#f9ffff','#77ebff'),unit*.055);
-          ctx.beginPath();
-          ctx.arc(x,y,r*.86,3.73,4.37);
-          ctx.strokeStyle='white';
-          ctx.lineWidth=unit*.1;
-          ctx.stroke();
+        ctx.translate(x,y);
+        ctx.scale(unit,unit);
+        ctx.globalAlpha=1-p;
+        const r=(shield?1.2:.45)+p*1.9;
+        oval(0,0,r,r,color+'40',color,.09);
+        for (let i=0;i<n;i++) {
+          ctx.rotate(Math.PI*2/n);
+          const d=r+(i%3)*.24;
+          polygon([d,-.14,d+.44,0,d-.16,.13],i%2?color:'white','#ffffffaa',.035);
+          if (!light) glint(d+.13,.37,.21,'white');
         }
-        for(let i=0;i<(burst?12:2);i++){
-          const a=i*Math.PI/(burst?6:1)-.65;
-          glint(x+Math.cos(a)*r,y+Math.sin(a)*r,unit*(burst ? .36 : .22),i%2?'#77ffff':'white');
+        ctx.restore();
+      }
+      function shieldBubble(x,y) {
+        const r=unit*1.37;
+        ctx.save();
+        const bubble=ctx.createRadialGradient(x-r*.32,y-r*.35,0,x,y,r);
+        bubble.addColorStop(0,'#f6ffff91');
+        bubble.addColorStop(.46,'#96fffa00');
+        bubble.addColorStop(.79,'#50bcff57');
+        bubble.addColorStop(.94,'#5867e9b8');
+        bubble.addColorStop(1,'#5affffdd');
+        oval(x,y,r,r,bubble,gradient(y-r,y+r,'#f9ffff','#77ebff'),unit*.055);
+        ctx.beginPath();
+        ctx.arc(x,y,r*.86,3.73,4.37);
+        ctx.strokeStyle='white';
+        ctx.lineWidth=unit*.1;
+        ctx.stroke();
+        for(let i=0;i<2;i++){
+          const a=i*Math.PI-.65;
+          glint(x+Math.cos(a)*r,y+Math.sin(a)*r,unit*.22,i?'#77ffff':'white');
         }
         ctx.restore();
       }
@@ -839,23 +877,33 @@
 
       // 원경은 코스 길이에 맞춰 천천히 이동한다. 피버 여부와 무관하게 같은 위치를 그린다.
       function landscape(distance, leg) {
-        const sky = leg ? worlds : valley;
         const bottom = floor + (h-floor)*.34;
         const height = Math.max(bottom, w * .48);
         const width = Math.max(w * 1.15, height * 1.5);
-        if (sky.naturalWidth) {
-          const progress = distance / config.legMeters - leg;
-          const pan = (leg ? .27+.5*progress : .5+.34*progress) * (width - w);
-          scenery(sky, leg, 2, -pan, bottom-height, width, height);
-        } else {
-          ctx.fillStyle = gradient(0, bottom, '#243377', '#ec9fad');
-          ctx.fillRect(0, 0, w, bottom);
+        function layer(index) {
+          const sky = index ? worlds : valley;
+          if (sky.naturalWidth) {
+            const progress = distance / config.legMeters - index;
+            const pan = (index ? .27+.5*progress : .5+.34*progress) * (width - w);
+            scenery(sky,index,2,-pan,bottom-height,width,height);
+          } else {
+            ctx.fillStyle = gradient(0, bottom, '#243377', '#ec9fad');
+            ctx.fillRect(0,0,w,bottom);
+          }
         }
+        const mark = Math.round(distance/config.legMeters);
+        const blend = .5+(distance-mark*config.legMeters)/14;
+        if (mark>0 && mark<stages.length && blend>0 && blend<1 && !reduceMotion.matches) {
+          layer(mark-1);
+          ctx.globalAlpha = blend*blend*(3-2*blend);
+          layer(mark);
+          ctx.globalAlpha = 1;
+        } else layer(leg);
         const mist = gradient(floor, h, '#23145400', '#171739');
         mist.addColorStop(.33, stages[leg].mist);
         ctx.fillStyle = mist;
         ctx.fillRect(0, floor, w, h - floor);
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < (light?8:24); i++) {
           const x = ((i * .618 * w - distance * unit * .18) % w + w) % w;
           const y = floor * (.46 + i*.137 % .81) + Math.sin(i + distance*.15) * unit*.35;
           const radius = unit * (.05 + .022 * Math.cos(distance*.35+i));
@@ -1030,15 +1078,21 @@
         ctx.restore();
       }
 
-      function landing(x, impact) {
-        const age = 1-impact/config.shakeSeconds;
+      function landing(x, age, leg, giant) {
         ctx.save();
         ctx.globalAlpha = 1-age;
+        const color = ['#fff0af','#ceff83','#ffb9dc','#f4ffff','#ffe589'][leg];
         for (const side of [-1,1]) {
-          for (let i = 0; i < 4; i++) {
-            const dx = (1.3 + (i+2)*age*.57) * unit;
-            const dy = (.1 + (i%3+1)*age*(1-age)) * unit;
-            oval(x+side*dx, floor-dy, unit*.24, unit*.13, '#ffe5a6');
+          for (let i = 0; i < (light?2:5); i++) {
+            const scale = giant?1.6:1;
+            const dx = (.48 + (i+2)*age*.34)*unit*scale;
+            const dy = (.09 + (i%3+1)*age*(1-age))*unit*scale;
+            ctx.save();
+            ctx.translate(x+side*dx,floor-dy);
+            ctx.rotate(side*(i+age*3));
+            if (leg===4 || (!leg && i%2)) glint(0,0,unit*.23,color);
+            else oval(0,0,unit*(leg===3 ? .1 : .19),unit*.09,color);
+            ctx.restore();
           }
         }
         ctx.restore();
@@ -1121,7 +1175,7 @@
         ctx.bezierCurveTo(.21,.2,-.4,1.02+wave*.2,-.88,-.04);
         paint('#fffaffbf');
         ctx.restore();
-        for (let i=0; i<12; i++) {
+        for (let i=0; i<(light?4:12); i++) {
           const p = (t*1.25+i*.618)%1;
           const u = (i%2 ? 1 : -1)*(.47+(i*7%13)*.04);
           const y = (i%3 ? -1 : .62)*r*p*1.85;
@@ -1153,7 +1207,7 @@
           ctx.stroke();
         }
         if (!reduceMotion.matches) {
-          for (let i=0;i<17;i++) {
+          for (let i=0;i<(light?6:17);i++) {
             const px=w*(1.4-(i*.618+t*1.55)%1*1.8);
             const py=floor*(.23+(i*13%17)*.041);
             const width=unit*(1.8+i%5);
@@ -1184,7 +1238,7 @@
           haze.addColorStop(1,color+'00');
           ctx.globalAlpha=1-age/1.55;
           oval(cx,cy,reach,reach,haze);
-          for (let n=0;n<36;n++) {
+          for (let n=0;n<36;n+=light?2:1) {
             const a=n*Math.PI/18+i;
             const radius=reach*(n%2 ? .68 : 1)*(1-Math.exp(-3*age));
             const dx=Math.cos(a)*radius, dy=Math.sin(a)*radius;
@@ -1235,7 +1289,7 @@
         return true;
       }
 
-      function draw(race, celebration = null) {
+      function draw(race, celebration = null, hit = null) {
         if (!w) return;
         const t = race?.time || 0;
         const won = celebration !== null;
@@ -1312,7 +1366,7 @@
           const sx = screenX(s.at);
           if (sx > w + unit) break;
           if (sx < -unit) continue;
-          if (!s.taken || t-s.taken<.25) collectible(s,sx,floor-s.y*unit,t,leg);
+          if (!s.taken || t-s.taken<.25) collectible(s,sx,floor-s.y*unit,t,leg,race.fever);
         }
         for (const item of race.shields) {
           const sx=screenX(item.at);
@@ -1327,12 +1381,23 @@
         if (race.rescue) {
           for (const side of [-1,1]) glint(x+side*unit*.95, feet-unit*1.15, unit*.24, '#ffef80');
         }
-        if (race.impact && !reduceMotion.matches) landing(x, race.impact);
-        if ((race.shield && !race.fever) || race.burst) shieldBubble(x,feet-unit,race.burst);
+        const dust = (t-race.landed)/config.shakeSeconds;
+        if (dust<1 && !reduceMotion.matches) landing(x,dust,leg,race.impact);
+        if (race.shield && !race.fever) shieldBubble(x,feet-unit);
         ctx.globalAlpha = look.alpha;
         if (!below && !relay(race,x,feet,look)) {
           if (race.fever) rainbowPad(x,size,t,1);
           character(leg, x, feet, size, t, !race.grounded, look.glow);
+        }
+        ctx.globalAlpha = 1;
+        if (race.burst) sparks(x,Math.min(floor-unit,feet-unit),reduceMotion.matches ? .3 : 1-race.burst/config.shieldBurstSeconds,true);
+        if (hit!==null) sparks(x+unit*.72,feet-unit,hit,false);
+        if (!below && race.used===1 && d>=config.doubleAt && !race.reason) {
+          ctx.save();
+          ctx.translate(Math.max(unit*.48,x-size*.6),feet-size*.58);
+          ctx.scale(unit,unit);
+          polygon([-.35,.21,0,-.26,.35,.21,0,.06],'#98ffff','#182451',.09);
+          ctx.restore();
         }
         const age = t-race.goldTime;
         if (age<.65) caption(x,feet-size*1.12-unit*(.45+(reduceMotion.matches?0:age)),'+3',.92,(.65-age)*5);
@@ -1341,6 +1406,7 @@
       return {
         draw,
         lowerResolution() {
+          light = true;
           if (Math.min(devicePixelRatio, ratioLimit) <= 1.5) return;
           ratioLimit = 1.5;
           resize();
@@ -1366,6 +1432,8 @@
       const originalTitle = title.innerHTML;
       let resetTaps = 0, resetDeadline = 0;
       let best = 0, race, last, pending = 0, animation;
+      let recordAt = null;
+      let route = Math.floor(Math.random()*3);
       let mode = 'menu';
       let celebration = null;
       const field = runnerScene(get('track'), () => {
@@ -1442,7 +1510,17 @@
         // 충돌 지점이나 결승선을 잠깐 보여 주고, 마지막 점프 입력으로 재시작되는 것을 막는다.
         mode = 'ending';
         root.classList.add('ending');
-        draw(race);
+        const hit = reason !== 'clear' && reason !== 'fall';
+        draw(race, null, hit ? .12 : null);
+        if (hit && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const start = performance.now()+95;
+          function flash(now) {
+            const p = Math.min(1,(now-start)/350);
+            if (p>0) draw(race,null,.12+.88*p);
+            if (p<1) animation = requestAnimationFrame(flash);
+          }
+          animation = requestAnimationFrame(flash);
+        }
         hud();
         tip.textContent = reason === 'clear' ? '결승선 도착!' : reason === 'fall' ? '앗, 낭떠러지!' : '앗, 충돌!';
         label.textContent = distance + ' m';
@@ -1481,14 +1559,19 @@
           text(get('fever-note'), warning ? '⚠ ' + warning : '⚡ 피버');
           text(get('fever-time'), Math.max(.1,race.fever).toFixed(1) + '초');
           get('fever-fill').style.transform = 'scaleX(' + race.fever/config.feverSeconds + ')';
-        } else text(get('run-goal'), config.characters[race.leg] + ' · ' + stage.name);
+        }
         const shield = race.shield ? '보호막 1개' : race.burst ? '보호막 사용' : '';
         text(get('shield-state'), shield);
         text(get('run-meters'), d.toLocaleString('ko-KR'));
         get('run-progress').style.transform = 'scaleX(' + race.distance / goal + ')';
         text(get('run-stars'), race.charge + ' / ' + config.stars);
         get('run-energy').style.transform = 'scaleX(' + race.charge / config.stars + ')';
-        text(tip, runningTip(d, active, config.doubleAt, race.y < 0, race.rescue));
+        if (best && d>best && recordAt===null) recordAt = race.time;
+        const record = recordAt!==null && race.time-recordAt<1.2;
+        const notice = record ? '✦ 최고 기록 돌파!' : goal-d<=50 ? '🏁 마지막 50m' : '';
+        const help = runningTip(d,active,config.doubleAt,race.y<0,race.rescue);
+        text(tip, help && !active ? help : notice || help);
+        if (!active) text(get('run-goal'),record && help ? notice : config.characters[race.leg] + ' · ' + stage.name);
         text(label, race.rescue ? '구출 점프!' :
           (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
       }
@@ -1520,7 +1603,9 @@
         slowSeconds = 0;
         celebration = null;
         if (mode !== 'paused') {
-          race = createRace(config, field);
+          race = createRace(config, field, route);
+          recordAt = null;
+          route = (route + 1 + Math.floor(Math.random()*2)) % 3;
           pending = 0;
         }
         screen('playing');
