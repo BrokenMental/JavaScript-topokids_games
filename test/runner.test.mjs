@@ -8,6 +8,70 @@ const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
 const { createRace: start, feverLook, runningTip, relayFrame } =
   runInNewContext(engine + '; ({createRace, feverLook, runningTip, relayFrame})');
 const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')');
+const { runnerRecords, titleFor } = runInNewContext(engine + '; ({runnerRecords,titleFor})');
+
+class TestStorage {
+  getItem(key) { return this[key] ?? null; }
+  setItem(key, value) { this[key] = String(value); }
+  removeItem(key) { delete this[key]; }
+}
+
+const resultAt = distance => ({distance,best:distance,total:3,time:8,reason:'rush'});
+
+test('오래 열린 탭에서 더 짧은 기록을 저장해도 최고 거리와 상위 다섯 판이 남는다', () => {
+  const storage = new TestStorage();
+  const first = runnerRecords(storage,'run'), second = runnerRecords(storage,'run');
+  assert.equal(second.load().best,0);
+  first.save(resultAt(126));
+  second.save(resultAt(15));
+  assert.equal(first.load().best,126);
+  assert.equal(first.load().last.distance,15);
+  for (const d of [90,20,102,92,92,87,1]) second.save(resultAt(d));
+  const {top,last,best}=first.load(true);
+  assert.deepEqual(Array.from(top,r=>r.distance),[126,102,92,92,90]);
+  assert.equal(last.distance,1);
+  assert.equal(best,126);
+  assert.ok(top.every(r=>new Date(r.date).getTime()>0));
+  assert.equal(Object.keys(storage).filter(k=>k.startsWith('run-top-')).length,5);
+  first.checkpoint(200);
+  second.checkpoint(120);
+  assert.equal(second.load().best,200);
+  assert.equal(second.load().top[0].distance,126);
+  storage['run-mute']='1';
+  storage['run-quality']='low';
+  storage['quiz']='original';
+  first.clear();
+  assert.equal(second.load().last,null);
+  assert.deepEqual(Object.keys(storage).sort(),['quiz','run-mute','run-quality']);
+});
+
+test('예전 완주 기록을 한 번만 옮기고 잘못된 결과, 최고값, 순위 항목을 복구한다', () => {
+  const storage = new TestStorage();
+  const book = runnerRecords(storage,'run');
+  storage.run=JSON.stringify({...resultAt(1000),reason:'clear'});
+  book.load(true);
+  book.load(true);
+  book.save(resultAt(53));
+  storage.run='{';
+  storage['run-peak']='-12';
+  storage['run-top-bad']=JSON.stringify({...resultAt(9000),date:1e30});
+  assert.equal(book.load(true).last.distance,53);
+  assert.equal(JSON.parse(storage.run).distance,53);
+  assert.equal(storage['run-peak'],'1000');
+  assert.equal(storage['run-top-bad'],undefined);
+  assert.deepEqual(Array.from(book.load().top,r=>r.distance),[1000,53]);
+  assert.equal(book.load().top[0].date,undefined);
+  storage.run=storage['run-last']=JSON.stringify({...resultAt(87),total:'2'});
+  assert.equal(book.load(true).last.distance,53);
+  assert.equal(runnerRecords(undefined,'run').save(resultAt(13)).last,null);
+});
+
+test('500m, 1km, 2km와 5km에서 칭호가 바뀌고 이후 가장 높은 칭호가 유지된다', () => {
+  assert.equal(titleFor(499),'');
+  for (const d of [500,1000,2000,5000]) assert.notEqual(titleFor(d-1),titleFor(d));
+  assert.equal(titleFor(100000),titleFor(5000));
+});
+
 const dt = 1 / 120;
 // 390×844 세로 화면의 지면은 692px에 있다.
 const portrait = { fallDepth: (844 - 692) / (390 / 16.5) + feverLook(0).size };
@@ -554,7 +618,7 @@ test('피버 2단 점프는 공중에서 끝나도 착지 때 한 번만 흔들�
 });
 
 // 장애물 중심에 도달하기 약 0.4초 전 점프. 높은 벽과 넓은 틈에서는 먼저 뛰고 정점 부근에서 다시 뛴다.
-function runCourse(settings, offset, route, delay, target=2200) {
+function runCourse(settings, offset, route, delay, target=2200, starts=[]) {
   let seed = route+661;
   const random = () => ((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const race = start(settings,portrait,route,random);
@@ -570,7 +634,9 @@ function runCourse(settings, offset, route, delay, target=2200) {
       }
     }
     if (frame === second) race.jump();
+    const before=race.fevers;
     race.step(dt);
+    if (race.fevers>before) starts.push(race.distance);
   }
   assert.equal(race.reason, '', `코스 ${route} 입력 ${offset}s·${delay}틱 실패 지점 ${race.distance}`);
   assert.ok(race.distance>=target);
@@ -727,6 +793,31 @@ test('10km까지 50번 교대하는 동안 지난 구간의 객체가 남지 않
   }
   assert.equal(r.section,50);
   assert.equal(r.reason,'');
+});
+
+test('1km 이후 별과 장애물이 함께 변하고 피버 간격이 달라져도 10km를 달릴 수 있다', () => {
+  const starts=[];
+  const r=runCourse(config,0,0,43,10000,starts);
+  assert.equal(r.section,50);
+  const late=starts.filter(d=>d>=1000);
+  const intervals=late.slice(1).map((d,i)=>d-late[i]);
+  assert.ok(Math.min(...intervals)<190 && Math.max(...intervals)>210);
+  const layouts=[new Set(),new Set()];
+  for (const u of [.01,.26,.51,.76]) {
+    const race=start({...config,stars:Infinity},portrait,0,()=>u);
+    race.distance=900;
+    race.fever=100;
+    for (const base of [1000,1200]) {
+      while (race.distance<base-98) race.step(dt);
+      const part=list=>list.filter(s=>s.at>=base && s.at<base+200);
+      const hazards=part(race.hazards), stars=part(race.stars);
+      layouts[base===1000 ? 0 : 1].add(hazards.map(h=>h.at+h.kind).join(','));
+      assert.equal(stars.length,hazards.length);
+      assert.ok(stars.every((s,i)=>Math.abs(s.at-hazards[i].at)<=.6+1e-9 && s.gold===(hazards[i].kind==='tower')));
+      assert.ok(hazards.every((h,i)=>!i || hazards[i-1].at+hazards[i-1].width/2<h.at-h.width/2));
+    }
+  }
+  assert.deepEqual(layouts.map(s=>s.size),[4,4]);
 });
 
 test('구간마다 속도가 계속 오르고 후반 지상 양과 공중 양의 간격이 좁아진다', () => {
