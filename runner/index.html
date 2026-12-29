@@ -227,10 +227,11 @@
     #ranking li { display:flex; align-items:center; justify-content:space-between; padding:12px 6px; gap:5px; border-bottom:1px solid #e2e3f3; font-variant-numeric:tabular-nums; }
     #ranking li:first-child { background:#fff5ce; border-radius:10px; }
     #ranking small { font-size:12px; color:#50527e; }
-    #stats { margin:14px 0 8px; display:grid; grid-template-columns:1fr 1.4fr 1fr; padding:12px 3px; color:#fff; border-radius:12px; background:linear-gradient(130deg,#262253,#45438f); }
+    #stats { margin:14px 0 8px; display:grid; grid-template-columns:1fr 1.5fr 1fr 1fr; padding:12px 3px; color:#fff; border-radius:12px; background:linear-gradient(130deg,#262253,#45438f); }
     #stats dt { color:#d3dcff; font-size:12px; }
     #stats dd { margin:5px 0 0; font-size:clamp(12px,3.6vw,15px); font-weight:800; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
     #stats div+div { border-left:1px solid #ffffff38; }
+    #causes { font-size:13px; margin-bottom:5px; color:#443682; }
     #ranking #stat-note { font-size:12px; color:#555581; }
     #run-best.temp::before { content:'저장 실패'; font-size:11px; }
     #runner.result #run-goal { font-size:clamp(13px,3.95vw,19px); gap:5px; }
@@ -241,10 +242,10 @@
     }
     @media (min-width:520px) and (max-height:550px) {
       #ranking[open] { display:grid; width:570px; max-width:95vw; padding:16px; grid-template-columns:1fr 1fr; column-gap:16px; align-items:center; }
-      #ranking ol { grid-area:1/2/6/3; margin:0; font-size:14px; }
+      #ranking ol { grid-area:1/2/7/3; margin:0; font-size:14px; }
       #ranking li { padding:10px 4px; }
       #ranking button { min-height:44px; margin-top:10px; }
-      #stats dd { font-size:13px; }
+      #stats dd, #stats dt, #causes { font-size:12px; }
     }
     @media (max-width:519px) and (max-height:650px) {
       #ranking { padding:14px; }
@@ -327,7 +328,9 @@
         <div><dt>플레이</dt><dd id="stat-runs"></dd></div>
         <div><dt>누적 거리</dt><dd id="stat-distance"></dd></div>
         <div><dt>모은 별</dt><dd id="stat-stars"></dd></div>
+        <div><dt>최고 콤보</dt><dd id="stat-combo"></dd></div>
       </dl>
+      <p id="causes"></p>
       <p id="stat-note"></p>
       <ol id="scores"></ol>
       <form method="dialog"><button class="action key"><span>닫기</span></button></form>
@@ -496,7 +499,7 @@
         leg: 0, previous: 0, next: pick(0), section: 0,
         route, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
         combo: 0, maxCombo: 0, perfect: -1, lastStar: -5, fevers: 0, feverStart: -5,
-        shields, shield: false, burst: 0, goldTime: -1, rescue: null,
+        shields, shield: false, lifting:false, lifted:-1, burst: 0, goldTime: -1, rescue: null,
         charge: 0, total: 0, fever: 0, impact: 0, landed: -1, reason: '', jump, step
       };
       // 착지 직전의 입력과 절벽 끝을 살짝 지난 입력도 받는다.
@@ -509,7 +512,8 @@
         buffer = grace = 0;
       }
       function jump() {
-        if (race.reason) return;
+        // 방패의 상승을 일반 점프로 덮어쓰거나 남은 점프를 소비하지 않는다.
+        if (race.reason || race.lifting) return;
         if (race.rescue || race.grounded || grace > 0 || (race.distance >= config.doubleAt && race.used === 1)) {
           if (race.rescue) {
             race.rescue.recovered = true;
@@ -602,6 +606,10 @@
         grace -= dt;
         race.vy -= GRAVITY * dt;
         race.y += race.vy * dt;
+        if (race.lifting && race.y>=0) {
+          race.lifting=false;
+          race.lifted=race.time;
+        }
         collectItems(boosted);
         let overGap = null;
         for (let i=nextHazard; i<hazards.length; i++) {
@@ -641,6 +649,7 @@
           }
           // 화면 밖에서 작동하는 방패만 지면까지 올라오는 힘을 더한다.
           race.used = 1;
+          race.lifting=true;
           launch(Math.sqrt(JUMP_SPEED**2 - 2*GRAVITY*race.y));
         } else if (race.rescue && buffer > 0) {
           // 빠른 착지 직전의 입력은 발판과 마찬가지로 틈에서도 받는다.
@@ -662,6 +671,22 @@
         }
       }
       return race;
+    }
+
+    function autoQuality(change) {
+      let low=false, slow=0, fast=0, wait=8;
+      return dt=>{
+        if (dt<=0) return;
+        slow=Math.max(0,slow+(dt>.025 ? dt : -2*dt));
+        fast=Math.max(0,fast+(dt<=.0201 ? dt : -4*dt));
+        if (!low && fast>=10) wait=8;
+        if (low ? fast>=wait : slow>=2) {
+          low=!low;
+          if (!low) wait=Math.min(60,wait*2);
+          fast=slow=0;
+          change(low);
+        }
+      };
     }
 
     function titleFor(meters) {
@@ -715,12 +740,21 @@
         catch { blocked=true; }
         return [...keys].filter(s=>s.startsWith(start) && local.get(s)!==null);
       }
-      function totals(commit=false) {
-        const validSum=s=>s?.version===version && [s.runs,s.distance,s.stars].every(count) && Array.isArray(s.ids);
+      const extra={combo:0,walls:0,sheep:0,falls:0};
+      const details=Object.keys(extra);
+      function totals(commit=false,combo=0) {
+        function validSum(s) {
+          return s?.version===version && [s.runs,s.distance,s.stars].every(count) &&
+            Array.isArray(s.ids) && details.every(k=>s[k]===undefined || count(s[k])) &&
+            (s.walls||0)+(s.sheep||0)+(s.falls||0)<=s.runs;
+        }
         const a=read(sum), b=read(sum+'-copy');
-        const base=validSum(a) ? a : validSum(b) ? b : {runs:0,distance:0,stars:0,ids:[]};
+        // 두 사본 중 더 많은 판이 반영된 쪽을 고른다.
+        const base=[a,b].filter(validSum).sort((x,y)=>y.runs-x.runs || (y.combo||0)-(x.combo||0))[0]
+          || {runs:0,distance:0,stars:0,ids:[]};
         const ids=names(delta);
-        const next={...base,version,ids};
+        const next={...extra,...base,version,ids};
+        next.combo=Math.max(next.combo,combo);
         for (const id of ids) {
           if (base.ids.includes(id)) continue;
           const item=read(id);
@@ -728,8 +762,10 @@
           next.runs++;
           next.distance+=item.distance;
           next.stars+=item.stars;
+          if (count(item.combo)) next.combo=Math.max(next.combo,item.combo);
+          if (['walls','sheep','falls'].includes(item.cause)) next[item.cause]++;
         }
-        if (commit && (ids.length || base.runs && (!validSum(a)||!validSum(b)))) {
+        if (commit && (ids.length || next.combo>(base.combo||0) || !same(a,b))) {
           // 합산 도중 닫힌 탭의 항목은 재시작 때 다시 더하지 않는다.
           write(sum,next);
           write(sum+'-copy',next);
@@ -740,18 +776,24 @@
         return next;
       }
       function compact() {
+        const flush=()=>{
+          // 잠금 대기 중 초기화됐다면 지워진 콤보를 다시 쓰지 않는다.
+          const saved=[key,...names()].map(read).filter(valid);
+          totals(true,Math.max(0,...saved.map(r=>r.maxCombo||0)));
+        };
         // 여러 탭에서 동시에 끝난 판도 합계에 포함한다. 잠금 안에서 최신 값을 다시 읽는다.
         try {
           const locks=globalThis.navigator?.locks;
           if (locks && !local.size) {
-            locks.request(sum,()=>{ totals(true); }).catch(()=>totals(true));
+            locks.request(sum,flush).catch(flush);
             return;
           }
         } catch {}
-        totals(true);
+        flush();
       }
+      const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
       function valid(r) {
-        return r && (r.version==null || r.version===1 || r.version===version) &&
+        return r && (r.seq===undefined || count(r.seq)) && (r.version==null || r.version===1 || r.version===version) &&
           (r.gain==null || count(r.gain) && r.gain<=r.distance) && ['clear','fall','rush','sky','low','box','tower'].includes(r.reason) &&
           Number.isFinite(r.time) && r.time>=0 && [r.distance,r.total,r.best].every(count) &&
           [r.maxCombo,r.fevers].every(n=>n==null || count(n)) &&
@@ -773,10 +815,9 @@
           else if (repair) remove(name);
         }
         const latest=read(key), copy=read(backup), high=read(peak);
-        let last=valid(latest) ? latest : valid(copy) ? copy : null;
-        if (!last) {
-          for (const r of top) if (!last || (r.date||0)>(last.date||0)) last=r;
-        }
+        // 같은 밀리초에 끝나거나 기기 시계가 바뀌어도 저장 순서를 보존한다.
+        const last=[latest,copy,...top].filter(valid).sort((a,b)=>
+          (b.seq||0)-(a.seq||0) || (b.date||0)-(a.date||0))[0] || null;
         // 1km 완주판에는 시각이 없으므로 이전 기록으로 구분한다.
         if (last) {
           const id=last.id || 'legacy';
@@ -787,22 +828,25 @@
         const best=Math.max(count(high)?high:0,last?.best||0,...top.map(r=>Math.max(r.distance,r.best)));
         if (repair) {
           if (last) {
-            if (!valid(latest)) write(key,last);
-            if (!valid(copy)) write(backup,last);
+            if (!same(latest,last)) write(key,last);
+            if (!same(copy,last)) write(backup,last);
             for (const r of top) if (!valid(read(prefix+r.id))) write(prefix+r.id,r);
           } else { remove(key); remove(backup); }
           if (best) checkpoint(best);
           else if (!count(high)) remove(peak);
         }
-        const stats=totals();
-        if (repair && (stats.ids.length || stats.runs)) compact();
+        const combo=Math.max(last?.maxCombo||0,...top.map(r=>r.maxCombo||0));
+        const stats=totals(false,combo);
+        if (repair && (stats.ids.length || stats.runs || combo)) compact();
         return {last,top,best,stats};
       }
       function save(result) {
         const date=Date.now();
         const id=date+'-'+Math.random().toString(36).slice(2).padEnd(8,'0');
-        const r={...result,version,date,id};
-        write(delta+id,{version,distance:r.distance,stars:r.total});
+        const seq=(load().last?.seq||0)+1;
+        const r={...result,version,date,id,seq};
+        const cause={low:'walls',box:'walls',tower:'walls',rush:'sheep',sky:'sheep',fall:'falls'}[r.reason];
+        write(delta+id,{version,distance:r.distance,stars:r.total,combo:r.maxCombo,cause});
         write(prefix+id,r);
         write(backup,r);
         write(key,r);
@@ -973,7 +1017,7 @@
 
       const ink = '#173d48';
       const controls = get('run-controls');
-      let w, h, floor, unit, targetX, targetY, ratioLimit = 2, light = false;
+      let w, h, floor, unit, zoom=16.5, targetX, targetY, ratioLimit = 2, light = false;
       // 화면 크기에 종속된 색과 단위 좌표로 그리는 효과만 보관한다.
       const paints=Object.create(null);
       let haze={};
@@ -989,7 +1033,7 @@
           canvas.height = height;
           ctx.setTransform(width / w, 0, 0, height / h, 0, 0);
         }
-        unit = Math.min(w / 16.5, h / 17.5);
+        unit = Math.min(w / zoom, h / 17.5);
         // 조작부 위에 지면을 맞춰 작은 화면에서도 버튼과 발판 사이를 띄운다.
         floor = controls.offsetTop;
         const rect = get('run-energy').parentElement.getBoundingClientRect();
@@ -1645,6 +1689,23 @@
         return true;
       }
 
+      function shieldLift(x,y,t,alpha) {
+        ctx.save();
+        ctx.globalAlpha=alpha;
+        shieldBubble(x,y);
+        if (!reduceMotion.matches) {
+          ctx.translate(x,y);
+          ctx.scale(unit,unit);
+          paints.lift ??= gradient(0,4,'#7fffffa6','#3894ff00');
+          for (let i=0;i<(light?3:7);i++) {
+            const u=Math.sin(i*2.4+t*4), v=(t*5+i*.61)%3;
+            polygon([u-.18,.3,u+.18,.3,u*.7,4],paints.lift);
+            glint(1.35*u,v,.17,'#cbffff');
+          }
+        }
+        ctx.restore();
+      }
+
       function feverBurst(x,y,age) {
         if (reduceMotion.matches || age<0 || age>=.56) return;
         const p=age/.56, spread=1-(1-p)**3;
@@ -1692,7 +1753,7 @@
         const d = race?.distance || 0;
         const leg = race?.leg || 0;
         // 세로 화면에서 속도가 오르면 시야를 넓힌다. 점프와 충돌은 미터 단위 그대로다.
-        const zoom = 16.5 + Math.min(5,Math.max(0,d-100)/120);
+        zoom = 16.5 + Math.min(5,Math.max(0,d-100)/120);
         unit = Math.min(w/zoom,h/17.5);
         // 화면 밖에 남은 가장자리 장식까지 그린 뒤 캔버스 경계에서 자른다.
         const pad = 2*unit;
@@ -1725,6 +1786,8 @@
         const shadow = race.y>=0 ? size/(1+race.y*.18) : 0;
         const feet = floor - race.y*unit;
         const below = race.y < 0;
+        const lift=race.lifting ? 1 : 1-(t-race.lifted)/.22;
+        if (lift>0) shieldLift(x,feet-unit,t,lift);
         if (below) character(leg, x, feet, size, t, true);
         recordFlag(screenX(race.recordMark),race.recordMark);
         let left = -pad;
@@ -1796,7 +1859,7 @@
           character(leg, x, feet, size, t, !race.grounded, look.glow);
         }
         ctx.globalAlpha = 1;
-        if (race.burst) sparks(x,Math.min(floor-unit,feet-unit),reduceMotion.matches ? .3 : 1-race.burst/config.shieldBurstSeconds,true);
+        if (race.burst && lift<=0) sparks(x,Math.min(floor-unit,feet-unit),reduceMotion.matches ? .3 : 1-race.burst/config.shieldBurstSeconds,true);
         if (hit!==null) sparks(x+unit*.72,feet-unit,hit,false);
         if (!below && race.used===1 && d>=config.doubleAt && !race.reason) {
           ctx.save();
@@ -1866,11 +1929,13 @@
         best=Math.max(best,data.best);
         displayBest();
         if (ranks.open) {
-          const {runs,distance,stars}=data.stats;
+          const {runs,distance,stars,combo,walls,sheep,falls}=data.stats;
           get('stat-runs').textContent=number(runs)+'판';
           get('stat-distance').textContent=number(distance)+' m';
           get('stat-stars').textContent=number(stars)+'개';
-          get('stat-note').textContent=records.temporary ? '저장하지 못했어요. 새로고침하거나 탭을 닫으면 임시 기록이 사라져요.' : '업데이트 후 종료한 판부터 집계해요.';
+          get('stat-combo').textContent=number(combo);
+          get('causes').textContent='벽 '+number(walls)+'회 · 양 '+number(sheep)+'회 · 낭떠러지 '+number(falls)+'회';
+          get('stat-note').textContent=records.temporary ? '저장하지 못했어요. 새로고침하거나 탭을 닫으면 임시 기록이 사라져요.' : '실패 원인은 이번 업데이트부터 집계해요.';
           get('rank-title').textContent=best ? (titleFor(best)||'첫걸음')+' · 최고 '+best.toLocaleString('ko-KR')+' m' : '첫 기록에 도전해 보세요!';
           const list=get('scores');
           list.replaceChildren();
@@ -1906,9 +1971,9 @@
       });
       const { draw } = field;
       const quality=get('quality');
-      let slowSeconds=0;
+      let adapt;
       function setQuality() {
-        slowSeconds=quality.value==='auto' ? 0 : null;
+        adapt=quality.value==='auto' ? autoQuality(field.setQuality) : null;
         field.setQuality(quality.value==='low');
       }
       try {
@@ -2116,19 +2181,12 @@
         const help = runningTip(d,active,config.doubleAt,race.y<0,race.rescue);
         text(tip, help && !active ? help : notice || help);
         if (!active) text(get('run-goal'),record && help ? notice : config.characters[race.leg] + ' · ' + stage.name);
-        text(label, race.rescue ? '구출 점프!' :
+        text(label, race.lifting ? '보호막 구조 중' : race.rescue ? '구출 점프!' :
           (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
       }
       function tick(now) {
         const dt = Math.min(.1, Math.max(0, (now-last)/1000));
-        // 일시적인 지연은 무시하고, 40fps 미만이 지속될 때만 그림 해상도를 한 번 낮춘다.
-        if (slowSeconds !== null) {
-          slowSeconds = Math.max(0, slowSeconds + (dt > .025 ? dt : -2*dt));
-          if (slowSeconds >= 2) {
-            field.setQuality(true);
-            slowSeconds = null;
-          }
-        }
+        adapt?.(dt);
         pending += dt;
         last = now;
         while (pending >= STEP) {

@@ -209,6 +209,130 @@ test('충돌 연출 중 다른 탭에서 지우면 예약된 결과 화면도 �
   assert.equal(runnerRecords(storage,key).load().last,null);
 });
 
+test('두 사본 중 한 쪽 쓰기만 실패해도 최신 결과와 합계로 양쪽을 복구한다',()=>{
+  for (const key of ['run','run-last','run-sum','run-sum-copy']) {
+    let fail=false;
+    class Partial extends TestStorage {
+      setItem(k,v) {
+        if (fail && k===key) throw Error('partial');
+        super.setItem(k,v);
+      }
+    }
+    const store=new Partial(), book=runnerRecords(store,'run');
+    book.save({...resultAt(100),maxCombo:3,reason:'box'});
+    fail=true;
+    book.save({...resultAt(250),maxCombo:9});
+    fail=false;
+    const recovered=runnerRecords(store,'run').load(true);
+    assert.equal(recovered.last.distance,250,key);
+    assert.equal(recovered.stats.runs,2,key);
+    assert.equal(recovered.stats.distance,350,key);
+    assert.equal(recovered.stats.walls,1,key);
+    assert.equal(recovered.stats.sheep,1,key);
+    assert.equal(recovered.stats.combo,9,key);
+    assert.equal(store.run,store['run-last']);
+    assert.equal(store['run-sum'],store['run-sum-copy']);
+  }
+});
+
+test('과거 합계를 보존하고 최고 콤보와 새 실패 원인만 집계한다',()=>{
+  const storage=new TestStorage();
+  storage.run=JSON.stringify({...resultAt(8),maxCombo:17});
+  storage['run-sum']=JSON.stringify({version:2,runs:4,stars:7,distance:30,ids:[]});
+  const book=runnerRecords(storage,'run');
+  assert.equal(book.load(true).stats.combo,17);
+  for (const reason of ['box','low','tower','rush','sky','fall']) {
+    book.save({...resultAt(50),reason,maxCombo:10});
+  }
+  const stats=runnerRecords(storage,'run').load(true).stats;
+  assert.deepEqual([stats.runs,stats.distance,stats.stars],[10,330,25]);
+  assert.deepEqual([stats.combo,stats.walls,stats.sheep,stats.falls],[17,3,2,1]);
+  book.save({...resultAt(10),maxCombo:21});
+  assert.equal(book.load().stats.combo,21);
+  book.clear();
+  const cleared=book.load().stats;
+  assert.deepEqual([cleared.combo,cleared.walls,cleared.sheep,cleared.falls],[0,0,0,0]);
+});
+
+test('잠금을 기다리는 동안 초기화한 통계와 콤보가 되살아나지 않는다',()=>{
+  const queue=[];
+  const locks={request:(_,fn)=>{queue.push(fn);return Promise.resolve();}};
+  const make=runInNewContext(engine+';runnerRecords',{navigator:{locks}});
+  const storage=new TestStorage(), book=make(storage,'run');
+  book.save({...resultAt(112),maxCombo:9});
+  assert.ok(queue.length>0);
+  book.clear();
+  for (const flush of queue) flush();
+  assert.deepEqual(Object.keys(storage),[]);
+  assert.equal(book.load().stats.combo,0);
+});
+
+test('자동 화질은 잠깐의 지연을 무시하고 안정되면 복원하며 반복 저하 때 더 기다린다',()=>{
+  const changes=[];
+  const sample=runInNewContext(engine+';autoQuality')(low=>changes.push(low));
+  const frames=(n,ms)=>{for(let i=0;i<n;i++)sample(ms/1000);};
+  frames(10,50); frames(150,16.67);
+  assert.deepEqual(changes,[]);
+  frames(41,50); frames(450,16.67);
+  assert.deepEqual(changes,[true]);
+  frames(40,16.67);
+  assert.deepEqual(changes,[true,false]);
+  frames(41,50); frames(510,16.67);
+  assert.deepEqual(changes,[true,false,true]);
+  frames(480,16.67);
+  assert.deepEqual(changes,[true,false,true,false]);
+  frames(610,16.67); frames(41,50); frames(490,16.67);
+  assert.deepEqual(changes,[true,false,true,false,true,false]);
+});
+
+test('방패로 올라오는 중 연타해도 상승 속도와 2단 점프를 보존한다',()=>{
+  for (const fallDepth of [5,8.51,11.4]) {
+    for (const gap of [309,363,910]) {
+      const a=createRace(config,{fallDepth}), b=createRace(config,{fallDepth});
+      for (const race of [a,b]) {
+        race.distance=gap-8;
+        race.shield=true;
+        for (let i=0;i<300 && race.shield;i++) race.step(dt);
+        assert.ok(race.lifting && race.y<0);
+      }
+      let frames=0;
+      while (a.lifting && frames++<120) {
+        b.jump();
+        a.step(dt);
+        b.step(dt);
+        assert.equal(b.y,a.y);
+        assert.equal(b.vy,a.vy);
+        assert.equal(b.used,1);
+      }
+      assert.ok(b.y>=0 && !b.lifting && !b.shield);
+      b.jump();
+      assert.equal(b.used,2);
+      assert.equal(b.vy,12.8);
+      assert.equal(b.reason,'');
+    }
+  }
+});
+
+test('261m에서 방패를 얻은 뒤 309m 구조 직후 눌러도 다시 추락하지 않는다',()=>{
+  for (const delay of [0,12,24,30]) {
+    const r=createRace(config);
+    r.distance=259;
+    let second=-1, rescue=-1;
+    for (let f=0;f<1100 && !r.reason && r.distance<318;f++) {
+      if (second<0 && r.distance>=273-r.speed*.67) {
+        assert.ok(r.shield);
+        r.jump();
+        second=f+43;
+      }
+      if (f===second) r.jump();
+      if (r.lifting && rescue<0) rescue=f;
+      if (rescue>=0 && f===rescue+delay) r.jump();
+      r.step(dt);
+    }
+    assert.ok(rescue>0 && r.distance>=318 && !r.reason);
+  }
+});
+
 test('500m, 1km, 2km와 5km에서 칭호가 바뀌고 이후 가장 높은 칭호가 유지된다', () => {
   assert.equal(titleFor(499),'');
   for (const d of [500,1000,2000,5000]) assert.notEqual(titleFor(d-1),titleFor(d));
