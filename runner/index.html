@@ -225,6 +225,7 @@
   </main>
   <script id="runner-engine">
     const GRAVITY = 32;
+    const EDGE_SUPPORT = .22; // 발의 일부가 발판에 닿아 있을 수 있는 거리(m)
 
     // 실패 기록은 고정하고 추락이 확정된 순간의 속도로 화면 아래까지 이어 간다.
     function fallHeight(race, seconds) {
@@ -286,7 +287,7 @@
         charge: 0, total: 0, fever: 0, impact: 0, reason: '', jump, step
       };
       // 착지 직전의 입력과 절벽 끝을 살짝 지난 입력도 받는다.
-      let buffer = 0, grace = 0, giantJump = false;
+      let buffer = 0, grace = 0, giantJump = false, fallingGap = null;
       function jump() {
         if (race.reason) return;
         if (race.rescue || race.grounded || grace > 0 || (race.distance >= config.doubleAt && race.used === 1)) {
@@ -296,8 +297,8 @@
             race.used = race.distance >= config.doubleAt ? 2 : 1;
           } else {
             race.used = race.grounded || grace > 0 ? 1 : 2;
-            race.y = Math.max(0, race.y);
           }
+          fallingGap = null;
           race.grounded = false;
           giantJump = race.fever > 0;
           race.vy = 12.8;
@@ -345,36 +346,39 @@
         race.time += dt;
         race.impact = Math.max(0, race.impact - dt);
         race.burst = Math.max(0, race.burst - dt);
-        // 틈 안에서는 낙하를 잠시 늦추고, 깊이 빠지면 건너편 발판으로 미끄러져 나가지 않도록 한다.
-        const motion = race.rescue ? dt * Math.min(1, 4 / -race.vy) : dt;
-        if (!race.rescue || race.y >= -.6) {
-          race.distance = Math.min(goal, race.distance + speed * (race.fever ? config.boost : 1) * motion);
+        let forward = speed * (race.fever ? config.boost : 1);
+        if (fallingGap) {
+          // 아래로는 계속 가속한다. 앞으로는 서서히 감속하고 반대편 절벽 안으로 들어가지 않는다.
+          const remaining = fallingGap.at + fallingGap.width/2 - EDGE_SUPPORT - race.distance;
+          forward = Math.min(forward * (1 + race.y/config.rescueDepth), remaining / .1);
         }
+        race.distance = Math.min(goal, race.distance + forward * dt);
         if (race.distance >= goal) {
           race.reason = 'clear';
           return;
         }
         const boosted = race.fever > 0;
         if (boosted) {
-          race.fever = Math.max(0, race.fever - dt);
-          // 공중에서 피버가 끝나도 착지 후 약 1초간 대응할 여유를 둔다.
+          // 소수점 오차로 피버가 한 틱 더 유지되지 않게 한다.
+          race.fever = race.fever <= dt + 1e-9 ? 0 : race.fever - dt;
+          // 벽과 양에만 대응할 시간을 준다. 발판은 피버가 끝난 순간부터 정상 판정한다.
           if (!race.fever) {
             const landing = (race.vy + Math.sqrt(race.vy**2 + 2*GRAVITY*Math.max(0, race.y))) / GRAVITY;
             for (const h of hazards) {
-              if (h.at - h.width / 2 - race.distance < speed * (1+landing) + 1) h.safe = true;
+              if (!h.gap && h.at - h.width / 2 - race.distance < speed * (1+landing) + 1) h.safe = true;
             }
           }
         }
         buffer -= dt;
         grace -= dt;
-        race.vy -= GRAVITY * motion;
-        race.y += race.vy * motion;
+        race.vy -= GRAVITY * dt;
+        race.y += race.vy * dt;
         collectItems(boosted);
         let overGap = null;
         for (const h of hazards) {
           const dx = Math.abs((h.at - race.distance) * h.rate);
           if (h.gap) {
-            if (!h.safe && dx < h.width / 2 - .22) overGap = h;
+            if (!h.safe && dx < h.width / 2 - EDGE_SUPPORT) overGap = h;
             continue;
           }
           if (race.fever || h.safe || dx >= h.width / 2 + .43) continue;
@@ -385,9 +389,9 @@
             return;
           }
         }
-        const sinking = overGap && !race.fever && !race.grounded && race.y < 0 && race.vy < 0;
-        race.rescue = sinking && !overGap.recovered && grace <= 0 ? overGap : null;
-        if (sinking && race.y < -(race.rescue ? config.rescueDepth : .6)) {
+        fallingGap = overGap && !race.fever && race.y < 0 && race.vy < 0 ? overGap : null;
+        race.rescue = fallingGap && !race.grounded && !overGap.recovered && grace <= 0 ? overGap : null;
+        if (fallingGap && race.y < -(race.rescue ? config.rescueDepth : .6)) {
           race.rescue = null;
           if (!block(overGap)) {
             race.reason = 'fall';
@@ -395,6 +399,9 @@
           }
           // 실제로 떨어질 때만 소모하고 반대쪽 발판까지 튕겨 올린다.
           race.grounded = true;
+          jump();
+        } else if (race.rescue && buffer > 0) {
+          // 빠른 착지 직전의 입력은 발판과 마찬가지로 틈에서도 받는다.
           jump();
         }
         if (overGap && race.grounded && !race.fever) {
@@ -431,19 +438,19 @@
     // 구간별 풍경과 지형은 각각 한 장에 왼쪽 위부터 2×2로 담았다. 첫 구간은 별도 그림을 쓴다.
     const stages = [
       { name: '호수 마을', accent: '#ffd06a', mist: '#2a2052',
-        pillar: { low: [8,211,71,39], box: [10,133,69,69], tower: [10,1,68,127] },
+        pillar: { low: [11,214,65,35], box: [12,137,62,67], tower: [14,2,59,130] },
         gem: ['#ffe7a1','#ff8660','#7b3158'] },
       { name: '반딧불 숲', accent: '#5be7b5', mist: '#103841',
-        pillar: { low: [82,214,71,36], box: [83,136,70,65], tower: [87,2,67,126] },
+        pillar: { low: [84,217,67,32], box: [86,139,67,65], tower: [85,5,65,127] },
         gem: ['#eeff9e','#39ee93','#085345'] },
       { name: '벚꽃 섬', accent: '#ff9abd', mist: '#632d5a',
-        pillar: { low: [157,213,69,36], box: [157,135,68,67], tower: [161,1,61,127] },
+        pillar: { low: [159,213,67,36], box: [161,137,63,68], tower: [162,2,61,129] },
         gem: ['#fff0fb','#ff64a6','#94205d'] },
       { name: '오로라 설원', accent: '#79d9ff', mist: '#152e6d',
-        pillar: { low: [230,213,69,36], box: [230,135,68,66], tower: [230,2,65,126] },
+        pillar: { low: [233,216,67,33], box: [235,139,63,66], tower: [235,4,63,128] },
         gem: ['#f2ffff','#39dcff','#17459c'] },
       { name: '별빛 궁전', accent: '#c8a3ff', mist: '#402766',
-        pillar: { low: [304,212,72,37], box: [304,134,70,69], tower: [304,1,69,127] },
+        pillar: { low: [307,216,67,33], box: [308,139,65,66], tower: [309,4,62,128] },
         gem: ['#ffefff','#cf86ff','#55279b'] }
     ];
 
@@ -463,7 +470,7 @@
       const cliff = load('cliff.webp?v=2');
       const worlds = load('worlds.webp');
       const tiles = load('tiles.webp');
-      const pillars = load('pillars.webp?v=2');
+      const pillars = load('pillars.webp?v=3');
       const jewels = load('jewels.webp');
       const flock = load('flock.webp');
       // 투명 여백을 뺀 원본 좌표. 구간 순서의 별 다섯 개, 왕관별, 방패, 날개.
@@ -870,7 +877,7 @@
         ctx.fillRect(-1,-1,2,2);
         ctx.restore();
         // 높이마다 윗면부터 받침까지 그려진 원화를 사용한다.
-        ctx.drawImage(pillars, sx, sy, sw, sh, x-width*.56, floor-height, width*1.12, height+unit*.08);
+        ctx.drawImage(pillars, sx, sy, sw, sh, x-width*.53, floor-height, width*1.06, height+unit*.06);
       }
 
       function sheep(x, y, width, height, flying, time, leg) {
@@ -1063,7 +1070,8 @@
         const shadow = race.y >= 0 ? size : 0;
         const falling = race.reason === 'fall';
         const feet = floor - (falling ? fallHeight(race,fallSeconds) : race.y)*unit;
-        if (falling) character(leg, x, feet, size, t, true);
+        const below = race.y < 0;
+        if (below) character(leg, x, feet, size, t, true);
         let left = -pad;
         for (const hazard of race.hazards) {
           if (!hazard.gap) continue;
@@ -1118,7 +1126,7 @@
         if (race.impact && !reduceMotion.matches) landing(x, race.impact);
         if ((race.shield && !race.fever) || race.burst) shieldBubble(x,feet-unit,race.burst);
         ctx.globalAlpha = look.alpha;
-        if (!falling) character(leg, x, feet, size, t, !race.grounded, look.glow);
+        if (!below) character(leg, x, feet, size, t, !race.grounded, look.glow);
         if (t-race.goldTime < .65) goldBonus(x,feet-size*1.12-unit*.45,t-race.goldTime);
         ctx.restore();
         return falling && feet-size >= h;
@@ -1211,8 +1219,11 @@
         // 충돌 지점이나 결승선을 잠깐 보여 주고, 마지막 점프 입력으로 재시작되는 것을 막는다.
         mode = 'ending';
         root.classList.add('ending');
-        if (reason === 'fall') root.classList.add('falling');
-        draw(race);
+        if (reason === 'fall') {
+          root.classList.add('falling');
+          fallSeconds = pending;
+        }
+        draw(race, null, fallSeconds);
         hud();
         tip.textContent = reason === 'clear' ? '결승선 도착!' : reason === 'fall' ? '앗, 낭떠러지!' : '앗, 충돌!';
         label.textContent = distance + ' m';
@@ -1257,7 +1268,7 @@
         text(get('shield-state'), shield);
         text(get('run-meters'), d + ' / ' + goal + ' m');
         get('run-progress').style.width = (race.distance / goal * 100) + '%';
-        text(get('run-stars'), active ? '피버 ' + race.fever.toFixed(1) + '초' : '★ ' + race.charge + ' / ' + config.stars);
+        text(get('run-stars'), active ? '피버 ' + Math.max(.1, race.fever).toFixed(1) + '초' : '★ ' + race.charge + ' / ' + config.stars);
         get('run-energy').style.width = (active ? race.fever / config.feverSeconds : race.charge / config.stars)*100 + '%';
         text(tip, runningTip(d, active, config.doubleAt));
         text(label, race.rescue ? '구출 점프!' :

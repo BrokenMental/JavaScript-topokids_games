@@ -69,6 +69,24 @@ test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', (
   }
 });
 
+test('발판을 떠날 때부터 추락이 확정될 때까지 같은 중력으로 가속한다', () => {
+  const race = createRace(config);
+  race.distance = 47.22;
+  let lastDrop = 0;
+  for (let i=0; i<60 && !race.reason; i++) {
+    const { y, distance, vy } = race;
+    race.step(dt);
+    const drop = y - race.y;
+    assert.ok(drop > lastDrop);
+    assert.ok(Math.abs(race.vy - vy + 32*dt) < 1e-9);
+    assert.ok(Math.abs(drop + race.vy*dt) < 1e-9);
+    assert.ok(race.distance > distance);
+    lastDrop = drop;
+  }
+  assert.equal(race.reason, 'fall');
+  assert.ok(Math.abs((race.y - fallHeight(race, dt)) - lastDrop) < 32*dt*dt);
+});
+
 test('각 낭떠러지에서 구출 기회가 열릴 때와 끝나기 직전 모두 직접 뛰어 건널 수 있다', () => {
   for (const gap of createRace(config).hazards.filter(h => h.gap)) {
     for (const depth of [0, config.rescueDepth - .05]) {
@@ -108,6 +126,21 @@ test('2단 점프가 짧아도 구출 점프를 한 번 쓸 수 있고 보호막
   assert.ok(race.grounded && race.distance > 112);
   assert.ok(race.shield);
   assert.equal(race.reason, '');
+});
+
+test('2단 점프 후 틈에 빠지기 직전의 입력을 구출 점프로 이어 준다', () => {
+  const race = createRace(config);
+  race.distance = 95;
+  race.jump();
+  advance(race, 42);
+  race.jump();
+  advance(race, 108);
+  assert.ok(race.y > 0 && race.vy < 0);
+  race.jump();
+  advance(race, 12);
+  assert.ok(race.vy > 0 && race.hazards.find(h => h.at === 108).recovered);
+  advance(race, 100);
+  assert.ok(!race.reason && race.grounded && race.distance > 112);
 });
 
 test('같은 틈에 다시 빠져도 구출 점프를 반복할 수 없다', () => {
@@ -198,6 +231,61 @@ test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전
   assert.equal(race.reason, '');
   advance(race, 300);
   assert.equal(race.reason, 'tower');
+});
+
+test('모든 틈 진입 전이나 한가운데, 반대편 직전에 피버가 끝나면 입력 없이는 추락한다', () => {
+  for (const gap of createRace(config).hazards.filter(h => h.gap)) {
+    for (const start of [gap.at - gap.width/2 - 3, gap.at, gap.at + gap.width/2 - .5]) {
+      const race = createRace(config);
+      race.distance = start;
+      race.fever = dt;
+      advance(race, 110);
+      assert.equal(race.reason, 'fall', start + 'm');
+      assert.ok(race.distance < gap.at + gap.width/2);
+    }
+  }
+});
+
+test('피버로 틈에 진입해서 원래 크기로 돌아오면 구출 점프나 방패로 건널 수 있다', () => {
+  for (const manual of [true, false]) {
+    const race = createRace(config);
+    race.distance = 101;
+    race.fever = .35;
+    race.shield = true;
+    advance(race, 38);
+    assert.ok(race.distance > 104.2 && race.grounded && race.fever > 0);
+    advance(race, 24);
+    assert.equal(race.rescue?.at, 108);
+    assert.ok(race.shield);
+    if (manual) race.jump();
+    advance(race, 120);
+    assert.ok(race.distance > 112 && race.grounded);
+    assert.equal(race.reason, '');
+    assert.equal(race.shield, manual);
+  }
+});
+
+test('피버 마지막 1초가 지나면 바로 틈으로 떨어진다', () => {
+  const race = createRace(config);
+  race.distance = 89.8;
+  race.fever = 1;
+  advance(race, 119);
+  assert.ok(race.fever > 0 && race.grounded);
+  race.step(dt);
+  assert.equal(race.fever, 0);
+  assert.ok(!race.grounded && race.y < 0);
+});
+
+test('피버 점프 도중 작아지면 원래 궤적으로 내려와 발판이 없는 곳에서 떨어진다', () => {
+  const race = createRace(config);
+  race.distance = 99;
+  race.fever = .15;
+  race.jump();
+  advance(race, 25);
+  assert.ok(!race.fever && race.y > 0 && race.vy > 0);
+  advance(race, 100);
+  assert.equal(race.reason, 'fall');
+  assert.ok(race.distance < 111.8);
 });
 
 test('날아오는 양은 달리면 통과하고 같은 높이로 점프하면 부딪힌다', () => {
@@ -321,10 +409,11 @@ function runCourse(settings, offset) {
     if (!race.fever && hazard) {
       const speed = Math.min(settings.maxSpeed, settings.speed + race.distance * settings.acceleration);
       const double = ['tower', 'wide'].includes(hazard.kind);
-      if (hazard.safe || hazard.kind === 'sky') next++;
+      // 피버로 이미 지나친 틈은 건너뛰고, 중간에 피버가 끝난 틈에는 점프로 대응한다.
+      if (hazard.at + hazard.width/2 < race.distance || hazard.safe || hazard.kind === 'sky') next++;
       else if (hazard.at - race.distance <= speed * ((double ? .67 : .40) + offset)) {
         race.jump();
-        if (double) second = frame + 43;
+        if (double && hazard.at > race.distance) second = frame + 43;
         next++;
       }
     }
