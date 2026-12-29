@@ -227,6 +227,36 @@
     #ranking li { display:flex; align-items:center; justify-content:space-between; padding:12px 6px; gap:5px; border-bottom:1px solid #e2e3f3; font-variant-numeric:tabular-nums; }
     #ranking li:first-child { background:#fff5ce; border-radius:10px; }
     #ranking small { font-size:12px; color:#50527e; }
+    #stats { margin:14px 0 8px; display:grid; grid-template-columns:1fr 1.4fr 1fr; padding:12px 3px; color:#fff; border-radius:12px; background:linear-gradient(130deg,#262253,#45438f); }
+    #stats dt { color:#d3dcff; font-size:12px; }
+    #stats dd { margin:5px 0 0; font-size:clamp(12px,3.6vw,15px); font-weight:800; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+    #stats div+div { border-left:1px solid #ffffff38; }
+    #ranking #stat-note { font-size:12px; color:#555581; }
+    #run-best.temp::before { content:'저장 실패'; font-size:11px; }
+    #runner.result #run-goal { font-size:clamp(13px,3.95vw,19px); gap:5px; }
+    @media (max-height:530px) {
+      #runner.result #run-goal { font-size:13px; }
+      #runner.result #run-goal::before,#runner.result #run-goal::after { display:none; }
+      #runner.result #run-controls { gap:4px; }
+    }
+    @media (min-width:520px) and (max-height:550px) {
+      #ranking[open] { display:grid; width:570px; max-width:95vw; padding:16px; grid-template-columns:1fr 1fr; column-gap:16px; align-items:center; }
+      #ranking ol { grid-area:1/2/6/3; margin:0; font-size:14px; }
+      #ranking li { padding:10px 4px; }
+      #ranking button { min-height:44px; margin-top:10px; }
+      #stats dd { font-size:13px; }
+    }
+    @media (max-width:519px) and (max-height:650px) {
+      #ranking { padding:14px; }
+      #ranking li { padding:7px 5px; font-size:14px; }
+      #ranking ol { margin:8px 0; }
+      #ranking button { min-height:46px; }
+      #runner.result #run-goal { height:auto; text-wrap:balance; }
+    }
+    @media (max-width:360px) {
+      #run-best.temp { flex-direction:column; gap:0; }
+      #run-best.temp::after { display:none; }
+    }
     #rank-title { margin-top:8px; color:#814623; }
     #quality { font:inherit; color:inherit; border-radius:8px; padding:9px; margin-top:12px; min-height:44px; }
     #restart { min-height:44px; place-items:center; padding:0 18px; border-radius:12px; background:#29275bee; color:white; border:1px solid #dad8ff; }
@@ -293,13 +323,19 @@
     <dialog id="ranking" aria-labelledby="ranking-title">
       <h2 id="ranking-title" tabindex="-1" autofocus>내 기록 TOP 5</h2>
       <p id="rank-title"></p>
+      <dl id="stats">
+        <div><dt>플레이</dt><dd id="stat-runs"></dd></div>
+        <div><dt>누적 거리</dt><dd id="stat-distance"></dd></div>
+        <div><dt>모은 별</dt><dd id="stat-stars"></dd></div>
+      </dl>
+      <p id="stat-note"></p>
       <ol id="scores"></ol>
       <form method="dialog"><button class="action key"><span>닫기</span></button></form>
     </dialog>
     <dialog id="rules" aria-labelledby="rules-title">
       <h2 id="rules-title" tabindex="-1" autofocus>게임 방법</h2>
       <label>화질 <select id="quality"><option value="auto">자동</option><option value="high">고화질</option><option value="low">저화질</option></select></label>
-      <p>상단 최고 기록을 누르면 지금까지 가장 멀리 간 다섯 판을 볼 수 있어요. 500m, 1km, 2km, 5km에서 새 칭호를 얻어요.</p>
+      <p>상단 최고 기록을 누르면 가장 멀리 간 다섯 판과 누적 통계를 볼 수 있어요. ‘처음부터’로 중단한 판은 통계에서 빼요. 500m, 1km, 2km, 5km에서 새 칭호를 얻어요.</p>
       <p id="relay-rule"></p>
       <p><strong>화면 터치</strong>나 스페이스바로 벽과 낭떠러지, 달려오는 양을 넘으세요. <strong>날개 달린 양</strong>은 점프하지 말고 아래로 지나가세요.</p>
       <p><strong id="double-rule"></strong>부터는 공중에서 주자 옆에 화살표가 보일 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
@@ -319,10 +355,11 @@
     const STEP = 1/120;
 
     // 마지막 1초 동안 발 위치는 그대로 두고 크기와 투명도만 바꾼다.
-    function feverLook(seconds, reduceMotion) {
-      const t = Math.min(1, seconds);
+    // 시작 연출은 그림에만 적용한다. 충돌과 별 획득은 즉시 피버 상태가 된다.
+    function feverLook(seconds, reduceMotion, elapsed=Infinity) {
+      const t = Math.min(1,seconds,reduceMotion ? 1 : Math.max(0,elapsed)/.32);
       const growth = t*t*(3-2*t);
-      const blink = reduceMotion ? 0 : Math.sin(2*Math.PI*t)**2;
+      const blink = reduceMotion || seconds>=1 ? 0 : Math.sin(2*Math.PI*t)**2;
       return { size: RUNNER_HEIGHT*(1-growth) + 5.3*growth, alpha: 1-.55*blink, glow: growth };
     }
 
@@ -382,13 +419,21 @@
         [[7,'low'],[21,'gap'],[36,'rush'],[50,'sky'],[66,'tower'],[85,'wide'],[105,'box'],[121,'sky'],[132,'tower'],[153,'rush'],[188,'rush']],
         [[9,'sky'],[22,'rush'],[39,'wide'],[58,'box'],[75,'tower'],[94,'gap'],[109,'rush'],[123,'gap'],[143,'tower'],[165,'sky'],[188,'box']],
         [[10,'gap'],[26,'box'],[43,'sky'],[56,'rush'],[72,'tower'],[91,'sky'],[106,'wide'],[126,'tower'],[146,'box'],[161,'rush'],[189,'gap']],
-        [[8,'rush'],[26,'wide'],[46,'gap'],[63,'sky'],[82,'tower'],[101,'box'],[118,'wide'],[138,'tower'],[158,'sky'],[189,'rush']]
+        [[8,'rush'],[26,'wide'],[46,'gap'],[63,'sky'],[82,'tower'],[101,'box'],[118,'wide'],[138,'tower'],[158,'sky'],[189,'rush']],
+        [[8,'box'],[23,'sky'],[37,'gap'],[52,'rush'],[69,'tower'],[89,'box'],[106,'wide'],[126,'tower'],[147,'rush'],[162,'sky'],[188,'low']],
+        [[9,'rush'],[25,'box'],[41,'sky'],[56,'gap'],[73,'tower'],[93,'wide'],[114,'sky'],[128,'tower'],[148,'gap'],[162,'rush'],[188,'box']],
+        [[9,'sky'],[24,'gap'],[41,'wide'],[62,'rush'],[79,'tower'],[99,'sky'],[113,'gap'],[130,'tower'],[151,'wide'],[189,'rush']],
+        [[8,'gap'],[22,'rush'],[36,'box'],[51,'sky'],[65,'tower'],[85,'gap'],[100,'rush'],[117,'tower'],[137,'wide'],[188,'sky']]
       ];
       const crossings = [
         [[7,'rush'],[20,'box'],[34,'sky'],[47,'rush'],[63,'tower'],[83,'wide'],[103,'low'],[119,'rush'],[145,'tower'],[178,'gap'],[193,'rush']],
         [[9,'low'],[26,'wide'],[46,'box'],[60,'sky'],[73,'tower'],[92,'sky'],[107,'gap'],[122,'rush'],[137,'box'],[155,'tower'],[179,'gap'],[193,'box']],
         [[10,'sky'],[22,'rush'],[37,'gap'],[51,'box'],[68,'tower'],[88,'box'],[105,'wide'],[125,'rush'],[150,'tower'],[178,'gap'],[193,'rush']],
-        [[8,'gap'],[24,'sky'],[37,'rush'],[52,'box'],[69,'tower'],[89,'gap'],[104,'sky'],[118,'rush'],[133,'box'],[151,'tower'],[180,'gap'],[194,'low']]
+        [[8,'gap'],[24,'sky'],[37,'rush'],[52,'box'],[69,'tower'],[89,'gap'],[104,'sky'],[118,'rush'],[133,'box'],[151,'tower'],[180,'gap'],[194,'low']],
+        [[8,'box'],[24,'gap'],[40,'sky'],[53,'rush'],[70,'tower'],[91,'wide'],[112,'box'],[128,'sky'],[152,'tower'],[178,'gap'],[193,'low']],
+        [[9,'rush'],[25,'sky'],[38,'box'],[52,'gap'],[69,'tower'],[89,'sky'],[103,'rush'],[120,'wide'],[151,'tower'],[180,'gap'],[194,'rush']],
+        [[8,'low'],[22,'rush'],[37,'gap'],[52,'sky'],[64,'tower'],[84,'gap'],[101,'wide'],[123,'sky'],[146,'tower'],[178,'gap'],[193,'box']],
+        [[8,'sky'],[21,'box'],[36,'rush'],[52,'gap'],[71,'tower'],[91,'box'],[107,'sky'],[120,'gap'],[136,'rush'],[153,'tower'],[179,'gap'],[193,'rush']]
       ];
       function append(section, entries) {
         for (const [pos,kind] of entries) {
@@ -630,21 +675,84 @@
     // 한 판씩 다른 키를 써서 동시에 끝나도 다른 탭의 순위를 덮어쓰지 않는다.
     function runnerRecords(storage, key) {
       const prefix=key+'-top-', peak=key+'-peak', backup=key+'-last';
+      const version=2, sum=key+'-sum', delta=key+'-add-';
       const count=n=>Number.isSafeInteger(n) && n>=0;
-      const read=name=>{
-        try { return JSON.parse(storage.getItem(name)); } catch { return null; }
-      };
+      // 저장이 차단되거나 용량이 모자란 경우에도 이 탭에서는 계속 기록한다.
+      const local=new Map();
+      let blocked=!storage;
+      let newer=false;
+      function read(name) {
+        if (local.has(name)) return local.get(name);
+        try {
+          const data=JSON.parse(storage?.getItem(name) ?? 'null');
+          if (data?.version>version) newer=true;
+          return data;
+        }
+        catch (e) { if (!(e instanceof SyntaxError)) blocked=true; return null; }
+      }
       function write(name,value) {
-        try { storage.setItem(name,JSON.stringify(value)); } catch {}
+        if (newer) { local.set(name,value); return; }
+        try {
+          if (value===null) storage.removeItem(name);
+          else storage.setItem(name,JSON.stringify(value));
+          local.delete(name);
+        } catch {
+          if (value===null && !storage?.getItem) local.delete(name);
+          else local.set(name,value);
+        }
       }
       function remove(name) {
-        try { storage.removeItem(name); } catch {}
+        // 임시로만 만든 키는 삭제 표시를 남기지 않는다.
+        if (local.has(name)) {
+          local.delete(name);
+          if (read(name)==null) return;
+        }
+        write(name,null);
       }
-      function names() {
-        try { return Object.keys(storage).filter(s=>s.startsWith(prefix)); } catch { return []; }
+      function names(start=prefix) {
+        const keys=new Set(local.keys());
+        try { if (storage) for (const name of Object.keys(storage)) keys.add(name); }
+        catch { blocked=true; }
+        return [...keys].filter(s=>s.startsWith(start) && local.get(s)!==null);
+      }
+      function totals(commit=false) {
+        const validSum=s=>s?.version===version && [s.runs,s.distance,s.stars].every(count) && Array.isArray(s.ids);
+        const a=read(sum), b=read(sum+'-copy');
+        const base=validSum(a) ? a : validSum(b) ? b : {runs:0,distance:0,stars:0,ids:[]};
+        const ids=names(delta);
+        const next={...base,version,ids};
+        for (const id of ids) {
+          if (base.ids.includes(id)) continue;
+          const item=read(id);
+          if (item?.version!==version || !count(item.distance) || !count(item.stars)) continue;
+          next.runs++;
+          next.distance+=item.distance;
+          next.stars+=item.stars;
+        }
+        if (commit && (ids.length || base.runs && (!validSum(a)||!validSum(b)))) {
+          // 합산 도중 닫힌 탭의 항목은 재시작 때 다시 더하지 않는다.
+          write(sum,next);
+          write(sum+'-copy',next);
+          for (const id of ids) {
+            if (local.has(id) || !local.has(sum) || !local.has(sum+'-copy')) remove(id);
+          }
+        }
+        return next;
+      }
+      function compact() {
+        // 여러 탭에서 동시에 끝난 판도 합계에 포함한다. 잠금 안에서 최신 값을 다시 읽는다.
+        try {
+          const locks=globalThis.navigator?.locks;
+          if (locks && !local.size) {
+            locks.request(sum,()=>{ totals(true); }).catch(()=>totals(true));
+            return;
+          }
+        } catch {}
+        totals(true);
       }
       function valid(r) {
-        return r && ['clear','fall','rush','sky','low','box','tower'].includes(r.reason) &&
+        return r && (r.version==null || r.version===1 || r.version===version) &&
+          (r.gain==null || count(r.gain) && r.gain<=r.distance) && ['clear','fall','rush','sky','low','box','tower'].includes(r.reason) &&
           Number.isFinite(r.time) && r.time>=0 && [r.distance,r.total,r.best].every(count) &&
           [r.maxCombo,r.fevers].every(n=>n==null || count(n)) &&
           (r.record==null || typeof r.record==='boolean') &&
@@ -660,6 +768,7 @@
         const top=[];
         for (const name of names()) {
           const r=read(name);
+          if (r?.version>version) continue;
           if (valid(r) && (r.date || r.id==='legacy') && r.id && name===prefix+r.id) top.push(r);
           else if (repair) remove(name);
         }
@@ -685,12 +794,15 @@
           if (best) checkpoint(best);
           else if (!count(high)) remove(peak);
         }
-        return {last,top,best};
+        const stats=totals();
+        if (repair && (stats.ids.length || stats.runs)) compact();
+        return {last,top,best,stats};
       }
       function save(result) {
         const date=Date.now();
         const id=date+'-'+Math.random().toString(36).slice(2).padEnd(8,'0');
-        const r={...result,date,id};
+        const r={...result,version,date,id};
+        write(delta+id,{version,distance:r.distance,stars:r.total});
         write(prefix+id,r);
         write(backup,r);
         write(key,r);
@@ -698,9 +810,10 @@
         return load(true);
       }
       function clear() {
-        for (const name of [key,backup,peak,...names()]) remove(name);
+        for (const name of [backup,peak,sum,sum+'-copy',...names(delta),...names(),key]) remove(name);
       }
-      return {load,save,checkpoint,clear};
+      return {load,save,checkpoint,clear,forget:()=>local.clear(),
+        get temporary() { return blocked || newer || local.size>0; }};
     }
 
   </script>
@@ -1532,6 +1645,33 @@
         return true;
       }
 
+      function feverBurst(x,y,age) {
+        if (reduceMotion.matches || age<0 || age>=.56) return;
+        const p=age/.56, spread=1-(1-p)**3;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.scale(unit,unit);
+        ctx.globalAlpha=(1-p)**2;
+        if (!paints.flare) {
+          const flare=paints.flare=ctx.createRadialGradient(0,0,0,0,0,1);
+          flare.addColorStop(0,'#fffedeec');
+          flare.addColorStop(.48,'#ffdfa795');
+          flare.addColorStop(1,'#ff93fc00');
+        }
+        const radius=1.6+spread*5;
+        ctx.save();
+        ctx.scale(radius,radius);
+        oval(0,0,1,1,paints.flare);
+        ctx.restore();
+        if (!light) {
+          for (let i=0;i<12;i++) {
+            const angle=i*Math.PI/6+.19, r=.8+spread*(i%2?3.3:4.7);
+            glint(Math.cos(angle)*r,Math.sin(angle)*r,.13+.22*spread,i%2?'#fff8c4':rainbowColors[i/2]);
+          }
+        }
+        ctx.restore();
+      }
+
       function recordFlag(x,distance) {
         if (!distance || x<-unit*5 || x>w+unit*5) return;
         const y=floor-unit*6.8;
@@ -1579,7 +1719,8 @@
           ctx.translate(0, Math.sin((1-fade)*Math.PI*6) * Math.min(3, unit*.13) * fade);
         }
         const screenX = at => x + (at - d)*unit;
-        const look = feverLook(race.fever, reduceMotion.matches);
+        const ageOfFever=t-race.feverStart;
+        const look = feverLook(race.fever, reduceMotion.matches, ageOfFever);
         const size = unit * look.size;
         const shadow = race.y>=0 ? size/(1+race.y*.18) : 0;
         const feet = floor - race.y*unit;
@@ -1602,7 +1743,10 @@
           left = end;
         }
         platform(left, w+pad, d * unit, leg, x, shadow);
-        if (race.fever) rainbow(x,feet-size*.44,race,look.glow);
+        if (race.fever) {
+          rainbow(x,feet-size*.44,race,look.glow);
+          feverBurst(x,feet-size*.48,ageOfFever);
+        }
         if (below) {
           ctx.fillStyle = gradient(floor,h,'#100c3100','#090521bc');
           ctx.fillRect(0,floor,w,h-floor);
@@ -1662,13 +1806,6 @@
           ctx.restore();
         }
         if (!reduceMotion.matches) {
-          const flash = (t-race.feverStart)/.48;
-          if (flash<1) {
-            ctx.globalAlpha = 1-flash;
-            const r = (1+flash*4)*unit;
-            oval(x,feet-size*.48,r,r,'#ffffba60','#fffaac',.12*unit);
-            ctx.globalAlpha = 1;
-          }
           for (let i=firstStar;i<race.stars.length;i++) {
             const s=race.stars[i];
             if (s.at>d+1) break;
@@ -1717,12 +1854,23 @@
       try { storage=localStorage; } catch {}
       const records=runnerRecords(storage,key);
       const ranks=get('ranking'), score=get('run-best'), restart=get('restart');
-      let best = 0, race, last, pending = 0, animation;
+      let best = 0, race, last, pending = 0, animation, ending;
+      const number=n=>n.toLocaleString('ko-KR');
+      function displayBest() {
+        score.textContent='최고 '+number(best)+' m';
+        score.classList.toggle('temp',records.temporary);
+        score.title=records.temporary ? '저장 실패 · 이 탭에서만 기록 유지' : '개인 기록 TOP 5';
+      }
       function refresh(repair=false) {
         const data=records.load(repair);
         best=Math.max(best,data.best);
-        score.textContent='최고 '+best.toLocaleString('ko-KR')+' m';
+        displayBest();
         if (ranks.open) {
+          const {runs,distance,stars}=data.stats;
+          get('stat-runs').textContent=number(runs)+'판';
+          get('stat-distance').textContent=number(distance)+' m';
+          get('stat-stars').textContent=number(stars)+'개';
+          get('stat-note').textContent=records.temporary ? '저장하지 못했어요. 새로고침하거나 탭을 닫으면 임시 기록이 사라져요.' : '업데이트 후 종료한 판부터 집계해요.';
           get('rank-title').textContent=best ? (titleFor(best)||'첫걸음')+' · 최고 '+best.toLocaleString('ko-KR')+' m' : '첫 기록에 도전해 보세요!';
           const list=get('scores');
           list.replaceChildren();
@@ -1738,10 +1886,16 @@
       }
       score.onclick=()=>{ ranks.showModal(); refresh(true); };
       window.addEventListener('storage',e=>{
-        if (e.key!==null && e.key!==key && e.key!==key+'-peak') return;
-        if (e.newValue===null) best=0;
+        if (e.key!==null && ![key,key+'-peak',key+'-sum'].includes(e.key)) return;
+        const reset=e.newValue===null && (e.key===key || e.key===null);
+        if (reset) {
+          records.forget();
+          best=0;
+          if (race) race.recordMark=0;
+          if (mode==='ending') clearTimeout(ending);
+        }
         const lastResult=refresh();
-        if (mode==='result' && !lastResult) menu();
+        if (reset && (mode==='ending'||mode==='result')) menu(lastResult);
       });
       let recordAt = null;
       let route = Math.floor(Math.random()*3);
@@ -1827,7 +1981,7 @@
         get('run-goal').hidden = !restart.hidden;
         get('fever').hidden = true;
         get('run-hud').hidden = !playing;
-        score.textContent = '최고 ' + best.toLocaleString('ko-KR') + ' m';
+        displayBest();
         tip.hidden = !playing;
         label.textContent = { menu: '달리기 시작', paused: '계속 달리기', result: '다시 달리기', playing: '점프' }[next];
         draw(race, celebration);
@@ -1862,7 +2016,7 @@
         }
         screen(result ? 'result' : 'menu');
         if (result?.maxCombo!=null) get('run-goal').textContent =
-          (party?'최고 기록! · ':'')+'최대 '+result.maxCombo+' 콤보';
+          (party ? '최고 기록'+(result.gain?' +'+number(result.gain)+'m':'!')+' · ' : '')+'최대 '+result.maxCombo+' 콤보';
         if (playParty) {
           const start = performance.now();
           function celebrate(now) {
@@ -1879,9 +2033,12 @@
         const distance=Math.floor(race.distance);
         const saved=records.load();
         best=Math.max(best,saved.best);
-        const record=race.recordMark>0 && distance>race.recordMark && distance>=best && distance>(saved.top[0]?.distance||0);
+        // 이 판의 중간 저장을 비교 기준으로 쓰면 실제로 경신한 거리가 줄어든다.
+        const previous=Math.max(race.recordMark,saved.top[0]?.distance||0);
+        const record=previous>0 && distance>previous && distance>=best;
+        const gain=record ? distance-previous : 0;
         best=Math.max(best,distance);
-        const result={reason,time,total,fevers,maxCombo,distance,best,record};
+        const result={reason,time,total,fevers,maxCombo,distance,best,record,gain};
         cue('hit');
         best=Math.max(best,records.save(result).best);
         // 충돌 지점이나 결승선을 잠깐 보여 주고, 마지막 점프 입력으로 재시작되는 것을 막는다.
@@ -1901,7 +2058,7 @@
         hud();
         tip.textContent = reason === 'fall' ? '앗, 낭떠러지!' : '앗, 충돌!';
         label.textContent = distance + ' m';
-        setTimeout(() => menu(result, true), reason === 'fall' ? 180 : 650);
+        ending=setTimeout(() => menu(result, true), reason === 'fall' ? 180 : 650);
       }
       title.onclick = () => {
         if (mode !== 'result') return;
@@ -1918,7 +2075,10 @@
 
       function savePeak() {
         const d=Math.floor(race.distance);
-        if (d>best) records.checkpoint(d);
+        if (d>best) {
+          best=d;
+          records.checkpoint(d);
+        }
       }
       function hud() {
         root.classList.toggle('in-gap', race.y < 0);

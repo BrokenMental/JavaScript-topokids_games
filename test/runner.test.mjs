@@ -63,7 +63,150 @@ test('예전 완주 기록을 한 번만 옮기고 잘못된 결과, 최고값, 
   assert.equal(book.load().top[0].date,undefined);
   storage.run=storage['run-last']=JSON.stringify({...resultAt(87),total:'2'});
   assert.equal(book.load(true).last.distance,53);
-  assert.equal(runnerRecords(undefined,'run').save(resultAt(13)).last,null);
+  const offline=runnerRecords(undefined,'run');
+  assert.equal(offline.save(resultAt(13)).last.distance,13);
+  assert.equal(offline.temporary,true);
+});
+
+test('통계는 종료한 판만 한 번씩 합산하고 이전 버전과 순위 밖 결과를 구분한다', () => {
+  const storage=new TestStorage();
+  storage.run=JSON.stringify({...resultAt(990),version:1});
+  const a=runnerRecords(storage,'run'), b=runnerRecords(storage,'run');
+  assert.equal(a.load(true).stats.runs,0);
+  a.checkpoint(1100);
+  assert.equal(b.load().stats.distance,0);
+  for (let i=1;i<=12;i++) (i%2?a:b).save({...resultAt(i),total:i*2});
+  const state=a.load(true);
+  assert.equal(state.last.version,2);
+  assert.equal(state.stats.runs,12);
+  assert.equal(state.stats.distance,78);
+  assert.equal(state.stats.stars,156);
+  assert.equal(state.top[0].distance,990);
+  assert.equal(state.top.length,5);
+  assert.equal(Object.keys(storage).filter(k=>k.startsWith('run-add-')).length,0);
+  storage['run-sum']='{';
+  assert.equal(b.load(true).stats.runs,12);
+  assert.equal(JSON.parse(storage['run-sum']).distance,78);
+  a.clear();
+  assert.equal(b.load().stats.runs,0);
+  assert.deepEqual(Object.keys(storage),[]);
+});
+
+test('합산 도중 닫거나 미래 버전 기록을 열어도 중복 합산과 덮어쓰기를 막는다', () => {
+  const storage=new TestStorage();
+  const key='run-add-1';
+  storage[key]=JSON.stringify({version:2,distance:34,stars:2});
+  const book=runnerRecords(storage,'run');
+  assert.equal(book.load(true).stats.runs,1);
+  storage[key]=JSON.stringify({version:2,distance:34,stars:2});
+  assert.equal(book.load(true).stats.distance,34);
+  assert.equal(book.load(true).stats.stars,2);
+  const future=JSON.stringify({...resultAt(345),version:3});
+  storage.run=future;
+  book.load(true);
+  book.save(resultAt(123));
+  assert.equal(storage.run,future);
+  assert.equal(book.temporary,true);
+});
+
+test('저장 거부 중에도 같은 탭에서 순위와 통계를 유지하고 초기화할 수 있다', () => {
+  class Full extends TestStorage {
+    setItem() { throw Error('full'); }
+  }
+  const storage=new Full();
+  storage.run=JSON.stringify(resultAt(80));
+  const book=runnerRecords(storage,'run');
+  book.load(true);
+  for(let i=1;i<=20;i++) book.save(resultAt(i));
+  const state=book.load();
+  assert.equal(book.temporary,true);
+  assert.equal(state.last.distance,20);
+  assert.equal(state.best,80);
+  assert.deepEqual(Array.from(state.top,r=>r.distance),[80,20,19,18,17]);
+  assert.equal(state.stats.runs,20);
+  assert.equal(state.stats.distance,210);
+  book.clear();
+  assert.equal(book.load().stats.runs,0);
+  assert.equal(book.load().last,null);
+});
+
+test('피버 시작은 발 위치를 고정해 커지고 동작 줄이기와 판정에서는 즉시 커진다', () => {
+  const small=feverLook(0).size, large=feverLook(3.5).size;
+  assert.equal(feverLook(3.5,false,0).size,small);
+  assert.equal(feverLook(3.5,true,0).size,large);
+  const middle=feverLook(3.34,false,.16);
+  assert.ok(middle.size>small && middle.size<large);
+  assert.equal(middle.alpha,1);
+  assert.equal(feverLook(3.18,false,.32).size,large);
+  assert.equal(feverLook(.75,false,2.75).alpha,feverLook(.75).alpha);
+});
+
+// 그림과 타이머만 대체하고 실제 메뉴·일시 정지·기록 저장 코드를 실행한다.
+function runnerPage(storage) {
+  const nodes=new Map(), events={}, timers=new Set();
+  const style={setProperty(){}};
+  function get(id) {
+    if (!nodes.has(id)) nodes.set(id,{
+      firstElementChild:{}, parentElement:{style}, style, dataset:{},
+      classList:{add(){},remove(){},toggle(){}}, addEventListener(){}, setAttribute(){},
+      insertBefore(){}, focus(){}
+    });
+    return nodes.get(id);
+  }
+  const env={
+    localStorage:storage, performance:{now:()=>0}, matchMedia:()=>({matches:true}),
+    document:{getElementById:get,addEventListener(){}},
+    window:{addEventListener:(name,fn)=>{events[name]=fn;}},
+    requestAnimationFrame:fn=>{env.frame=fn;}, cancelAnimationFrame(){},
+    setTimeout:fn=>{timers.add(fn);return fn;}, clearTimeout:fn=>timers.delete(fn)
+  };
+  const scripts=Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g),m=>m[1]).join('\n');
+  runInNewContext(scripts.slice(0,scripts.lastIndexOf('openRunner();'))+`
+    runnerScene=()=>({draw(){},setQuality(){},fallDepth:8});
+    const original=createRace;
+    createRace=(...args)=>globalThis.current=original(...args);
+    openRunner();
+  `,env);
+  return {
+    get,events,env,
+    action(){ get('run-action').onclick({}); },
+    finish(distance){
+      env.current.distance=distance;
+      env.current.reason='rush';
+      env.frame(16);
+    },
+    flush(){ for (const fn of timers) fn(); timers.clear(); }
+  };
+}
+
+test('일시 정지 때 즉시 최고 거리를 표시하고 경신 폭은 이번 판의 중간 기록과 구분한다',()=>{
+  const storage=new TestStorage(), key='topokids-runner-v1';
+  runnerRecords(storage,key).save(resultAt(126));
+  const page=runnerPage(storage);
+  page.action();
+  page.env.current.distance=315;
+  page.get('run-pause').onclick();
+  assert.equal(page.get('run-best').textContent,'최고 315 m');
+  page.action();
+  page.env.frame(3100);
+  page.finish(350);
+  page.flush();
+  assert.match(page.get('run-goal').textContent,/\+224m/);
+  assert.equal(runnerRecords(storage,key).load().stats.runs,2);
+  assert.match(runnerPage(storage).get('run-goal').textContent,/\+224m/);
+});
+
+test('충돌 연출 중 다른 탭에서 지우면 예약된 결과 화면도 취소한다',()=>{
+  const storage=new TestStorage(), key='topokids-runner-v1';
+  const page=runnerPage(storage);
+  page.action();
+  page.finish(126);
+  runnerRecords(storage,key).clear();
+  page.events.storage({key,newValue:null});
+  page.flush();
+  assert.equal(page.get('run-best').textContent,'최고 0 m');
+  assert.equal(page.get('run-action').firstElementChild.textContent,'달리기 시작');
+  assert.equal(runnerRecords(storage,key).load().last,null);
 });
 
 test('500m, 1km, 2km와 5km에서 칭호가 바뀌고 이후 가장 높은 칭호가 유지된다', () => {
@@ -668,14 +811,16 @@ test('피버 마지막 1초에 끝나는 위치가 틈 안이거나 바로 앞�
 
 test('피버가 장애물 직전이나 중앙에서 끝나도 미리 입력하면 피할 수 있다', () => {
   const settings = {...config, stars: Infinity, shieldMeters: []};
-  for (let route=0; route<3; route++) {
-    const make = () => start(settings,portrait,route,()=>route/3);
+  for (let route=0; route<8; route++) {
+    const make = () => start(settings,portrait,route%3,()=>(route+.1)/8);
     const sample = make();
-    const targets = sample.hazards.slice();
+    const targets = route<3 ? sample.hazards.slice() : [];
     sample.distance=900;
     sample.fever=20;
-    while (sample.distance<1220 && !sample.reason) sample.step(dt);
-    targets.push(...sample.hazards.filter(h=>h.at>=1000 && h.at<1400));
+    for (const base of [1000,1200]) {
+      while (sample.distance<base-99 && !sample.reason) sample.step(dt);
+      targets.push(...sample.hazards.filter(h=>h.at>=base && h.at<base+200));
+    }
     for (const h of targets) {
       if (h.at<69) continue;
       for (const delta of [0,.15,.35,.55]) {
@@ -803,7 +948,8 @@ test('1km 이후 별과 장애물이 함께 변하고 피버 간격이 달라져
   const intervals=late.slice(1).map((d,i)=>d-late[i]);
   assert.ok(Math.min(...intervals)<190 && Math.max(...intervals)>210);
   const layouts=[new Set(),new Set()];
-  for (const u of [.01,.26,.51,.76]) {
+  for (let n=0;n<8;n++) {
+    const u=(n+.1)/8;
     const race=start({...config,stars:Infinity},portrait,0,()=>u);
     race.distance=900;
     race.fever=100;
@@ -817,7 +963,7 @@ test('1km 이후 별과 장애물이 함께 변하고 피버 간격이 달라져
       assert.ok(hazards.every((h,i)=>!i || hazards[i-1].at+hazards[i-1].width/2<h.at-h.width/2));
     }
   }
-  assert.deepEqual(layouts.map(s=>s.size),[4,4]);
+  assert.deepEqual(layouts.map(s=>s.size),[8,8]);
 });
 
 test('구간마다 속도가 계속 오르고 후반 지상 양과 공중 양의 간격이 좁아진다', () => {
