@@ -294,7 +294,8 @@ test('높은 벽은 1단 점프만으로 넘을 수 없다', () => {
 test('첫 2단 점프의 입력 여유는 69m 연습 기둥에만 적용된다', () => {
   const towers = createRace(config).hazards.filter(h => h.kind === 'tower');
   assert.equal(towers[0].at, 69);
-  assert.ok(towers.slice(1).every(h => h.width === 1.28 && h.height === 2.85));
+  assert.ok(towers.slice(1).every(h => h.width === 1.28));
+  assert.deepEqual(Array.from(towers,h => h.height), [2.65,2.85,2.85,2.85,3.1,3.1,3.35,3.35,3.6,3.6]);
   // 중심 약 0.65초 전에 뛰고, 두 번째 입력을 26~60틱 뒤에 준다.
   for (let delay = 26; delay <= 60; delay++) {
     const race = createRace(config);
@@ -309,7 +310,7 @@ test('첫 2단 점프의 입력 여유는 69m 연습 기둥에만 적용된다',
   }
 });
 
-test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전하게 돌아온다', () => {
+test('열 번째 별로 가속해 벽과 낭떠러지를 통과한 뒤에는 다음 벽에 충돌한다', () => {
   const race = createRace(config);
   race.distance = 60;
   race.charge = 8;
@@ -330,10 +331,44 @@ test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전
   assert.ok(race.distance > 116);
   advance(race, 100);
   assert.equal(race.fever, 0);
-  assert.ok(race.hazards.find(h => h.at === 127).safe);
-  assert.equal(race.reason, '');
-  advance(race, 300);
-  assert.equal(race.reason, 'tower');
+  assert.ok(!race.hazards.find(h => h.at === 127).safe);
+  assert.equal(race.reason, 'box');
+});
+
+test('피버 직후의 점프와 피버 중 시작한 점프 모두 양과 충돌하고 방패만 한 번 막는다', () => {
+  for (const [at,kind,note] of [[33,'rush','지상 양'],[87,'sky','공중 양']]) {
+    for (const shield of [false,true]) {
+      for (const early of [false,true]) {
+        const race = createRace(config);
+        race.distance = at - (kind === 'sky' ? 4 : 1.2);
+        race.fever = dt;
+        race.shield = shield;
+        if (early) race.jump();
+        assert.equal(race.warning, note);
+        race.step(dt);
+        assert.equal(race.fever, 0);
+        if (!early) race.jump();
+        advance(race, 60);
+        assert.equal(race.reason, shield ? '' : kind);
+        assert.equal(race.shield, false);
+        assert.equal(!!race.hazards.find(h => h.at === at).safe, shield);
+      }
+    }
+  }
+});
+
+test('피버 마지막 순간에 실제로 겹친 대상만 통과하며 공중 양 아래에서는 면제되지 않는다', () => {
+  const race = createRace(config);
+  race.distance = 32.8;
+  race.shield = true;
+  race.fever = dt;
+  advance(race, 30);
+  assert.ok(race.shield && !race.reason);
+  assert.deepEqual(Array.from(race.hazards.filter(h => h.safe), h => h.at), [33]);
+  race.distance = 86.4;
+  race.fever = dt;
+  race.step(dt);
+  assert.ok(!race.hazards.find(h => h.at === 87).safe);
 });
 
 test('피버가 유지되는 동안은 모든 틈을 점프나 방패 사용 없이 통과한다', () => {
@@ -524,7 +559,7 @@ function runCourse(settings, offset) {
   for (let frame = 0; frame < 15000 && !race.reason; frame++) {
     const hazard = race.hazards[next];
     if (!race.fever && hazard) {
-      const speed = Math.min(settings.maxSpeed, settings.speed + race.distance * settings.acceleration);
+      const speed = race.speed;
       const double = ['tower', 'wide'].includes(hazard.kind);
       // 피버로 이미 지나친 틈은 건너뛰고, 중간에 피버가 끝난 틈에는 점프로 대응한다.
       if (hazard.at + hazard.width/2 < race.distance || hazard.safe || hazard.kind === 'sky') next++;
@@ -546,22 +581,22 @@ test('피버 마지막 1초에 끝나는 위치가 틈 안이거나 바로 앞�
   for (const gap of createRace(config).hazards.filter(h => h.gap)) {
     const race = createRace(config);
     const edge = gap.at - gap.width/2;
-    race.distance = edge - 12;
+    race.distance = edge - 14;
     race.fever = 1.1;
-    assert.equal(race.gapWarning, false);
+    assert.equal(race.warning, '');
     race.fever = .25;
-    assert.equal(race.gapWarning, false);
+    assert.notEqual(race.warning, '낭떠러지');
     race.distance = edge - 7;
-    assert.ok(race.gapWarning);
-    race.distance = gap.at - 5;
-    assert.ok(race.gapWarning);
+    assert.equal(race.warning, '낭떠러지');
+    race.distance = gap.at - race.speed * config.boost * race.fever;
+    assert.equal(race.warning, '낭떠러지');
     advance(race, 30);
     assert.equal(race.fever, 0);
-    assert.equal(race.gapWarning, false);
+    assert.equal(race.warning, '');
     assert.ok(!race.grounded);
     race.distance = gap.at + gap.width/2 - 1;
     race.fever = .25;
-    assert.equal(race.gapWarning, false);
+    assert.notEqual(race.warning, '낭떠러지');
   }
 });
 
@@ -621,6 +656,19 @@ test('거리 기준은 1,000m로 고정하고 교체 중에도 점프를 유지�
   race.step(dt);
   assert.equal(race.reason, 'clear');
   assert.equal(race.leg, 4);
+});
+
+test('구간마다 속도가 계속 오르고 후반 지상 양과 공중 양의 간격이 좁아진다', () => {
+  const race = createRace(config);
+  const speeds = [8,11.6,12.4,13.2,14,14.8];
+  for (const [index, speed] of speeds.entries()) {
+    race.distance = index * config.legMeters;
+    assert.ok(Math.abs(race.speed-speed) < 1e-8);
+  }
+  const pairs = race.hazards.flatMap((h,i,a) => h.kind === 'sky' && a[i+1]?.kind === 'rush' ? [a[i+1].at-h.at] : []);
+  // 778m의 방패가 놓인 평지에는 여유를 남긴다.
+  assert.deepEqual(Array.from(pairs), [18,14,14,20,12,12]);
+  assert.equal(race.hazards.filter(h => h.gap).length, 15);
 });
 
 test('점프를 0.1초 앞당기거나 늦춰도 피버 유무와 관계없이 완주할 수 있다', () => {

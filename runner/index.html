@@ -135,12 +135,6 @@
     }
     #run-hud b { display: block; height: 100%; transform-origin: left; border-radius: 2px; background: linear-gradient(#97fff8, #27cfff 60%, #3294ff); }
     #run-hud #run-energy { background: linear-gradient(#fff5a1,#ffc641 60%,#ff9233); }
-    #run-hud.hot #run-energy { background: linear-gradient(90deg,#ff6f9c,#ffc052,#fff995,#54fbc1,#70cbff,#c9a4ff); }
-    #run-hud.hot #run-stars + i::after { display: none; }
-    .hot #run-stars::before {
-      content: ''; width: .8em; height: 1em; background: linear-gradient(#fffbb8, #ffb522);
-      clip-path: polygon(47% 0,100% 0,59% 41%,95% 41%,17% 100%,37% 57%,0 57%);
-    }
     #runner.playing .action {
       --side: var(--accent);
       --front: color-mix(in srgb, var(--accent) 60%, #282054);
@@ -184,8 +178,22 @@
       align-items: center; justify-content: center; gap: clamp(8px, 1.7dvh, 16px);
       padding-block: 10px max(10px, env(safe-area-inset-bottom));
     }
-    #run-goal { display: flex; align-items: center; gap: 10px; font-size: clamp(16px, 2.75dvh, 22px); }
+    #run-goal { display: flex; align-items: center; height: 22px; gap: 10px; font-size: clamp(16px, 2.75dvh, 22px); }
     #run-goal::before, #run-goal::after { content: '✦'; color: #ffdb77; }
+    #fever {
+      display: flex; align-items: center; gap: 7px; width: min(200px, 65vw); height: 22px;
+      padding: 0 9px; border-radius: 8px; color: #fff6b4; font-size: 13px;
+      background: #201847eb; box-shadow: 0 0 0 1px #ffe598, 0 2px 8px #21164799;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    #fever i { flex: 1; height: 7px; border-radius: 4px; background: #514574; }
+    #fever b {
+      display: block; height: 100%; border-radius: inherit; transform-origin: left;
+      background: linear-gradient(90deg,#ff628f,#ffbf57,#fff78e,#46ffd4,#71caff,#e1aaff);
+      box-shadow: inset 0 1px #ffffff94, 0 0 6px #ffdc9c90;
+    }
+    #fever.last { color: white; background: #912546; }
+    #fever.last b { background: #ffe782; }
     #run-action { width: min(78%, 300px); min-height: clamp(52px, 9dvh, 72px); font-size: clamp(18px, 3dvh, 23px); }
     #run-tip {
       position: absolute; inset: 16% 0 auto; pointer-events: none; font-size: clamp(15px, 3.2dvh, 24px);
@@ -216,6 +224,16 @@
       #run-detail { font-size: 13px; line-height: 1.4; }
       #run-tip { top: 19%; }
       #run-tag { font-size: 14px; }
+      #fever { width: 180px; font-size: 12px; gap: 4px; }
+    }
+    @media (max-height: 530px) and (max-width: 519px) {
+      #runner.playing #run-controls { flex-direction: column; gap: 4px; }
+      #runner.playing #run-action { width: min(64%,224px); }
+    }
+    @media (max-height: 530px) and (min-width: 520px) {
+      #runner.playing #run-controls { display: grid; grid-template-columns: 1fr 180px 1fr; }
+      #run-goal, #fever { grid-column: 2; justify-self: center; }
+      #runner.playing #run-action { width: min(94%,224px); }
     }
     @media (max-height: 400px) {
       #run-copy { inset: 17% 0 41%; }
@@ -246,6 +264,7 @@
     <p id="run-tip" role="status"></p>
     <div id="run-controls">
       <p id="run-goal"></p>
+      <div id="fever" hidden><span id="fever-note"></span><i><b id="fever-fill"></b></i><span id="fever-time"></span></div>
       <button id="run-action" class="action key"><span>달리기 시작</span></button>
     </div>
     <dialog id="rules" aria-labelledby="rules-title">
@@ -308,37 +327,49 @@
       const goal = config.goal;
       const hazards = [], stars = [];
       const shields = config.shieldMeters.filter(at => at < goal).map(at => ({ at, y: 1.1 }));
-      const intro = ['low', 'rush', 'gap'];
-      const course = ['tower', 'sky', 'wide', 'box', 'tower', 'gap', 'rush', 'low', 'wide', 'sky', 'rush'];
-      for (let pos = 17, i = 0; pos <= goal - 6; i++) {
-        const kind = intro[i] ?? course[(i - intro.length) % course.length];
-        // 교대선 주변의 낮은 벽과 그 위의 별만 옮긴다.
-        const mark = Math.round(pos/config.legMeters)*config.legMeters;
-        const at = kind === 'low' && Math.abs(pos-mark)<6 ? mark+(pos<mark ? -6 : 7) : pos;
+      // 구간마다 점프와 지상 통과의 순서를 달리하고 후반에는 연속 점프 사이에 착지할 거리를 둔다.
+      const course = [
+        [17,'low'],[33,'rush'],[49,'gap'],[69,'tower'],[87,'sky'],[108,'wide'],[127,'box'],[144,'tower'],[162,'gap'],[182,'rush'],[194,'low'],
+        [214,'wide'],[234,'sky'],[252,'rush'],[273,'tower'],[292,'sky'],[309,'wide'],[327,'box'],[347,'tower'],[363,'gap'],[379,'rush'],[394,'low'],
+        [417,'wide'],[438,'sky'],[452,'rush'],[471,'tower'],[490,'box'],[508,'wide'],[527,'sky'],[544,'tower'],[564,'gap'],[578,'rush'],[593,'box'],
+        [607,'low'],[624,'wide'],[643,'sky'],[657,'rush'],[676,'tower'],[695,'gap'],[709,'box'],[727,'wide'],[747,'tower'],[767,'sky'],[787,'rush'],
+        [807,'low'],[824,'wide'],[844,'sky'],[856,'rush'],[874,'tower'],[892,'box'],[910,'wide'],[930,'sky'],[942,'rush'],[959,'tower'],[978,'gap'],[992,'rush']
+      ];
+      for (const [at,kind] of course) {
+        if (at > goal - 6) break;
         const gap = kind === 'gap' || kind === 'wide';
         // 2단 점프를 막 익힌 첫 기둥만 입력 여유를 준다. 한 번의 점프로는 넘지 못한다.
-        const practice = i === intro.length && kind === 'tower';
+        const practice = at === 69;
         const width = gap ? (kind === 'wide' ? 7.6 : 4) : practice ? .96 : 1.28;
-        const height = { low: .88, box: 1.5, tower: practice ? 2.65 : 2.85, rush: 1.1, sky: 1.1 }[kind] || 0;
+        const tower = practice ? 2.65 : 2.85 + .25*Math.max(0,Math.floor(at/config.legMeters)-1);
+        const height = { low: .88, box: 1.5, tower, rush: 1.1, sky: 1.1 }[kind] || 0;
         const rate = kind === 'rush' ? 1.38 : kind === 'sky' ? 1.27 : 1;
         hazards.push({ at, kind, gap, width, height, rate });
         const high = kind === 'tower' || kind === 'wide';
         const peak = high ? 5.35 : kind === 'sky' ? .85 : 3.1;
         const spread = high ? 2.6 : 1.35;
-        for (const offset of high ? [-spread, 0, spread] : [-spread, spread]) {
+        const trail = at < config.legMeters || (kind === 'tower' && at < 2*config.legMeters);
+        for (const offset of !trail ? [0] : high ? [-spread, 0, spread] : [-spread, spread]) {
           const gold = kind === 'tower' && at > 100 && offset === 0;
           stars.push({ at: at + offset, y: peak - (high && offset ? .8 : 0), gold });
         }
-        pos += [16, 16, 20, 18, 21, 19, 17, 18, 20][i % 9];
       }
-      const speedAt = d => Math.min(config.maxSpeed, config.speed+d*config.acceleration);
+      const speedAt = d => Math.min(config.maxSpeed, config.speed +
+        Math.min(d,config.legMeters)*config.acceleration + Math.max(0,d-config.legMeters)*config.lateAcceleration);
       const race = {
-        get gapWarning() {
-          if (!race.fever || race.fever > 1) return false;
+        get speed() { return speedAt(race.distance); },
+        get warning() {
+          if (!race.fever || race.fever > 1) return '';
           let end = race.distance;
           for (let t=race.fever; t>1e-9; t-=STEP) end += speedAt(end)*config.boost*STEP;
-          return hazards.some(h => h.gap && !h.safe && end < h.at+h.width/2-EDGE_SUPPORT &&
-            end + speedAt(end)*.45 >= h.at-h.width/2+EDGE_SUPPORT);
+          for (const h of hazards) {
+            if (h.safe) continue;
+            const dx = h.at-end;
+            if (h.gap && dx > EDGE_SUPPORT-h.width/2 && dx <= speedAt(end)*.45+h.width/2-EDGE_SUPPORT) return '낭떠러지';
+            if (!h.gap && dx > 0 && dx <= speedAt(end)*.7)
+              return { tower:'높은 벽', sky:'공중 양', rush:'지상 양' }[h.kind] || '벽';
+          }
+          return '';
         },
         get leg() { return Math.min(config.characters.length - 1, Math.floor(race.distance / config.legMeters)); },
         goal, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
@@ -403,7 +434,7 @@
 
       function step(dt) {
         if (race.reason) return;
-        const speed = speedAt(race.distance);
+        const speed = race.speed;
         race.time += dt;
         race.impact = Math.max(0, race.impact - dt);
         race.burst = Math.max(0, race.burst - dt);
@@ -422,13 +453,6 @@
         if (boosted) {
           // 소수점 오차로 피버가 한 틱 더 유지되지 않게 한다.
           race.fever = race.fever <= dt + 1e-9 ? 0 : race.fever - dt;
-          // 벽과 양에만 대응할 시간을 준다. 발판은 피버가 끝난 순간부터 정상 판정한다.
-          if (!race.fever) {
-            const landing = (race.vy + Math.sqrt(race.vy**2 + 2*GRAVITY*Math.max(0, race.y))) / GRAVITY;
-            for (const h of hazards) {
-              if (!h.gap && h.at - h.width / 2 - race.distance < speed * (1+landing) + 1) h.safe = true;
-            }
-          }
         }
         buffer -= dt;
         grace -= dt;
@@ -445,6 +469,8 @@
           if (race.fever || h.safe || dx >= h.width / 2 + .43) continue;
           const bottom = obstacleBottom(h, race.distance);
           if (race.y < bottom + h.height - .08 && race.y + 1.65 > bottom) {
+            // 마지막 피버 이동으로 이미 몸이 겹친 대상만 마저 통과한다.
+            if (boosted) { h.safe = true; continue; }
             if (block(h)) continue;
             race.reason = h.kind;
             return;
@@ -486,7 +512,7 @@
         goal: 1000, legMeters: 200, characters: ['쵸리', '꾸리', '방울이', '그리미', '두루뭉'],
         doubleAt: 50, stars: 10, feverSeconds: 3.5, boost: 1.85, shakeSeconds: .24,
         shieldMeters: [261, 778], shieldBurstSeconds: .42,
-        speed: 8, maxSpeed: 12, acceleration: 0.018
+        speed: 8, maxSpeed: 14.8, acceleration: .018, lateAcceleration: .004
       }
     };
     const RESET_TAP_COUNT = 10;
@@ -1362,6 +1388,8 @@
         root.classList.toggle('paused', next === 'paused');
         get('run-menu').hidden = get('run-copy').hidden = playing;
         get('run-goal').textContent = '목표 ' + goalText;
+        get('run-goal').hidden = false;
+        get('fever').hidden = true;
         get('run-hud').hidden = !playing;
         get('run-best').textContent = '최고 ' + best + ' m';
         tip.hidden = !playing;
@@ -1444,14 +1472,22 @@
           root.dataset.leg = race.leg;
           root.style.setProperty('--accent', stage.accent);
         }
-        text(get('run-goal'), race.gapWarning ? '⚠ 피버 종료 직후 낭떠러지' : config.characters[race.leg] + ' · ' + stage.name);
+        get('run-goal').hidden = active;
+        const meter = get('fever');
+        meter.hidden = !active;
+        if (active) {
+          const warning = race.warning;
+          meter.classList.toggle('last',race.fever <= 1);
+          text(get('fever-note'), warning ? '⚠ ' + warning : '⚡ 피버');
+          text(get('fever-time'), Math.max(.1,race.fever).toFixed(1) + '초');
+          get('fever-fill').style.transform = 'scaleX(' + race.fever/config.feverSeconds + ')';
+        } else text(get('run-goal'), config.characters[race.leg] + ' · ' + stage.name);
         const shield = race.shield ? '보호막 1개' : race.burst ? '보호막 사용' : '';
         text(get('shield-state'), shield);
-        get('run-hud').classList.toggle('hot',active);
         text(get('run-meters'), d.toLocaleString('ko-KR'));
         get('run-progress').style.transform = 'scaleX(' + race.distance / goal + ')';
-        text(get('run-stars'), active ? '피버 ' + Math.max(.1, race.fever).toFixed(1) + '초' : race.charge + ' / ' + config.stars);
-        get('run-energy').style.transform = 'scaleX(' + (active ? race.fever / config.feverSeconds : race.charge / config.stars) + ')';
+        text(get('run-stars'), race.charge + ' / ' + config.stars);
+        get('run-energy').style.transform = 'scaleX(' + race.charge / config.stars + ')';
         text(tip, runningTip(d, active, config.doubleAt, race.y < 0, race.rescue));
         text(label, race.rescue ? '구출 점프!' :
           (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
