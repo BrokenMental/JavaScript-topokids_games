@@ -342,7 +342,7 @@ async function issue(db, { key, count = 1, retryOf }) {
 
 const pageSize = 10;
 const recent = "v.last_seen > unixepoch('now') - 60 AND c.visit_no IS NULL";
-async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
+async function dashboard(db, { page = 1, query = '', filter = 'all', rowsOnly = false }) {
   const filters = {
     all: '1', unused: `v.result = 'unused' AND ${usableCode}`,
     expired: expiredCode,
@@ -353,7 +353,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     direct: 'v.code IS NULL', active: recent, auto: "v.issue_key GLOB 'v4:auto:*'"
   };
   for (const type of questionTypes) filters['lost:' + type] = `(${failedType}) = '${type}'`;
-  if (!positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
+  if (typeof rowsOnly !== 'boolean' || !positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
     || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
   const term = query.trim().toLowerCase();
   const args = term ? [term, term, term, term] : [];
@@ -363,12 +363,13 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
     WHERE ${filters[filter]}${term ? ` AND (CAST(v.visit_no AS TEXT) = ? OR instr(${displayCode}, ?) > 0
       OR instr(v.network, ?) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?) > 0)` : ''}`;
   const now = Math.floor(Date.now() / 1000);
+  const status = `(SELECT enabled FROM admission_status) AS direct_entry,
+    (SELECT auto_code FROM admission_settings) AS auto_code,
+    (SELECT deadline FROM admission_status) AS deadline, unixepoch('now') AS clock`;
+  // 목록만 자동 갱신할 때는 한 행 더 읽어 다음 페이지 유무를 확인한다.
   const statements = [
-    db.prepare(`SELECT count(*) AS total, count(v.finished_at) AS finished,
-      count(*) - count(v.code) AS direct,
-      (SELECT enabled FROM admission_status) AS direct_entry,
-      (SELECT auto_code FROM admission_settings) AS auto_code,
-      (SELECT deadline FROM admission_status) AS deadline, unixepoch('now') AS clock,
+    db.prepare(rowsOnly ? `SELECT ${status}` : `SELECT count(*) AS total, count(v.finished_at) AS finished,
+      count(*) - count(v.code) AS direct, ${status},
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE v.result IN ('wrong','timeout')) AS lost,
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
@@ -384,20 +385,22 @@ async function dashboard(db, { page = 1, query = '', filter = 'all' }) {
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
         v.elapsed_ms, v.finished_at, v.network, v.prize_at
-      ${selection} ORDER BY v.visit_no DESC LIMIT ? OFFSET ?`).bind(...args, pageSize, (page - 1) * pageSize),
+      ${selection} ORDER BY v.visit_no DESC LIMIT ? OFFSET ?`).bind(...args, rowsOnly ? pageSize + 1 : pageSize, (page - 1) * pageSize),
     db.prepare(`SELECT network, visits, attempts, failed, blocked, last_seen, window_start
       FROM ip_activity WHERE blocked = 1 OR (blocked = 0 AND window_start > ? AND (visits >= 3 OR attempts >= 3))
       ORDER BY blocked DESC, last_seen DESC`).bind(now - WINDOW)
   ];
-  if (term || (filter !== 'all' && filter !== 'unused')) {
+  if (!rowsOnly && (term || (filter !== 'all' && filter !== 'unused'))) {
     const count = db.prepare('SELECT count(*) AS n ' + selection);
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
   const { direct_entry, auto_code, direct, deadline, clock, ...stats } = totals.results[0];
-  return reply(200, { stats, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
-    directCount: direct, rows: rows.results, alerts: alerts.results,
-    total: count?.results[0].n ?? (filter === 'unused' ? stats.unused : stats.total), pageSize });
+  const data = { directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
+    rows: rows.results.slice(0, pageSize), alerts: alerts.results, pageSize };
+  if (rowsOnly) return reply(200, { ...data, hasMore: rows.results.length > pageSize });
+  return reply(200, { ...data, stats, directCount: direct,
+    total: count?.results[0].n ?? (filter === 'unused' ? stats.unused : stats.total) });
 }
 
 // 참여 날짜는 시작 시각, 코드 통계는 발급 시각이 기준이다. 둘 다 한국 시각으로 구분한다.

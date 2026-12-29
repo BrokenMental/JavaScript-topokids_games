@@ -913,9 +913,10 @@
     #admin .unused-only td:nth-child(2) { font-size: 1.3rem; letter-spacing: .08em; color: var(--green); }
     #totals { display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 18px 0; gap: 12px 0; }
     #totals div { padding-inline: 6px; text-align: center; border-right: 1px solid var(--edge); }
-    #totals div:last-child { border-right: none; }
+    #totals div:last-of-type { border-right: none; }
     #totals span { color: var(--soft); font-size: .84rem; }
     #totals b { display: block; font-size: 1.55rem; margin-top: 4px; }
+    #totals small { grid-column: 1 / -1; text-align: center; color: var(--soft); }
     #admin-note, #warnings { padding: 14px 20px; background: #fff6dc; margin-bottom: 16px; color: #754715; }
     #admin-note { background: #ffe7e7; color: #9a1632; border-radius: 12px; }
     #warnings summary { cursor: pointer; font-weight: 750; }
@@ -1284,7 +1285,7 @@
     </section>
     <section id="result" aria-labelledby="result-title" hidden>
       <div class="banner">
-        <img id="result-logo" src="images/logo.png" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
+        <img id="result-logo" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
         <h2 id="result-title" tabindex="-1"></h2>
         <p id="round-summary" role="status" hidden></p>
       </div>
@@ -1360,7 +1361,7 @@
     <div>
       <h2 id="qr-title">게임 접속 QR</h2>
       <button type="button" id="qr-close" aria-label="닫기" autofocus>×</button>
-      <img src="images/game-qr.png" width="980" height="980" alt="캐릭터 찾기 게임 접속용 QR 코드">
+      <img id="game-qr" width="980" height="980" alt="캐릭터 찾기 게임 접속용 QR 코드">
       <p>휴대폰 카메라로 QR을 스캔하세요.</p>
     </div>
   </dialog>
@@ -1419,6 +1420,10 @@
     });
     const get = (id) => document.getElementById(id);
     const qrDialog = get('qr-dialog');
+    function loadResultLogo() {
+      const logo = get('result-logo');
+      if (!logo.hasAttribute('src')) logo.src = 'images/logo.png';
+    }
     get('qr-open').addEventListener('click', () => qrDialog.showModal());
     get('qr-close').addEventListener('click', () => qrDialog.close());
     qrDialog.addEventListener('click', event => {
@@ -1963,7 +1968,7 @@
       }));
     }
 
-    function makeCard({ choice, point }, position) {
+    function makeCard({ choice, point }, position, size) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'card';
@@ -1984,9 +1989,9 @@
       } else {
         button.setAttribute('aria-label', `보기 ${position + 1}`);
         if (question.type === 'pieces') {
-          art.append(crop(choice.image, point));
+          art.append(crop(choice.image, point, Math.min(240, size)));
         } else {
-          art.append(drawPortrait(choice.image));
+          art.append(drawPortrait(choice.image, size));
         }
       }
       button.append(art);
@@ -2021,10 +2026,10 @@
       return { left, top, size };
     }
 
-    function crop(image, point) {
+    function crop(image, point, pixels = 240) {
       const { left, top, size } = cropBounds(image, point);
       const hint = document.createElement('canvas');
-      hint.width = hint.height = 240;
+      hint.width = hint.height = pixels;
       hint.setAttribute('role', 'img');
       hint.setAttribute('aria-label', '캐릭터의 일부');
       hint.getContext('2d').drawImage(image, left, top, size, size, 0, 0, hint.width, hint.height);
@@ -2191,7 +2196,11 @@
       layout = { type: question.type, hintPoint: question.hintPoint, members: question.members?.map(c => c.name),
         entered: sequence && original?.type === 'sequence' ? original.entered : 0,
         deck: deck.map(({ choice, point }) => ({ name: choice.name ?? choice, point })) };
-      cards.replaceChildren(...deck.map(makeCard));
+      // 공개 전에 그리므로 숨은 카드의 레이아웃을 강제로 계산하지 않는다.
+      // 최대 480px인 게임판에서 열 간격과 카드 안쪽 여백 약 14px을 뺀다.
+      const cell = Math.ceil(Math.min(innerWidth, 480) / columns) - 14;
+      const side = Math.max(128, Math.min(144, cell) * portraitScale);
+      cards.replaceChildren(...deck.map((item, i) => makeCard(item, i, side)));
       roundPreview.hidden = false;
       roundHint.hidden = true;
       roundGuide.hidden = false;
@@ -2242,6 +2251,7 @@
         frame = requestAnimationFrame(tickPreview);
       }
       frame = requestAnimationFrame(tickPreview);
+      prepareReviewHint(question);
     }
 
     function renderSequence() {
@@ -2285,6 +2295,26 @@
       frame = requestAnimationFrame(wait);
     }
 
+    // 복원용 그림은 결과 화면의 최대 표시 크기(100 CSS px)의 두 배까지만 보관한다.
+    function reviewCanvas(canvas) {
+      if (canvas.width <= 200) return canvas;
+      const copy = document.createElement('canvas');
+      copy.width = copy.height = 200;
+      copy.getContext('2d').drawImage(canvas, 0, 0, 200, 200);
+      return copy;
+    }
+
+    function prepareReviewHint(current) {
+      if (!(current.hint instanceof HTMLCanvasElement)) return;
+      // 힌트를 보여 주는 동안 인코딩한다. 복원 직후 바로 답을 눌러도 저장은 동기적으로 끝낸다.
+      reviewCanvas(current.hint).toBlob(blob => {
+        if (!blob || current !== question) return;
+        const reader = new FileReader();
+        reader.onload = () => { current.reviewImage = reader.result; };
+        reader.readAsDataURL(blob);
+      });
+    }
+
     function selectCard(moveFocus, button, choice) {
       if (game.hidden || cards.inert || !cards.contains(button)) return;
       const now = Math.max(performance.now(), deadline - (roundEndsAt - Date.now()));
@@ -2295,7 +2325,9 @@
       const sequence = question.type === 'sequence';
       const expected = sequence ? question.members[layout.entered] : question.target;
       if (choice !== expected) {
-        finish('wrong', now, { name: choice.name ?? choice, image: button.querySelector('canvas')?.toDataURL() });
+        const drawing = !sequence && button.querySelector('canvas');
+        finish('wrong', now, { name: choice.name ?? choice,
+          image: drawing ? reviewCanvas(drawing).toDataURL() : undefined });
         return;
       }
       if (sequence) {
@@ -2338,7 +2370,8 @@
         const sequence = question.type === 'sequence';
         const hint = sequence ? { path: layout.members }
           : question.type === 'missingPicture' ? { names: layout.members }
-          : typeof question.hint === 'string' ? { name: question.hint } : { image: question.hint.toDataURL() };
+          : typeof question.hint === 'string' ? { name: question.hint }
+          : { image: question.reviewImage ?? reviewCanvas(question.hint).toDataURL() };
         if (sequence) {
           const path = layout.members.slice(0, layout.entered);
           if (selected) path.push(selected.name);
@@ -2453,6 +2486,7 @@
     }
 
     function showResult(value, moveFocus = false, fresh = false) {
+      loadResultLogo();
       endTurn();
       get('meet').hidden = true;
       try { sessionStorage.removeItem(RUN_KEY); } catch {}
@@ -2464,6 +2498,10 @@
       intro.hidden = true;
       roundPreview.hidden = true;
       game.hidden = true;
+      cards.replaceChildren();
+      get('preview-art').replaceChildren();
+      get('sequence-progress').replaceChildren();
+      question = layout = undefined;
       const title = get('result-title');
       const won = value.reason === 'clear';
       clearScan();
@@ -2565,12 +2603,15 @@
     get('meet-next').onclick = () => introduce(friendIndex + 1);
     function enterRounds(saved) {
       get('meet').hidden = true;
+      get('portrait').replaceChildren();
+      for (const friend of characters) friend.portrait = null;
       readyAt ??= Date.now();
       prepareRound(!saved, saved);
     }
     get('ready').onclick = () => enterRounds();
 
     function play(saved) {
+      loadResultLogo();
       stopSync();
       readyAt = saved?.readyAt;
       roundIndex = saved?.roundIndex ?? 0;
@@ -2762,6 +2803,7 @@
         if ([...refreshSeconds.options].some(option => option.value === saved)) refreshSeconds.value = saved;
       } catch {}
       let refreshTimer;
+      let totalsDue = 0;
       let busy = false;
       let pendingIssue;
 
@@ -3009,10 +3051,8 @@
             ? kst.format(new Date(directUntil * 1000)).slice(-8) + ' 자동 종료' : '직접 끌 때까지 유지');
         if (modeEnd) tickClocks();
       }
-      function render(data) {
+      function renderTotals(data) {
         const s = data.stats;
-        countdowns = [];
-        renderMode(data);
         get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
         const totals = [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
           ['클리어', s.cleared], ['탈락', s.lost], ['지급 완료', s.paid]];
@@ -3020,8 +3060,14 @@
           const box = el('div');
           box.append(el('span', label), el('b', value.toLocaleString('ko-KR')));
           return box;
-        }));
+        }), el('small', '누적 통계 · ' + kst.format(new Date(data.clock * 1000)).slice(-8) + ' 기준'));
+        totalsDue = performance.now() + 120000;
+      }
 
+      function render(data) {
+        countdowns = [];
+        renderMode(data);
+        if (data.stats) renderTotals(data);
         const alerts = data.alerts;
         get('warnings').hidden = !alerts.length;
         get('warning-label').textContent = '반복 접속 및 차단 IP ' + alerts.length + '개 · 확인하기';
@@ -3042,7 +3088,10 @@
         get('unused-hint').hidden = !unused;
         get('ledger-title').textContent = unused ? '미사용 코드' : state.filter === 'expired' ? '만료 코드' : '참여 내역';
         get('ledger-table').classList.toggle('unused-only', unused);
-        get('matches').textContent = data.total.toLocaleString('ko-KR') + '건';
+        const offset = (state.page - 1) * data.pageSize;
+        const total = data.total ?? (data.hasMore ? null : offset + data.rows.length);
+        get('matches').textContent = total === null ? (offset + 1) + '–' + (offset + data.rows.length) + '번째'
+          : total.toLocaleString('ko-KR') + '건';
         get('empty-list').textContent = unused && !state.query ? '남은 미사용 코드가 없습니다.' : '조건에 맞는 기록이 없습니다.';
         get('empty-list').hidden = !!data.rows.length;
         const ticket = get('ticket');
@@ -3116,10 +3165,10 @@
           return tr;
         }));
         tickClocks();
-        const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-        get('page-label').textContent = state.page + ' / ' + pages;
+        const pages = total === null ? null : Math.max(1, Math.ceil(total / data.pageSize));
+        get('page-label').textContent = pages === null ? state.page + '쪽' : state.page + ' / ' + pages;
         get('prev-page').disabled = state.page === 1;
-        get('next-page').disabled = state.page >= pages;
+        get('next-page').disabled = pages !== null && state.page >= pages;
         get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
       }
 
@@ -3243,21 +3292,23 @@
       reportDate.onchange = refreshReport;
       get('period-form').onsubmit = event => { event.preventDefault(); refreshReport(); };
 
-      async function refresh() {
+      async function refresh(automatic = false) {
         if (busy) return;
         clearTimeout(refreshTimer);
         if (!report.hidden) return refreshReport();
         const id = ++serial;
-        const data = await postData('/admin', { action: 'list', ...state });
+        const rowsOnly = automatic && performance.now() < totalsDue;
+        const data = await postData('/admin', { action: 'list', ...state, rowsOnly });
         if (id !== serial) return;
         if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
-        if (data.error || !data.stats) {
+        if (data.error || (!data.stats && !(rowsOnly && typeof data.hasMore === 'boolean'))) {
           if (desk.hidden) return showLogin('연결과 D1 설정을 확인하세요.');
           note(failure(data.error));
           scheduleRefresh();
           return;
         }
         if (!data.rows.length && state.page > 1) {
+          if (data.total === undefined) return refresh();
           state.page = Math.max(1, Math.ceil(data.total / data.pageSize));
           return refresh();
         }
@@ -3329,7 +3380,7 @@
         event.preventDefault();
         issue(get('issue-count').valueAsNumber);
       };
-      get('reload-data').onclick = refresh;
+      get('reload-data').onclick = () => refresh();
       get('find-form').onsubmit = event => { event.preventDefault(); search(); };
       get('find-form').onreset = () => setTimeout(search, 0);
       get('filter').onchange = search;
@@ -3344,7 +3395,7 @@
         const now = performance.now();
         const expiry = countdowns.filter(item => item.end > now).map(item => item.end - now + 100);
         refreshTimer = setTimeout(() => {
-          if (viewingManagement() && !busy) refresh();
+          if (viewingManagement() && !busy) refresh(true);
           else scheduleRefresh();
         }, Math.min(delay, ...expiry));
       }
@@ -3395,7 +3446,10 @@
       if (!intro.hidden && GAME_CONFIG.recordVisits && !start.disabled) {
         postData('/api/visit', {});
       }
-      if (!intro.hidden) prepareArtwork();
+      if (!intro.hidden) {
+        get('game-qr').src = 'images/game-qr.png';
+        prepareArtwork();
+      }
     }
 
     if (location.pathname === '/admin') adminPage();

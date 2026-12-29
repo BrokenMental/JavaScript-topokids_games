@@ -32,6 +32,44 @@ test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 1
   assert.ok(bytes < 1_000_000, bytes + ' bytes');
 });
 
+test('첫 구간 이미지가 끝나거나 지연되면 후반 두 장을 한 번씩 요청한다', () => {
+  const scene = html.slice(html.indexOf('function runnerScene('), html.indexOf('function openRunner('));
+  for (const delayed of [false, true]) {
+    const requests = [];
+    let timer;
+    const run = runInNewContext(scene + ';runnerScene', {
+      GAME_CONFIG: { runner: config },
+      Image: class { set src(url) { requests.push({ url, image: this }); } },
+      ResizeObserver: class { observe() {} },
+      get: () => ({}), matchMedia: () => ({}), requestAnimationFrame: () => 1,
+      setTimeout: callback => { timer = callback; }, clearTimeout: () => { timer = null; }
+    });
+    run({ getContext: () => ({}) }, () => {});
+    assert.equal(requests.length, 10);
+    const initial = requests.slice();
+    assert.ok(initial.every(({ url }) => !/(worlds|tiles)\.webp/.test(url)));
+    for (const { image } of initial.slice(1)) image.onload();
+    assert.equal(requests.length, 10);
+    if (delayed) {
+      timer();
+      assert.equal(requests.length, 12);
+    }
+    initial[0].image.onerror();
+    assert.equal(timer, null);
+    assert.deepEqual(requests.slice(10).map(r => r.url.split('?')[0]).sort(), ['images/tiles.webp', 'images/worlds.webp']);
+  }
+});
+
+test('화면 오른쪽에서 반복을 끝낼 수 있도록 장애물과 별이 거리순으로 배치된다', () => {
+  const { hazards, stars } = createRace(config);
+  for (const entries of [hazards, stars]) {
+    assert.ok(entries.every((entry, i) => !i || entry.at >= entries[i-1].at));
+  }
+  assert.ok(hazards.every(h => h.rate >= 1));
+  const gaps = hazards.filter(h => h.gap).map(h => h.at - h.width / 2);
+  assert.ok(gaps.every((left, i) => !i || left >= gaps[i-1]));
+});
+
 test('100m부터 피버를 포함한 달리기 도움말이 멈춘다', () => {
   const tip = (d, fever = false) => runningTip(d, fever, config.doubleAt);
   for (const d of [0, 28, 43, 60, 82]) assert.ok(tip(d));

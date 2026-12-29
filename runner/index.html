@@ -133,7 +133,7 @@
       content: ''; position: absolute; inset: 0;
       background: repeating-linear-gradient(90deg, transparent 0 calc(var(--tick) - 1.5px), #0d1134 0 var(--tick));
     }
-    #run-hud b { display: block; height: 100%; border-radius: 2px; background: linear-gradient(#97fff8, #27cfff 60%, #3294ff); }
+    #run-hud b { display: block; height: 100%; transform-origin: left; border-radius: 2px; background: linear-gradient(#97fff8, #27cfff 60%, #3294ff); }
     #run-hud #run-energy { background: linear-gradient(#fff5a1,#ffc641 60%,#ff9233); }
     #run-hud.hot #run-energy { background: linear-gradient(90deg,#ff6f9c,#ffc052,#fff995,#54fbc1,#70cbff,#c9a4ff); }
     #run-hud.hot #run-stars + i::after { display: none; }
@@ -516,19 +516,36 @@
     function runnerScene(canvas, redraw) {
       const ctx = canvas.getContext('2d');
       const config = GAME_CONFIG.runner;
-      function load(path, ready) {
+      // 첫 구간의 요청이 끝나면 다음 네 구간을 준비한다. 응답이 멈춰도 교대를 막지 않는다.
+      const later = [];
+      let pendingImages = 0, repaint = 0;
+      function loadNext() {
+        clearTimeout(backstop);
+        for (const request of later.splice(0)) request();
+      }
+      const backstop = setTimeout(loadNext, 3500);
+      function load(path, ready, defer = false) {
         const image = new Image();
-        image.onload = () => {
-          if (ready) ready(image);
-          redraw();
+        const request = () => { image.src = 'images/' + path; };
+        image.onload = image.onerror = () => {
+          if (!defer && --pendingImages === 0) loadNext();
+          if (ready && image.naturalWidth) ready(image);
+          if (!repaint) repaint = requestAnimationFrame(() => {
+            repaint = 0;
+            redraw();
+          });
         };
-        image.src = 'images/' + path;
+        if (defer) later.push(request);
+        else {
+          pendingImages++;
+          request();
+        }
         return image;
       }
       const valley = load('valley.webp?v=2');
       const cliff = load('cliff.webp?v=2');
-      const worlds = load('worlds.webp');
-      const tiles = load('tiles.webp?v=2');
+      const worlds = load('worlds.webp', null, true);
+      const tiles = load('tiles.webp?v=2', null, true);
       const pillars = load('pillars.webp?v=3');
       const jewels = load('jewels.webp');
       const flock = load('flock.webp');
@@ -612,14 +629,18 @@
 
       const ink = '#173d48';
       const controls = get('run-controls');
-      let w, h, floor, unit;
+      let w, h, floor, unit, ratioLimit = 2;
       function resize() {
         w = canvas.clientWidth;
         h = canvas.clientHeight;
-        const ratio = Math.min(devicePixelRatio, 2);
-        canvas.width = w * ratio;
-        canvas.height = h * ratio;
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        if (!w || !h) return;
+        const ratio = Math.min(devicePixelRatio, ratioLimit);
+        const width = Math.round(w * ratio), height = Math.round(h * ratio);
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+          ctx.setTransform(width / w, 0, 0, height / h, 0, 0);
+        }
         unit = Math.min(w / 16.5, h / 17.5);
         // 조작부 위에 지면을 맞춰 작은 화면에서도 버튼과 발판 사이를 띄운다.
         floor = controls.offsetTop;
@@ -1220,7 +1241,8 @@
           if (!hazard.gap) continue;
           const start = screenX(hazard.at - hazard.width/2);
           const end = screenX(hazard.at + hazard.width/2);
-          if (end < -pad || start > w+pad) continue;
+          if (start > w+pad) break;
+          if (end < -pad) continue;
           platform(left, start, d * unit, leg, x, shadow);
           left = end;
         }
@@ -1239,6 +1261,8 @@
           }
         }
         for (const hazard of race.hazards) {
+          // 거리는 오름차순이고 달려오는 양은 아직 오른쪽에 더 멀리 있다.
+          if (screenX(hazard.at) > w + unit) break;
           const ox = x + (hazard.at - d)*unit*hazard.rate;
           if (hazard.gap || ox < -2*unit || ox > w + unit) continue;
           if (hazard.kind === 'rush' || hazard.kind === 'sky') {
@@ -1250,7 +1274,8 @@
         }
         for (const s of race.stars) {
           const sx = screenX(s.at);
-          if (sx < -unit || sx > w + unit) continue;
+          if (sx > w + unit) break;
+          if (sx < -unit) continue;
           if (!s.taken || t-s.taken<.25) collectible(s,sx,floor-s.y*unit,t,leg);
         }
         for (const item of race.shields) {
@@ -1279,6 +1304,11 @@
       }
       return {
         draw,
+        lowerResolution() {
+          if (Math.min(devicePixelRatio, ratioLimit) <= 1.5) return;
+          ratioLimit = 1.5;
+          resize();
+        },
         // 발이 아니라 머리까지 캔버스 아래를 벗어나는 깊이. 회전·크기 변경도 반영한다.
         get fallDepth() { return (h - floor) / unit + RUNNER_HEIGHT; }
       };
@@ -1302,7 +1332,9 @@
       let best = 0, race, last, pending = 0, animation;
       let mode = 'menu';
       let celebration = null;
-      const field = runnerScene(get('track'), () => draw(race, celebration));
+      const field = runnerScene(get('track'), () => {
+        if (mode !== 'playing') draw(race, celebration);
+      });
       const { draw } = field;
       get('run-target').textContent = '/ ' + goalText;
       get('run-progress').parentElement.style.setProperty('--tick',100*config.legMeters/goal+'%');
@@ -1407,15 +1439,25 @@
         text(get('shield-state'), shield);
         get('run-hud').classList.toggle('hot',active);
         text(get('run-meters'), d.toLocaleString('ko-KR'));
-        get('run-progress').style.width = (race.distance / goal * 100) + '%';
+        get('run-progress').style.transform = 'scaleX(' + race.distance / goal + ')';
         text(get('run-stars'), active ? '피버 ' + Math.max(.1, race.fever).toFixed(1) + '초' : race.charge + ' / ' + config.stars);
-        get('run-energy').style.width = (active ? race.fever / config.feverSeconds : race.charge / config.stars)*100 + '%';
+        get('run-energy').style.transform = 'scaleX(' + (active ? race.fever / config.feverSeconds : race.charge / config.stars) + ')';
         text(tip, runningTip(d, active, config.doubleAt, race.y < 0, race.rescue));
         text(label, race.rescue ? '구출 점프!' :
           (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
       }
+      let slowSeconds = 0;
       function tick(now) {
-        pending += Math.min(.1, Math.max(0, (now-last)/1000));
+        const dt = Math.min(.1, Math.max(0, (now-last)/1000));
+        // 일시적인 지연은 무시하고, 40fps 미만이 지속될 때만 그림 해상도를 한 번 낮춘다.
+        if (slowSeconds !== null) {
+          slowSeconds = Math.max(0, slowSeconds + (dt > .025 ? dt : -2*dt));
+          if (slowSeconds >= 2) {
+            field.lowerResolution();
+            slowSeconds = null;
+          }
+        }
+        pending += dt;
         last = now;
         while (pending >= STEP) {
           race.step(STEP);
@@ -1429,6 +1471,7 @@
       function startRace() {
         if (mode === 'ending') return;
         cancelAnimationFrame(animation);
+        slowSeconds = 0;
         celebration = null;
         if (mode !== 'paused') {
           race = createRace(config, field);

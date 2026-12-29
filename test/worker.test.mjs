@@ -662,6 +662,38 @@ test('발급 내림차순 10건 페이징, 검색, 조건별 총계', async t =>
   assert.equal((await admin('list', { page: -1 })).status, 400);
 });
 
+test('목록 자동 갱신은 집계 없이 다음 쪽과 최신 상태를 확인한다', async t => {
+  const { admin, env, issue, start, finish } = await setup(t);
+  await admin('issue', { key: uuid(), count: 10 });
+  const ticket = await issue();
+  const key = uuid();
+  await start(ticket.code, key);
+  await finish(key, success);
+  const original = env.DB.prepare;
+  const queries = [];
+  env.DB.prepare = sql => { queries.push(sql); return original(sql); };
+  const live = params => admin('list', { rowsOnly: true, ...params });
+  const first = await live();
+  assert.equal(first.hasMore, true);
+  assert.equal(first.rows.length, 10);
+  assert.equal(first.rows[0].result, 'clear');
+  assert.ok(!('stats' in first) && !('total' in first));
+  assert.equal(typeof first.clock, 'number');
+  assert.equal(typeof first.directEntry, 'boolean');
+  const last = await live({ page: 2 });
+  assert.equal(last.hasMore, false);
+  assert.deepEqual(last.rows.map(r => r.visit_no), [1]);
+  const unused = await live({ filter: 'unused' });
+  assert.equal(unused.rows.length, 10);
+  assert.equal(unused.hasMore, false);
+  const found = await live({ filter: 'due', query: ticket.code });
+  assert.deepEqual(found.rows.map(r => r.visit_no), [ticket.visit_no]);
+  assert.equal(found.hasMore, false);
+  assert.ok(!queries.some(sql => /\bcount\s*\(/i.test(sql)));
+  assert.equal((await live({ rowsOnly: 'true' })).status, 400);
+  assert.equal((await admin('list')).stats.cleared, 1);
+});
+
 function dbTimeInKorea(utc) {
   const ms = Date.parse(utc.replace(' ', 'T') + 'Z') + 9 * 3600000;
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
