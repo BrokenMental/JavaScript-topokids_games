@@ -5,10 +5,15 @@ import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../runner/index.html', import.meta.url), 'utf8');
 const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
-const { createRace, feverLook, runningTip, fallHeight } =
-  runInNewContext(engine + '; ({createRace, feverLook, runningTip, fallHeight})');
+const { createRace: start, feverLook, runningTip } =
+  runInNewContext(engine + '; ({createRace, feverLook, runningTip})');
 const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')');
 const dt = 1 / 120;
+// 390×844 세로 화면의 지면은 692px에 있다.
+const portrait = { fallDepth: (844 - 692) / (390 / 16.5) + feverLook(0).size };
+function createRace(settings, field = portrait) {
+  return start(settings, field);
+}
 
 function advance(race, frames) {
   for (let i = 0; i < frames; i++) race.step(dt);
@@ -31,6 +36,8 @@ test('100m부터 피버를 포함한 달리기 도움말이 멈춘다', () => {
   const tip = (d, fever = false) => runningTip(d, fever, config.doubleAt);
   for (const d of [0, 28, 43, 60, 82]) assert.ok(tip(d));
   assert.match(tip(99, true), /피버/);
+  assert.match(runningTip(49, false, config.doubleAt, true, true), /한 번 더/);
+  assert.equal(runningTip(108, false, config.doubleAt, true, true), '');
   for (const d of [100, 200, 999]) {
     assert.equal(tip(d), '');
     assert.equal(tip(d, true), '');
@@ -73,7 +80,7 @@ test('발판을 떠날 때부터 추락이 확정될 때까지 같은 중력으�
   const race = createRace(config);
   race.distance = 47.22;
   let lastDrop = 0;
-  for (let i=0; i<60 && !race.reason; i++) {
+  for (let i=0; i<120 && !race.reason; i++) {
     const { y, distance, vy } = race;
     race.step(dt);
     const drop = y - race.y;
@@ -84,37 +91,59 @@ test('발판을 떠날 때부터 추락이 확정될 때까지 같은 중력으�
     lastDrop = drop;
   }
   assert.equal(race.reason, 'fall');
-  assert.ok(Math.abs((race.y - fallHeight(race, dt)) - lastDrop) < 32*dt*dt);
+  assert.ok(-race.y >= portrait.fallDepth && -race.y - lastDrop < portrait.fallDepth);
 });
 
-test('각 낭떠러지에서 구출 기회가 열릴 때와 끝나기 직전 모두 직접 뛰어 건널 수 있다', () => {
+test('모든 틈에서 구출 시작부터 머리가 화면에 남은 마지막 순간까지 뛰어 건널 수 있다', () => {
   for (const gap of createRace(config).hazards.filter(h => h.gap)) {
-    for (const depth of [0, config.rescueDepth - .05]) {
-      const race = createRace(config);
+    for (const [field, late] of [[portrait, false], [portrait, true], [{fallDepth: 5.3}, true]]) {
+      const race = createRace(config, field);
       race.distance = gap.at - gap.width/2 - 1;
-      for (let i=0; i<120 && (!race.rescue || race.y > -depth); i++) race.step(dt);
+      for (let i=0; i<150 && !race.reason; i++) {
+        race.step(dt);
+        const nextY = race.y + (race.vy - 32*dt)*dt;
+        if (race.rescue && (!late || -nextY >= field.fallDepth)) break;
+      }
       assert.equal(race.rescue?.at, gap.at);
       const y = race.y;
-      assert.ok(y < 0 && y >= -config.rescueDepth);
+      assert.ok(y < 0 && -y < field.fallDepth);
+      if (late) assert.ok(-y > field.fallDepth - .25);
       race.jump();
       assert.equal(race.y, y);
       assert.ok(race.vy > 0);
       assert.equal(race.rescue, null);
-      advance(race, 110);
+      for (let i=0; i<180 && !race.grounded; i++) race.step(dt);
       assert.equal(race.reason, '');
       assert.ok(race.grounded && race.distance > gap.at + gap.width/2);
     }
   }
 });
 
-test('2단 점프가 짧아도 구출 점프를 한 번 쓸 수 있고 보호막을 보존한다', () => {
+test('추락 중 화면이 길어지면 새 화면 끝까지 방패가 남고 그 뒤에만 자동으로 튀어 오른다', () => {
+  const field = { fallDepth: 5.3 };
+  const race = createRace(config, field);
+  race.shield = true;
+  race.distance = 47.22;
+  advance(race, 60);
+  assert.ok(race.y < -4 && race.shield);
+  field.fallDepth = portrait.fallDepth;
+  advance(race, 20);
+  assert.ok(race.y < -5.3 && race.shield && race.rescue);
+  for (let i=0; i<20 && race.shield; i++) race.step(dt);
+  assert.ok(!race.shield && race.vy > 0 && -race.y >= field.fallDepth);
+  advance(race, 150);
+  assert.ok(race.grounded && race.distance > 51 && !race.reason);
+});
+
+test('2단 점프가 짧아도 화면 하단에서 구출 점프를 한 번 쓸 수 있고 보호막을 보존한다', () => {
   const race = createRace(config);
   race.distance = 95;
   race.shield = true;
   race.jump();
   advance(race, 42);
   race.jump();
-  for (let i=0; i<150 && race.y > -.9; i++) race.step(dt);
+  for (let i=0; i<200 && race.y > -8; i++) race.step(dt);
+  assert.ok(race.y < -8 && race.shield);
   assert.equal(race.used, 2);
   assert.equal(race.rescue?.at, 108);
   race.jump();
@@ -122,7 +151,7 @@ test('2단 점프가 짧아도 구출 점프를 한 번 쓸 수 있고 보호막
   const vy = race.vy;
   race.jump();
   assert.equal(race.vy, vy);
-  advance(race, 95);
+  advance(race, 135);
   assert.ok(race.grounded && race.distance > 112);
   assert.ok(race.shield);
   assert.equal(race.reason, '');
@@ -152,30 +181,27 @@ test('같은 틈에 다시 빠져도 구출 점프를 반복할 수 없다', () 
   advance(race, 25);
   assert.equal(race.rescue, gap);
   race.jump();
-  for (let i=0; i<140 && !race.reason; i++) {
+  for (let i=0; i<200 && !race.reason; i++) {
     race.step(dt);
     assert.equal(race.rescue, null);
   }
   assert.equal(race.reason, 'fall');
 });
 
-test('모든 틈에서 추락이 확정되면 기록은 고정되고 화면 속 높이만 계속 낮아진다', () => {
+test('모든 틈에서 화면 밖으로 완전히 나간 뒤에만 추락과 기록이 확정된다', () => {
   for (const gap of createRace(config).hazards.filter(h => h.gap)) {
     const race = createRace(config);
     race.distance = gap.at - gap.width/2 - 1;
-    advance(race, 100);
+    for (let i=0; i<150 && !race.reason; i++) {
+      assert.ok(-race.y < portrait.fallDepth);
+      if (race.y < -1.2) assert.equal(race.rescue?.at, gap.at);
+      race.step(dt);
+    }
     assert.equal(race.reason, 'fall', gap.at + 'm');
     const { distance, time, total, y } = race;
-    assert.equal(fallHeight(race, 0), y);
-    let prev = y;
-    for (let frame=1; frame<=60; frame++) {
-      race.jump();
-      race.step(dt);
-      const height = fallHeight(race, frame/60);
-      assert.ok(height < prev);
-      prev = height;
-    }
-    assert.ok(prev < -16);
+    assert.ok(-y >= portrait.fallDepth);
+    race.jump();
+    advance(race, 60);
     assert.deepEqual([race.distance, race.time, race.total, race.y], [distance, time, total, y]);
   }
 });
@@ -239,7 +265,7 @@ test('모든 틈 진입 전이나 한가운데, 반대편 직전에 피버가 �
       const race = createRace(config);
       race.distance = start;
       race.fever = dt;
-      advance(race, 110);
+      advance(race, 150);
       assert.equal(race.reason, 'fall', start + 'm');
       assert.ok(race.distance < gap.at + gap.width/2);
     }
@@ -258,7 +284,7 @@ test('피버로 틈에 진입해서 원래 크기로 돌아오면 구출 점프�
     assert.equal(race.rescue?.at, 108);
     assert.ok(race.shield);
     if (manual) race.jump();
-    advance(race, 120);
+    for (let i=0; i<240 && !race.grounded; i++) race.step(dt);
     assert.ok(race.distance > 112 && race.grounded);
     assert.equal(race.reason, '');
     assert.equal(race.shield, manual);
@@ -283,7 +309,7 @@ test('피버 점프 도중 작아지면 원래 궤적으로 내려와 발판이 
   race.jump();
   advance(race, 25);
   assert.ok(!race.fever && race.y > 0 && race.vy > 0);
-  advance(race, 100);
+  advance(race, 150);
   assert.equal(race.reason, 'fall');
   assert.ok(race.distance < 111.8);
 });
