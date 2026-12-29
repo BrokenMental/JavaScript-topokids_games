@@ -15,7 +15,7 @@ function advance(race, frames) {
 
 test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', () => {
   for (const [start, reason] of [[0, 'low'], [44, 'fall'], [82, 'rush']]) {
-    const race = createRace(config, 100);
+    const race = createRace(config);
     race.distance = start;
     advance(race, 360);
     assert.equal(race.reason, reason);
@@ -28,7 +28,7 @@ test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', (
 
 test('50m 이전은 한 번, 이후는 두 번까지 점프하고 착지하면 회복한다', () => {
   for (const [start, jumps] of [[0, 1], [55, 2]]) {
-    const race = createRace(config, 100);
+    const race = createRace(config);
     race.distance = start;
     race.jump();
     advance(race, 40);
@@ -45,7 +45,7 @@ test('50m 이전은 한 번, 이후는 두 번까지 점프하고 착지하면 �
 });
 
 test('높은 벽은 1단 점프만으로 넘을 수 없다', () => {
-  const race = createRace(config, 100);
+  const race = createRace(config);
   race.distance = 65;
   race.jump();
   advance(race, 90);
@@ -53,7 +53,7 @@ test('높은 벽은 1단 점프만으로 넘을 수 없다', () => {
 });
 
 test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전하게 돌아온다', () => {
-  const race = createRace(config, 300);
+  const race = createRace(config);
   race.distance = 60;
   race.charge = 8;
   race.stars.push({ at: 60, y: 1 }, { at: 62, y: 1 });
@@ -76,8 +76,8 @@ test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전
 });
 
 // 장애물 중심에 도달하기 약 0.4초 전 점프. 높은 벽과 넓은 틈에서는 먼저 뛰고 정점 부근에서 다시 뛴다.
-function runCourse(goal, settings, offset) {
-  const race = createRace(settings, goal);
+function runCourse(settings, offset) {
+  const race = createRace(settings);
   let next = 0, second;
   for (let frame = 0; frame < 15000 && !race.reason; frame++) {
     const hazard = race.hazards[next];
@@ -95,21 +95,47 @@ function runCourse(goal, settings, offset) {
     race.step(dt);
   }
   assert.equal(race.reason, 'clear', '실패 지점 ' + race.distance);
-  assert.equal(race.distance, goal);
+  assert.equal(race.distance, 1000);
   return race;
 }
 
-test('모든 목표 거리에 도달하고 300m에서 피버가 두 번 발생한다', () => {
-  for (let goal = config.minGoal; goal <= config.maxGoal; goal += config.goalStep) {
-    const race = runCourse(goal, config, 0);
-    if (goal === 300) assert.equal(Math.floor(race.total / config.stars), 2);
+test('매 200m 경계에서 캐릭터를 교체하고 결승선에서는 마지막 친구를 유지한다', () => {
+  const race = createRace(config);
+  const order = ['쵸리', '꾸리', '방울이', '그리미', '두루뭉'];
+  for (let i = 0; i < order.length; i++) {
+    race.distance = i*200;
+    assert.equal(config.characters[race.leg], order[i]);
+    race.distance += 199.99;
+    assert.equal(config.characters[race.leg], order[i]);
+    assert.equal(race.reason, '');
+    race.fever = 1;
+    race.step(dt);
+    assert.equal(config.characters[race.leg], order[Math.min(i+1, 4)]);
+    assert.equal(race.reason, i === 4 ? 'clear' : '');
+    assert.ok(race.fever > 0);
   }
+  assert.equal(race.distance, 1000);
+});
+
+test('거리 기준은 1,000m로 고정하고 교체 중에도 점프를 유지한다', () => {
+  const race = createRace(config);
+  assert.equal(race.goal, 1000);
+  race.distance = 199.99;
+  race.jump();
+  race.step(dt);
+  assert.equal(race.leg, 1);
+  assert.equal(race.used, 1);
+  assert.ok(race.y > 0 && race.vy > 0);
+  race.distance = 999.99;
+  race.step(dt);
+  assert.equal(race.reason, 'clear');
+  assert.equal(race.leg, 4);
 });
 
 test('점프를 0.1초 앞당기거나 늦춰도 피버 유무와 관계없이 완주할 수 있다', () => {
   for (const offset of [-.10, 0, .10]) {
-    const boosted = runCourse(1000, config, offset);
-    const normal = runCourse(1000, { ...config, stars: Infinity }, offset);
+    const boosted = runCourse(config, offset);
+    const normal = runCourse({ ...config, stars: Infinity }, offset);
     assert.ok(boosted.time < normal.time);
   }
 });

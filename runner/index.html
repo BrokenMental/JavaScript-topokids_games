@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#78d7ff">
+  <meta name="theme-color" content="#19275a">
   <link rel="icon" type="image/webp" href="images/쵸리/character.webp?v=2">
-  <title>쵸리의 별빛 달리기</title>
+  <title>다섯 친구의 별빛 달리기</title>
   <style>
     :root {
       font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
       color: #29243f;
-      background: #78d7ff;
+      background: #172047;
       font-synthesis: none;
       --purple: #5338a4;
     }
@@ -22,11 +22,7 @@
     body {
       margin: 0;
       display: grid; place-items: center; height: 100vh; height: 100dvh;
-      --base: #def7ee; --check: #78ceb32b; --glow: #ffffec;
-      background:
-        radial-gradient(ellipse at 50% 38%, var(--glow), transparent 72%),
-        repeating-linear-gradient(90deg, var(--check) 0 16px, transparent 16px 32px),
-        repeating-linear-gradient(var(--check) 0 16px, transparent 16px 32px), var(--base);
+      background: radial-gradient(ellipse at 50% 70%, #765990, #232d5d 65%, #111939);
     }
 
     h1, p { margin: 0; }
@@ -93,11 +89,11 @@
     #runner {
       position: relative; isolation: isolate; overflow: hidden; user-select: none;
       width: min(100%, 980px); height: 100%; touch-action: manipulation;
-      --ink: #173d48; color: var(--ink); text-align: center; font-weight: 800;
-      background: #aff0ff; letter-spacing: -.03em;
+      --ink: #22204d; color: var(--ink); text-align: center; font-weight: 800;
+      background: #253674; letter-spacing: -.03em;
     }
     @media (min-width: 1020px) and (min-height: 640px) {
-      #runner { height: min(92dvh, 760px); border-radius: 32px; box-shadow: 0 0 0 3px #173d48, 0 9px #69bda9, 0 12px #173d48; }
+      #runner { height: min(92dvh, 760px); border-radius: 30px; box-shadow: 0 0 0 2px #b9c6ff66, 0 18px 50px #090c2ab3; }
     }
     #track { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; touch-action: none; }
     .run-bar, #run-hud {
@@ -105,57 +101,53 @@
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       font-size: clamp(.82rem, 3.6vw, 1rem); font-variant-numeric: tabular-nums;
     }
-    .run-bar > *, #run-hud > *, #run-goal {
+    .run-bar > *, #run-hud > * {
       display: flex; gap: 6px; align-items: center; justify-content: center;
-      min-height: 44px; background: #fffffff2; border: 2px solid var(--ink);
-      border-radius: 24px; padding: 0 12px; color: inherit; text-decoration: none;
-      box-shadow: 0 3px #173d4830;
+      min-height: 44px; background: linear-gradient(#363879d9, #191945ed); border: 1px solid #dedcff8f;
+      border-radius: 24px; padding: 0 15px; color: #fff;
+      box-shadow: inset 0 2px 0 #ffffff1c, 0 3px 9px #150c3c44;
     }
+    #run-best::before { content: '✦'; color: #ffdc7c; font-size: 1.2em; }
     #run-hud > div { position: relative; flex: 1; max-width: 270px; padding: 0 4px 9px; overflow: hidden; }
-    #run-hud i { position: absolute; inset: auto 0 0; height: 8px; background: #d8edea; }
-    #run-hud b { display: block; height: 100%; background: #29c69e; }
-    #run-hud #run-energy { background: #ffb52c; }
+    #run-hud i { position: absolute; inset: auto 0 0; height: 8px; background: #090d31a6; }
+    #run-hud b { display: block; height: 100%; background: linear-gradient(#97f8f4, #41bcd8); }
+    #run-hud #run-energy { background: linear-gradient(#ffec9e, #ffad33); }
     #run-pause { width: 44px; padding: 0; }
     #run-pause::before { content: ''; border-inline: 5px solid; height: 16px; width: 15px; }
     #run-copy {
       position: absolute; inset: 12% 0 46%; display: grid; align-content: center;
       justify-items: center; gap: clamp(8px, 2dvh, 18px); pointer-events: none;
     }
-    #run-tag { font-size: min(5vw, clamp(16px, 3.1dvh, 24px)); color: #17566a; }
+    #run-tag, #run-goal, #run-tip, #run-detail { color: white; text-shadow: 0 2px 4px #21174f, 0 0 12px #21174f; }
+    #run-tag { font-size: min(4.65vw, clamp(16px, 3.1dvh, 24px)); }
     #run-title {
       font-size: min(14vw, 10dvh, 80px); line-height: 1.17; font-weight: 1000;
-      -webkit-text-stroke: .14em white; paint-order: stroke fill;
-      filter: drop-shadow(0 .055em #248397); transform: rotate(-3deg);
+      color: #fffbef; -webkit-text-stroke: .12em #272258; paint-order: stroke fill;
+      filter: drop-shadow(0 .07em #171241) drop-shadow(0 0 .16em #ffd9ff99); transform: rotate(-3deg);
       letter-spacing: -.075em; pointer-events: auto;
     }
-    #run-title em { color: #ffbc28; font-style: normal; -webkit-text-stroke: .085em var(--ink); paint-order: stroke fill; }
+    #run-title em { color: #ffdc65; font-style: normal; paint-order: stroke fill; }
     #run-detail {
       margin-top: .65em; line-height: 1.65; font-size: clamp(14px, min(4.3vw, 2.6dvh), 20px);
-      white-space: pre-line; text-shadow: 0 1px 2px white;
+      white-space: pre-line;
     }
-    #run-detail strong { color: #a4421d; }
+    #run-detail strong { color: #fff098; }
     #run-controls {
       position: absolute; inset: 75% 0 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: clamp(8px, 1.7dvh, 16px);
       padding-bottom: env(safe-area-inset-bottom);
     }
-    #run-goal { padding: 0; font-size: 1rem; gap: 0; }
-    #run-goal button {
-      width: 46px; height: 44px; border: 0; background: transparent;
-      color: inherit; font-size: 1.45rem; place-items: center;
-    }
-    #run-goal button:disabled { opacity: .3; }
-    #run-distance { min-width: 126px; }
+    #run-goal { display: flex; align-items: center; gap: 10px; font-size: clamp(16px, 2.75dvh, 22px); }
+    #run-goal::before, #run-goal::after { content: '✦'; color: #ffdb77; }
     #run-action { width: min(78%, 300px); min-height: clamp(52px, 9dvh, 72px); font-size: clamp(18px, 3dvh, 23px); }
     #run-tip {
       position: absolute; inset: 16% 0 auto; pointer-events: none; font-size: clamp(15px, 3.2dvh, 24px);
-      text-shadow: 0 2px white, 1px 0 white, -1px 0 white;
     }
     #runner.playing { touch-action: none; cursor: pointer; }
     #runner.playing #run-action { touch-action: none; }
     #runner.ending #run-pause { visibility: hidden; }
     #runner.ending #run-tip { font-size: min(10vw, 6dvh); top: 29%; }
-    #runner.paused #run-copy { background: #efffffed; border-radius: 22px; inset: 20% 12% 46%; }
+    #runner.paused #run-copy { background: #171637b8; border-radius: 22px; inset: 20% 9% 46%; }
     #rules {
       max-width: min(360px, 92vw); max-height: 92dvh; padding: 22px;
       border: 3px solid var(--ink); border-radius: 24px; color: var(--ink);
@@ -168,9 +160,7 @@
     @media (max-height: 530px) {
       #run-controls { flex-direction: row; gap: 6px; }
       #run-action { width: min(42%, 224px); min-height: 48px; font-size: 1rem; }
-      #run-goal { font-size: .82rem; }
-      #run-distance { min-width: 82px; }
-      #run-goal button { width: 40px; }
+      #run-goal { font-size: .9rem; gap: 5px; }
       #run-copy { inset: 15% 0 44%; gap: 3px; }
       #run-detail { font-size: 13px; line-height: 1.4; }
       #run-tip { top: 19%; }
@@ -186,7 +176,7 @@
   </style>
 </head>
 <body>
-  <main id="runner" aria-label="쵸리의 별빛 달리기">
+  <main id="runner" aria-label="다섯 친구의 별빛 달리기">
     <canvas id="track" aria-label="달려오는 장애물과 낭떠러지를 점프로 넘으세요"></canvas>
     <div class="run-bar" id="run-menu">
       <button id="run-help" aria-haspopup="dialog">게임 방법</button>
@@ -198,31 +188,28 @@
       <button id="run-pause" aria-label="일시 정지"></button>
     </div>
     <div id="run-copy" aria-live="polite">
-      <p id="run-tag">쵸리의</p>
+      <p id="run-tag">다섯 친구의</p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
       <p id="run-detail"></p>
     </div>
     <p id="run-tip" role="status"></p>
     <div id="run-controls">
-      <div id="run-goal">
-        <button id="run-less" aria-label="목표 거리 줄이기">−</button>
-        <span id="run-distance"></span>
-        <button id="run-more" aria-label="목표 거리 늘리기">+</button>
-      </div>
+      <p id="run-goal"></p>
       <button id="run-action" class="action key"><span>달리기 시작</span></button>
     </div>
     <dialog id="rules" aria-labelledby="rules-title">
       <h2 id="rules-title">게임 방법</h2>
-      <p>목표 거리까지 달리면 통과해요. 쵸리는 자동으로 달리고 점점 빨라져요.</p>
-      <p><strong>화면 터치</strong>나 스페이스바로 장애물과 낭떠러지를 넘으세요. 보라색 장애물은 쵸리를 향해 달려와요.</p>
+      <p id="relay-rule"></p>
+      <p><strong>화면 터치</strong>나 스페이스바로 벽과 낭떠러지를 넘으세요. 보라색 벽은 다가오니 조금 일찍 뛰세요.</p>
       <p><strong id="double-rule"></strong>부터는 높이 뛰었을 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
-      <p>별 <strong id="star-rule"></strong>를 모으면 쵸리가 커져요. 피버 타임에는 장애물과 낭떠러지를 무시하고 빠르게 달려요!</p>
+      <p>별 <strong id="star-rule"></strong>를 모으면 캐릭터가 커져요. 피버 타임에는 벽과 낭떠러지를 무시하고 빠르게 달려요!</p>
       <form method="dialog"><button class="action key"><span>확인</span></button></form>
     </dialog>
   </main>
   <script id="runner-engine">
     // 거리와 높이는 m, 시간은 초. 화면 크기에 따라 판정이나 반응 시간이 달라지지 않는다.
-    function createRace(config, goal) {
+    function createRace(config) {
+      const goal = config.goal;
       const hazards = [], stars = [];
       const intro = ['low', 'box', 'gap'];
       const course = ['tower', 'rush', 'wide', 'box', 'tower', 'gap', 'rush', 'low', 'wide'];
@@ -241,6 +228,7 @@
         at += [16, 16, 20, 18, 21, 19, 17, 18, 20][i % 9];
       }
       const race = {
+        get leg() { return Math.min(config.characters.length - 1, Math.floor(race.distance / config.legMeters)); },
         goal, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
         charge: 0, total: 0, fever: 0, reason: '', jump, step
       };
@@ -321,7 +309,7 @@
   <script>
     const GAME_CONFIG = {
       runner: {
-        goal: 300, minGoal: 50, maxGoal: 1000, goalStep: 50,
+        goal: 1000, legMeters: 200, characters: ['쵸리', '꾸리', '방울이', '그리미', '두루뭉'],
         doubleAt: 50, stars: 10, feverSeconds: 3.5, boost: 1.85,
         speed: 8, maxSpeed: 12, acceleration: 0.018
       }
@@ -335,31 +323,76 @@
 
     function runnerScene(canvas, redraw) {
       const ctx = canvas.getContext('2d');
-      // 흰 무늬가 없는 쵸리의 흰 배경을 한 번만 제거한다. 그림을 바꿀 때는 배경색도 확인한다.
-      const source = new Image();
-      let hero;
-      source.onload = () => {
-        const sprite = document.createElement('canvas');
-        sprite.width = 352;
-        sprite.height = 400;
-        const brush = sprite.getContext('2d');
-        brush.drawImage(source, 0, 0, sprite.width, sprite.height);
+      const config = GAME_CONFIG.runner;
+      function load(path, ready) {
+        const image = new Image();
+        image.onload = () => {
+          if (ready) ready(image);
+          redraw();
+        };
+        image.src = 'images/' + path;
+        return image;
+      }
+      const valley = load('valley.webp');
+      const cliff = load('cliff.webp');
+      const brick = load('brick.webp');
+
+      // 테두리에서 이어지는 흰 배경만 지운다. 두루뭉의 흰 몸과 그리미의 눈은 그대로 둔다.
+      function portrait(image) {
+        const side = 320;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = side;
+        const g = canvas.getContext('2d');
+        const scale = (side - 22) / Math.max(image.width, image.height);
+        g.fillStyle = 'white';
+        g.fillRect(0, 0, side, side);
+        g.drawImage(image, (side-image.width*scale)/2, side-11-image.height*scale, image.width*scale, image.height*scale);
         let pixels;
         try {
-          pixels = brush.getImageData(0, 0, sprite.width, sprite.height);
+          pixels = g.getImageData(0, 0, side, side);
         } catch {
-          // file://에서 픽셀 읽기를 제한하면 이름이 있는 기본 캐릭터로 진행한다.
-          return;
+          return null;
         }
         const data = pixels.data;
-        for (let i = 0; i < data.length; i += 4) {
-          if (Math.min(data[i], data[i+1], data[i+2]) > 210) data[i+3] = 0;
+        // 외곽선의 작은 틈을 메우고 밤하늘과 구분되는 흰 여백을 남긴다.
+        const mask = new Uint8Array(side*side);
+        const rim = 6;
+        let bottom = 0;
+        for (let pos = 0; pos < mask.length; pos++) {
+          const i = pos*4;
+          if (Math.min(data[i], data[i+1], data[i+2]) > 196) continue;
+          bottom = Math.floor(pos / side);
+          for (let y = -rim; y <= rim; y++) {
+            const center = pos + y*side;
+            mask.fill(1, center-rim, center+rim+1);
+          }
         }
-        brush.putImageData(pixels, 0, 0);
-        hero = sprite;
-        redraw();
-      };
-      source.src = 'images/쵸리/character.webp?v=2';
+        const queue = new Uint32Array(side*side);
+        let end = 0;
+        function visit(pos) {
+          if (!mask[pos]) {
+            mask[pos] = 1;
+            data[4*pos+3] = 0;
+            queue[end++] = pos;
+          }
+        }
+        visit(0);
+        for (let i = 0; i < end; i++) {
+          const pos = queue[i];
+          if (pos % side) visit(pos - 1);
+          if (pos % side < side-1) visit(pos + 1);
+          if (pos >= side) visit(pos - side);
+          if (pos < side*(side-1)) visit(pos + side);
+        }
+        g.clearRect(0, 0, side, side);
+        g.putImageData(pixels, 0, side-1-bottom-rim);
+        return canvas;
+      }
+      const friends = [];
+      config.characters.forEach((name, i) => {
+        load(name + '/character.webp?v=2', image => { friends[i] = portrait(image); });
+      });
+
       const ink = '#173d48';
       let w, h, floor, unit;
       function resize() {
@@ -408,155 +441,135 @@
           const angle = turn + i * Math.PI / 5;
           points.push(x + r * Math.sin(angle), y - r * Math.cos(angle));
         }
-        polygon(points, '#ffdc39', '#a85116', radius * .19);
+        polygon(points, gradient(y-radius, y+radius, '#ffffa1', '#ffaf13'), '#a85116', radius * .19);
         oval(x - radius * .21, y - radius * .23, radius * .15, radius * .12, '#fffbe1');
       }
-      function landscape(distance, fever) {
-        const sky = ctx.createLinearGradient(0, 0, 0, floor);
-        sky.addColorStop(0, fever ? '#ffab83' : '#78d7ff');
-        sky.addColorStop(.75, fever ? '#ffec8c' : '#cef7ff');
-        sky.addColorStop(1, '#fff9c5');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, h);
-        const u = Math.min(w / 17, h / 22);
-        if (distance && !fever) {
-          const sunX = w * .8, sunY = floor * .44;
-          oval(sunX, sunY, u*1.75, u*1.75, '#fff9cb80');
-          oval(sunX, sunY, u*1.38, u*1.38, '#ffdc62', '#fff8cd', 3);
-          for (const side of [-1, 1]) {
-            oval(sunX + side*u*.48, sunY, u*.09, u*.18, ink);
-            oval(sunX + side*u*.75, sunY+u*.33, u*.22, u*.12, '#ff9c62');
-          }
-          ctx.beginPath();
-          ctx.arc(sunX, sunY+u*.15, u*.21, 0, Math.PI);
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = ink;
-          ctx.stroke();
+      function gradient(y, bottom, topColor, bottomColor) {
+        const fill = ctx.createLinearGradient(0, y, 0, bottom);
+        fill.addColorStop(0, topColor);
+        fill.addColorStop(1, bottomColor);
+        return fill;
+      }
+
+      // 원경은 코스 길이에 맞춰 천천히 이동한다. 피버 여부와 무관하게 같은 위치를 그린다.
+      function landscape(distance) {
+        const bottom = floor + (h-floor)*.34;
+        const height = Math.max(bottom, w * .48);
+        const width = Math.max(w * 1.15, height * 1.5);
+        if (valley.naturalWidth) {
+          const pan = (.5 + .5 * distance / config.goal) * (width - w);
+          ctx.drawImage(valley, -pan, bottom-height, width, height);
+        } else {
+          ctx.fillStyle = gradient(0, bottom, '#243377', '#ec9fad');
+          ctx.fillRect(0, 0, w, bottom);
         }
-        for (let i = 0; i < 8; i++) {
-          const x = ((i * .39 * w + distance * -.08 * u) % (w + u * 8) + w + u * 8) % (w + u * 8) - u * 4;
-          const y = h * [.24, .10, .41, .18, .45, .32, .51, .39][i];
-          const r = u * (1 + i % 3 * .32);
-          const white = i % 2 ? '#ffffff' : '#ebfcff';
-          box(x - r * 2.4, y, r * 4.8, r, r * .5, white);
-          oval(x - .6 * r, y, r, r, white);
-          oval(x + .65 * r, y + .15 * r, .86 * r, .8 * r, white);
-        }
-        for (let i = 0; i < 15; i++) {
-          const x = (i * .307 % 1) * w, y = (.11 + i * .173 % .41) * h;
-          const a = u * (.16 + i % 3 * .09);
-          polygon([x-a,y, x-a/4,y-a/4, x,y-a*1.6, x+a/4,y-a/4, x+a,y, x+a/4,y+a/4, x,y+a*1.6, x-a/4,y+a/4], '#ffffffd9');
-        }
-        for (const layer of [0, 1, 2]) {
-          const span = (layer === 2 ? 4 : 8) * u;
-          const offset = distance * [.12, .25, .48][layer] * u;
-          for (let i = Math.floor(offset / span) - 1; i * span < w + offset + span; i++) {
-            const x = i * span - offset;
-            const size = 1 + .26 * Math.cos(i * 4 + layer);
-            if (layer < 2) {
-              oval(x, floor + u, span * .82, u * (layer ? 3.2 : 5) * size, layer ? '#7bdaac' : '#9adfcf');
-            } else {
-              box(x - .19*u, floor - 2*u, .38*u, 2*u, 4, '#bf8a56');
-              const y = floor - 2.25*u*size;
-              oval(x, y, 1.1*u, 1.52*u*size, '#45b889');
-              oval(x - .1*u, y - .28*u, .94*u, 1.2*u*size, '#79da78');
-              oval(x - .44*u, y - .84*u, .17*u, .31*u, '#b0ed88');
-              oval(x, floor, 2.55*u, .6*u*size, '#359f77');
-            }
-          }
-        }
-        ctx.fillStyle = '#31536a';
+        const mist = gradient(floor, h, '#23145400', '#090b29');
+        mist.addColorStop(.33, '#2a2052');
+        ctx.fillStyle = mist;
         ctx.fillRect(0, floor, w, h - floor);
+        for (let i = 0; i < 24; i++) {
+          const x = ((i * .618 * w - distance * unit * .18) % w + w) % w;
+          const y = floor * (.46 + i*.137 % .81) + Math.sin(i + distance*.15) * unit*.35;
+          const radius = unit * (.05 + .022 * Math.cos(distance*.35+i));
+          oval(x, y, 3*radius, 3*radius, '#ffd3702b');
+          oval(x, y, radius, radius, '#fff9c4db');
+        }
       }
 
       function platform(left, right, offset) {
         if (right <= left) return;
-        const u = unit;
         ctx.save();
+        const top = floor - unit * .13;
+        const height = Math.max(h-top, 8*unit);
+        const width = height * 1.5;
         ctx.beginPath();
-        ctx.rect(left, floor - 1, right - left, h);
+        ctx.roundRect(left, top, right-left, h-top, [unit*.16, unit*.16, 0, 0]);
         ctx.clip();
-        const dirt = ctx.createLinearGradient(0, floor, 0, h);
-        dirt.addColorStop(0, '#d78a56');
-        dirt.addColorStop(.32, '#f3b975');
-        dirt.addColorStop(1, '#ffe1a1');
-        ctx.fillStyle = dirt;
-        ctx.fillRect(left, floor, right - left, h);
-        for (let x = -(offset % (u * 2)); x < w + u; x += 2*u) {
-          for (let y = floor + 1.3*u; y < h; y += 1.55*u) {
-            box(x, y, u*.58, u*.23, u*.1, '#bb623433');
-            box(x+u, y+u*.7, u*.36, u*.22, u*.1, '#fff1bf80');
-          }
-        }
-        for (let x = -(offset % u); x < w + u; x += u) {
-          oval(x, floor + .39*u, .57*u, .47*u, '#38ad68', '#24654c');
-        }
-        box(left, floor, right-left, u*.55, 0, '#85dc57');
-        box(left, floor, right-left, u*.19, 0, '#cef574');
-        box(left, floor-1, right-left, 2, 0, '#24654c');
-        ctx.restore();
-      }
-
-      function obstacle(x, width, height, rushing, time) {
-        ctx.save();
-        ctx.translate(x, floor);
-        ctx.scale(width / 40, width / 40);
-        const top = -height * 40 / width;
-        if (rushing) {
-          for (let i = 0; i < 3; i++) box(20, -10 - 6*i, 10 + 8*(i%2), 2, 1, 'white');
-          for (const side of [-1, 1]) oval(10*side + 5*Math.sin(time*30)*side, -4, 7, 4, ink);
-          ctx.translate(0, -5);
-        }
-        box(-20, top, 40, -top, 8, rushing ? '#7653c2' : '#e64649', ink, 2.4);
-        box(-17, top+2, 34, -top-8, 6, rushing ? '#ab7bed' : '#ff705a');
-        for (const side of [-1, 1]) {
-          ctx.save();
-          ctx.translate(side * 8, top+13);
-          ctx.rotate(-side*.32);
-          box(-6, -4, 12, 9, 4, 'white');
-          oval(-side, 0, 2.4, 3.7, ink);
-          box(-7, -6, 14, 3, 1, ink);
-          ctx.restore();
-        }
-        for (let y = top + 26; y < -9; y += 14) {
-          polygon([-10,y, 0,y-6, 10,y, 10,y+5, 0,y-1, -10,y+5], '#ffce86');
-        }
-        ctx.restore();
-      }
-
-      function chori(x, y, size, time, airborne, fever) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(size / 100, size / 100);
-        const stride = Math.sin(time * 24);
-        if (fever) {
-          oval(0, -50, 62, 61, '#ffffb69c', '#fffde4', 3);
-          for (let i = 0; i < 6; i++) star(61*Math.cos(time*3+i), 58*Math.sin(time*3+i)-50, 7);
-        }
-        ctx.rotate(airborne ? .14 : .07 * stride);
-        polygon([-15,-39, -67,-55+stride*6, -59,-42, -77,-34+stride*6, -17,-28], '#ff664a', ink, 2);
-        const running = !airborne && time > 0;
-        if (running) {
-          for (const side of [-1, 1]) {
+        if (cliff.naturalWidth) {
+          // 번갈아 반사해 그림이 반복되는 경계에서 바위와 덩굴이 끊기지 않게 한다.
+          for (let tile = Math.floor((offset+left)/width); tile*width < offset+right; tile++) {
+            const mirror = tile % 2 !== 0;
             ctx.save();
-            ctx.translate(side*10, -24);
-            ctx.rotate(side*stride*.65);
-            box(-10, -9, 20, 33 - Math.max(0, side*Math.cos(time*24)*8), 10, '#61a96b', '#152f2d', 2);
+            ctx.translate(Math.round((mirror ? tile+1 : tile)*width-offset), top);
+            if (mirror) ctx.scale(-1, 1);
+            ctx.drawImage(cliff, 0, 18, cliff.width, cliff.height-18, 0, 0, width+1, height);
             ctx.restore();
           }
-          ctx.translate(0, -5 - 3*Math.abs(stride));
-        }
-        if (hero) {
-          // 달릴 때에는 고정된 발 대신 위에서 그린 두 다리가 번갈아 디딘다.
-          const height = running ? 86 : 100;
-          ctx.drawImage(hero, 0, 0, hero.width, height*4, -44, -100, 88, height);
         } else {
-          oval(0, -46, 41, 46, '#68c783', ink, 3);
-          for (const side of [-1, 1]) oval(side*16, -60, 4, 5, ink);
+          ctx.fillStyle = '#42365c';
+          ctx.fillRect(left, top, right-left, h);
+          ctx.fillStyle = '#abda75';
+          ctx.fillRect(left, top, right-left, unit*.6);
+        }
+        ctx.fillStyle = gradient(floor, h, '#17103500', '#0f112fa8');
+        ctx.fillRect(left, floor, right-left, h);
+        ctx.restore();
+        for (const edge of [left, right]) {
+          if (edge <= 0 || edge >= w) continue;
+          const depth = (edge === left ? -1 : 1) * unit*.65;
+          const shade = ctx.createLinearGradient(edge, 0, edge+depth, 0);
+          shade.addColorStop(0, '#100d32a8');
+          shade.addColorStop(1, '#100d3200');
+          ctx.fillStyle = shade;
+          ctx.fillRect(edge, floor, depth, h-floor);
+        }
+      }
+
+      function wall(x, width, height, moving) {
+        ctx.save();
+        ctx.translate(x - width/2, floor - height);
+        if (moving) {
+          for (let i = 0; i < 3; i++) {
+            box(width, height * (.36+i*.22), width*(i === 1 ? .92 : .56), 2, 1, '#fff3ffde');
+          }
+        }
+        const rows = Math.max(2, Math.round(height/width * 3));
+        const cap = width*.14;
+        const border = Math.max(1, width*.035);
+        box(0, 0, width, height, 2, '#993f2a', '#3c1e33', border*2);
+        if (brick.naturalWidth) {
+          ctx.drawImage(brick, 0, 0, brick.width, brick.height*rows/6, 0, cap, width, height-cap);
+        }
+        if (moving) {
+          ctx.globalCompositeOperation = 'color';
+          ctx.fillStyle = '#8943ec';
+          ctx.fillRect(0, cap, width, height-cap);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.fillStyle = gradient(cap, height, '#430c2066', '#15093221');
+        ctx.fillRect(0, cap, width, height-cap);
+        const rim = moving ? gradient(0, cap, '#fff5ff', '#9252f3') : gradient(0, cap, '#ffe5ab', '#dd5728');
+        box(-border, 0, width+2*border, cap, border, rim, '#402040', border);
+        ctx.restore();
+      }
+
+      function character(index, x, y, size, time = 0, airborne = false, fever = false) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (fever) {
+          const aura = ctx.createRadialGradient(0, -size*.5, size*.23, 0, -size*.5, size*.72);
+          aura.addColorStop(0, '#ffde71ad');
+          aura.addColorStop(1, '#ffca3500');
+          oval(0, -size*.5, size*.72, size*.72, aura);
+          for (let i = 0; i < 6; i++) {
+            const angle = time*3 + i*Math.PI/3;
+            star(size*.57*Math.cos(angle), size*(.53*Math.sin(angle)-.5), size*.065);
+          }
+        }
+        // 발을 기준으로 원본 전체만 움직인다. 좌우 흔들림은 충돌 위치에 영향을 주지 않는다.
+        if (!airborne) {
+          const sway = Math.sin(time*16);
+          ctx.translate(sway*size*.028, 0);
+          ctx.rotate(sway*.078);
+        }
+        if (friends[index]) {
+          ctx.drawImage(friends[index], -size*.5, -size, size, size);
+        } else {
+          oval(0, -size*.43, size*.46, size*.43, '#fff6d2', ink, 2);
           ctx.fillStyle = ink;
           ctx.textAlign = 'center';
-          ctx.font = 'bold 21px system-ui';
-          ctx.fillText('쵸리', 0, -25);
+          ctx.font = 'bold ' + Math.max(10, size*.23) + 'px system-ui';
+          ctx.fillText(config.characters[index], 0, -size*.36, size*.9);
         }
         ctx.restore();
       }
@@ -566,16 +579,14 @@
         const t = race?.time || 0;
         const d = race?.distance || 0;
         const fever = race?.fever > 0;
-        landscape(d, fever);
+        landscape(d);
         if (!race) {
           platform(0, w, 0);
-          const size = Math.min(h * .17, w * .26);
-          const x = w * .24;
-          oval(x, floor, size*.55, size*.075, '#195f584d');
-          chori(x, floor, size, 0, false, false);
-          obstacle(w * .72, size * .59, size * .46, false, 0);
-          for (let i = 0; i < 5; i++) {
-            star(w * (.42 + i*.1), floor - size * (.56 + .47*Math.sin(i*.65)), size*.155, (i-2)*.15);
+          const size = Math.min(h * .143, w * .187);
+          for (let i = 0; i < config.characters.length; i++) {
+            const x = w/2 + (i - (config.characters.length-1)/2) * size;
+            oval(x, floor, size*.43, size*.048, '#1d113986');
+            character(i, x, floor, size);
           }
           return;
         }
@@ -583,41 +594,38 @@
         const screenX = at => x + (at - d)*unit;
         let left = 0;
         for (const hazard of race.hazards) {
-          if (!hazard.gap || hazard.safe) continue;
+          if (!hazard.gap) continue;
           const start = screenX(hazard.at - hazard.width/2);
           const end = screenX(hazard.at + hazard.width/2);
           if (end < 0 || start > w) continue;
           platform(left, start, d * unit);
           left = end;
-          if (fever) box(start, floor, end-start, unit*.35, 4, '#ffdf47', 'white');
         }
         platform(left, w, d * unit);
         if (screenX(race.goal) < w + unit) {
           const pole = screenX(race.goal);
-          box(pole, floor - 5*unit, 4, 5*unit, 2, ink);
+          box(pole-2, floor - 5*unit, 4, 5*unit, 2, '#ffc65a', '#522947', 1);
+          oval(pole, floor-5.15*unit, unit*.19, unit*.19, '#ffe18e', '#522947', 1);
           for (let i = 0; i < 24; i++) {
             const col = i%6, row = Math.floor(i/6);
-            box(pole + col*unit*.4, floor - (5 - row*.4)*unit, unit*.41, unit*.41, 0, (col+row)%2 ? 'white' : ink);
+            const x = pole+2+col*unit*.4, y = floor - (5 - row*.4)*unit;
+            const wave = k => Math.sin(1.1*k - 5*t)*unit*.13;
+            const a = y+wave(col), b = y+wave(col+1);
+            polygon([x,a, x+unit*.41,b, x+unit*.41,b+unit*.41, x,a+unit*.41], (col+row)%2 ? '#fff4de' : '#312754');
           }
         }
         for (const hazard of race.hazards) {
           const ox = x + (hazard.at - d)*unit*hazard.rate;
-          if (hazard.safe || hazard.gap || ox < -2*unit || ox > w + unit) continue;
-          if (fever && ox < x + 2*unit) continue;
-          obstacle(ox, hazard.width*unit, hazard.height*unit, hazard.kind === 'rush', t);
+          if (hazard.gap || ox < -2*unit || ox > w + unit) continue;
+          wall(ox, hazard.width*unit, hazard.height*unit, hazard.kind === 'rush');
         }
         for (const s of race.stars) {
           const sx = screenX(s.at);
-          if (sx < -unit || sx > w + unit || fever) continue;
+          if (sx < -unit || sx > w + unit) continue;
           const age = s.taken ? (t - s.taken) * 4 : 0;
           if (age < 1) star(sx, floor - (s.y+age)*unit, unit*.51*(1-age), Math.sin(t*5+s.at)*.2);
         }
-        if (fever) {
-          for (let i = 0; i < 24; i++) {
-            box(w * (1-((i*.37+t*1.8)%1)), floor * (.21+i*.037), unit*(1+i%4), 3, 2, '#fff7cfba');
-          }
-        }
-        const size = unit * (fever ? 5.3 : 1.92);
+        const size = unit * (fever ? 5.3 : 2.08);
         if (race.used === 2 && race.vy > 4) {
           const trail = (12.8 - race.vy) / 8.8;
           for (const side of [-1, 1]) {
@@ -625,12 +633,14 @@
           }
         }
         if (race.y >= 0) oval(x, floor, size*.5, unit*.14, '#173d4842');
-        chori(x, floor-race.y*unit, size, t, !race.grounded, fever);
+        character(race.leg, x, floor-race.y*unit, size, t, !race.grounded, fever);
       };
     }
 
     function openRunner() {
       const config = GAME_CONFIG.runner;
+      const goal = config.goal;
+      const goalText = goal.toLocaleString('ko-KR') + 'm';
       const key = 'topokids-runner-v1';
       const root = get('runner');
       const action = get('run-action');
@@ -642,20 +652,13 @@
       const tip = get('run-tip');
       const originalTitle = title.innerHTML;
       let resetTaps = 0, resetDeadline = 0;
-      let goal = config.goal, best = 0, race, last, pending = 0, animation;
+      let best = 0, race, last, pending = 0, animation;
       let mode = 'menu';
       const draw = runnerScene(get('track'), () => draw(race));
+      get('relay-rule').textContent = config.legMeters + 'm마다 친구가 바뀌어요. 다 함께 ' + goalText + '를 달리면 통과해요!';
       get('double-rule').textContent = config.doubleAt + 'm';
       get('star-rule').textContent = config.stars + '개';
       get('run-help').onclick = () => get('rules').showModal();
-      function setGoal(value) {
-        goal = value;
-        get('run-distance').textContent = '목표 ' + goal + ' m';
-        get('run-less').disabled = goal <= config.minGoal;
-        get('run-more').disabled = goal >= config.maxGoal;
-      }
-      get('run-less').onclick = () => setGoal(goal - config.goalStep);
-      get('run-more').onclick = () => setGoal(goal + config.goalStep);
 
       function screen(next) {
         mode = next;
@@ -664,7 +667,7 @@
         root.classList.toggle('playing', playing);
         root.classList.toggle('paused', next === 'paused');
         get('run-menu').hidden = get('run-copy').hidden = playing;
-        get('run-goal').hidden = playing || next === 'paused';
+        get('run-goal').textContent = '목표 ' + goalText;
         get('run-hud').hidden = !playing;
         get('run-best').textContent = '최고 ' + best + ' m';
         tip.hidden = !playing;
@@ -675,7 +678,6 @@
       function menu(result) {
         race = null;
         resetTaps = 0;
-        setGoal(result?.goal || goal);
         if (result) {
           const { reason, distance, goal, time, total, clearedAt } = result;
           tag.textContent = distance + ' / ' + goal + ' m  ·  ' + time.toFixed(1) + '초  ·  별 ' + total + '개';
@@ -684,10 +686,10 @@
             clear: '결승선 도착!  ' + timeFormat.format(new Date(clearedAt)),
             fall: '낭떠러지에 떨어졌어요.\n넓은 틈은 공중에서 한 번 더 점프하세요.',
             tower: '높은 벽에 부딪혔어요.\n점프가 가장 높을 때 한 번 더 누르세요.',
-            rush: '달려오는 장애물에 부딪혔어요.\n조금 더 일찍 점프해 보세요.'
-          }[reason] || '장애물에 부딪혔어요.\n별을 따라 점프해 보세요.';
+            rush: '다가오는 벽에 부딪혔어요.\n조금 더 일찍 점프해 보세요.'
+          }[reason] || '벽에 부딪혔어요.\n별을 따라 점프해 보세요.';
         } else {
-          tag.textContent = '쵸리의';
+          tag.textContent = '다섯 친구의';
           title.innerHTML = originalTitle;
           detail.innerHTML = '화면을 눌러 점프! <strong>' + config.doubleAt + 'm부터 2단 점프</strong>\n별 ' +
             config.stars + '개를 모으면 커져서 무적 질주!';
@@ -720,7 +722,6 @@
         if (++resetTaps < RESET_TAP_COUNT) return;
         try { localStorage.removeItem(key); } catch {}
         best = 0;
-        goal = config.goal;
         menu();
       };
 
@@ -729,6 +730,7 @@
         const active = race.fever > 0;
         const double = d >= config.doubleAt;
         const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+        text(get('run-goal'), config.characters[race.leg] + '  ·  ' + (race.leg + 1) + ' / ' + config.characters.length);
         text(get('run-meters'), d + ' / ' + goal + ' m');
         get('run-progress').style.width = (race.distance / goal * 100) + '%';
         text(get('run-stars'), active ? '피버 ' + race.fever.toFixed(1) + '초' : '★ ' + race.charge + ' / ' + config.stars);
@@ -753,7 +755,7 @@
       function startRace() {
         if (mode === 'ending') return;
         if (mode !== 'paused') {
-          race = createRace(config, goal);
+          race = createRace(config);
           pending = 0;
         }
         screen('playing');
@@ -796,7 +798,7 @@
 
       try {
         const saved = JSON.parse(localStorage.getItem(key));
-        if (saved && Number.isInteger(saved.goal) && saved.goal >= config.minGoal && saved.goal <= config.maxGoal &&
+        if (saved && saved.goal === goal && (saved.reason !== 'clear' || saved.distance === goal) &&
             Number.isFinite(saved.time) && Number.isFinite(saved.best) && Number.isFinite(saved.distance)) {
           best = saved.best;
           return menu(saved);
