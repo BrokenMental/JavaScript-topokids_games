@@ -316,8 +316,10 @@
         const mark = Math.round(pos/config.legMeters)*config.legMeters;
         const at = kind === 'low' && Math.abs(pos-mark)<6 ? mark+(pos<mark ? -6 : 7) : pos;
         const gap = kind === 'gap' || kind === 'wide';
-        const width = gap ? (kind === 'wide' ? 7.6 : 4) : 1.28;
-        const height = { low: .88, box: 1.5, tower: 2.85, rush: 1.1, sky: 1.1 }[kind] || 0;
+        // 2단 점프를 막 익힌 첫 기둥만 입력 여유를 준다. 한 번의 점프로는 넘지 못한다.
+        const practice = i === intro.length && kind === 'tower';
+        const width = gap ? (kind === 'wide' ? 7.6 : 4) : practice ? .96 : 1.28;
+        const height = { low: .88, box: 1.5, tower: practice ? 2.65 : 2.85, rush: 1.1, sky: 1.1 }[kind] || 0;
         const rate = kind === 'rush' ? 1.38 : kind === 'sky' ? 1.27 : 1;
         hazards.push({ at, kind, gap, width, height, rate });
         const high = kind === 'tower' || kind === 'wide';
@@ -526,9 +528,17 @@
       const backstop = setTimeout(loadNext, 3500);
       function load(path, ready, defer = false) {
         const image = new Image();
-        const request = () => { image.src = 'images/' + path; };
-        image.onload = image.onerror = () => {
-          if (!defer && --pendingImages === 0) loadNext();
+        let retried = false;
+        const request = () => { image.src = 'images/' + path + (retried ? '&retry=1' : ''); };
+        image.onload = image.onerror = event => {
+          if (!defer && !retried && --pendingImages === 0) loadNext();
+          if (event.type === 'error') {
+            if (!retried) {
+              retried = true;
+              setTimeout(request, 300);
+            }
+            return;
+          }
           if (ready && image.naturalWidth) ready(image);
           if (!repaint) repaint = requestAnimationFrame(() => {
             repaint = 0;
@@ -542,13 +552,13 @@
         }
         return image;
       }
-      const valley = load('valley.webp?v=2');
-      const cliff = load('cliff.webp?v=2');
-      const worlds = load('worlds.webp', null, true);
-      const tiles = load('tiles.webp?v=2', null, true);
+      const valley = load('valley.webp?v=3');
+      const cliff = load('cliff.webp?v=3');
+      const worlds = load('worlds.webp?v=2', null, true);
+      const tiles = load('tiles.webp?v=3', null, true);
       const pillars = load('pillars.webp?v=3');
-      const jewels = load('jewels.webp');
-      const flock = load('flock.webp');
+      const jewels = load('jewels.webp?v=1');
+      const flock = load('flock.webp?v=1');
       // 투명 여백을 뺀 원본 좌표. 구간 순서의 별 다섯 개, 왕관별, 방패, 날개.
       const cuts = [
         [2,2,99,95], [107,2,98,95], [211,2,98,95], [315,2,99,95],

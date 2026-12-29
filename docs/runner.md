@@ -10,7 +10,11 @@
 python -m http.server 8001 --bind 127.0.0.1 --directory runner
 ```
 
-다른 위치로 옮길 때는 `runner/` 안의 `index.html`과 `images/` 전체를 함께 복사하고 그 폴더를 웹 루트로 지정한다. WebP 총 12개가 필요하다. 캐릭터 5개, 배경·지형·기둥 5개와 [별·방패·날개](../runner/images/jewels.webp), [다섯 구간의 양](../runner/images/flock.webp)이다. 파일을 직접 열면 브라우저가 그림의 픽셀 읽기를 막을 수 있다. 캐릭터 그림을 읽을 수 없으면 해당 친구의 이름을 표시한다.
+다른 위치로 옮길 때는 `runner/` 안의 `index.html`, [`_headers`](../runner/_headers)와 `images/` 전체를 함께 복사하고 그 폴더를 웹 루트로 지정한다. WebP 총 12개가 필요하다. 캐릭터 5개, 배경·지형·기둥 5개와 [별·방패·날개](../runner/images/jewels.webp), [다섯 구간의 양](../runner/images/flock.webp)이다. 파일을 직접 열면 브라우저가 그림의 픽셀 읽기를 막을 수 있다. 캐릭터 그림을 읽을 수 없으면 해당 친구의 이름을 표시한다.
+
+HTML과 WebP의 합계 목표는 800,000바이트 미만이다. 이미지 요청이 실패하면 300ms 뒤 한 번 더 시도한다. [Cloudflare Pages의 정적 파일 헤더 설정](https://developers.cloudflare.com/pages/configuration/headers/)으로 이미지에만 7일 캐시를 지정했다. 같은 파일명으로 그림을 교체하면 `index.html`의 해당 `?v=` 값을 올린다. 위 Python 서버는 `_headers`를 적용하지 않는다.
+
+69m에서 처음 만나는 높은 기둥은 2단 점프를 익히도록 폭 0.96m, 높이 2.65m로 설정했다. 이후 높은 기둥은 폭 1.28m, 높이 2.85m다. 모두 한 번의 점프로 넘을 수 없다.
 
 ## 조작과 기록
 

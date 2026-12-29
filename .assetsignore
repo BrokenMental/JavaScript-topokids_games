@@ -1,9 +1,10 @@
 /*
 !/index.html
+!/_headers
 !/images/
 /images/*
 !/images/game-qr.png
-!/images/logo.png
+!/images/logo.webp
 !/images/topokids-v1.webp
 !/images/*/
 /images/*/*

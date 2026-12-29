@@ -10,11 +10,12 @@ const origin = 'http://' + host + ':' + port;
 async function asset(url) {
   const path = decodeURIComponent(new URL(url).pathname);
   const html = path === '/' || path === '/index.html';
-  if (!html && !/^\/images\/(?:game-qr\.png|logo\.png|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path))
+  if (!html && !/^\/images\/(?:game-qr\.png|logo\.webp|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path))
     return new Response(null, { status: 404 });
   const type = html ? 'text/html; charset=utf-8' : path.endsWith('.png') ? 'image/png' : 'image/webp';
   const file = new URL(html ? '../index.html' : '..' + path, import.meta.url);
-  return new Response(await readFile(file), { headers: { 'Content-Type': type, 'Cache-Control': 'no-store' } });
+  return new Response(await readFile(file), { headers: { 'Content-Type': type,
+    'Cache-Control': html ? 'no-store' : 'public, max-age=604800' } });
 }
 
 export function createLocalServer() {

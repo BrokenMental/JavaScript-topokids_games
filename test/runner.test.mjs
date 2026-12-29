@@ -19,7 +19,7 @@ function advance(race, frames) {
   for (let i = 0; i < frames; i++) race.step(dt);
 }
 
-test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 100만 바이트 미만이다', () => {
+test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 800KB 미만이다', () => {
   const paths = new Set(config.characters.map(name => name + '/character.webp'));
   for (const [,path] of html.matchAll(/load\(['"]([^'"]+?\.webp)/g)) paths.add(path);
   assert.ok(paths.has('jewels.webp') && paths.has('flock.webp'));
@@ -29,34 +29,44 @@ test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 1
     assert.equal(file.toString('ascii', 8, 12), 'WEBP', path);
     bytes += file.length;
   }
-  assert.ok(bytes < 1_000_000, bytes + ' bytes');
+  assert.ok(bytes < 800_000, bytes + ' bytes');
 });
 
 test('첫 구간 이미지가 끝나거나 지연되면 후반 두 장을 한 번씩 요청한다', () => {
   const scene = html.slice(html.indexOf('function runnerScene('), html.indexOf('function openRunner('));
   for (const delayed of [false, true]) {
     const requests = [];
-    let timer;
+    let timer, retry;
     const run = runInNewContext(scene + ';runnerScene', {
       GAME_CONFIG: { runner: config },
       Image: class { set src(url) { requests.push({ url, image: this }); } },
       ResizeObserver: class { observe() {} },
       get: () => ({}), matchMedia: () => ({}), requestAnimationFrame: () => 1,
-      setTimeout: callback => { timer = callback; }, clearTimeout: () => { timer = null; }
+      setTimeout: (callback, ms) => {
+        if (ms === 300) retry = callback;
+        else timer = callback;
+      }, clearTimeout: () => { timer = null; }
     });
     run({ getContext: () => ({}) }, () => {});
     assert.equal(requests.length, 10);
     const initial = requests.slice();
     assert.ok(initial.every(({ url }) => !/(worlds|tiles)\.webp/.test(url)));
-    for (const { image } of initial.slice(1)) image.onload();
+    for (const { image } of initial.slice(1)) image.onload({ type: 'load' });
     assert.equal(requests.length, 10);
     if (delayed) {
       timer();
       assert.equal(requests.length, 12);
     }
-    initial[0].image.onerror();
+    initial[0].image.onerror({ type: 'error' });
     assert.equal(timer, null);
     assert.deepEqual(requests.slice(10).map(r => r.url.split('?')[0]).sort(), ['images/tiles.webp', 'images/worlds.webp']);
+    assert.ok(requests.every(r => /\?v=\d+$/.test(r.url)));
+    retry();
+    retry = null;
+    assert.equal(requests[12].url, initial[0].url + '&retry=1');
+    initial[0].image.onerror({ type: 'error' });
+    assert.equal(retry, null);
+    assert.equal(requests.length, 13);
   }
 });
 
@@ -279,6 +289,24 @@ test('높은 벽은 1단 점프만으로 넘을 수 없다', () => {
   race.jump();
   advance(race, 90);
   assert.equal(race.reason, 'tower');
+});
+
+test('첫 2단 점프의 입력 여유는 69m 연습 기둥에만 적용된다', () => {
+  const towers = createRace(config).hazards.filter(h => h.kind === 'tower');
+  assert.equal(towers[0].at, 69);
+  assert.ok(towers.slice(1).every(h => h.width === 1.28 && h.height === 2.85));
+  // 중심 약 0.65초 전에 뛰고, 두 번째 입력을 26~60틱 뒤에 준다.
+  for (let delay = 26; delay <= 60; delay++) {
+    const race = createRace(config);
+    race.distance = 57;
+    while (69 - race.distance > (config.speed + race.distance * config.acceleration) * .65) race.step(dt);
+    race.jump();
+    advance(race, delay);
+    race.jump();
+    advance(race, 90);
+    assert.equal(race.reason, '', delay + '틱');
+    assert.ok(race.distance > 70);
+  }
 });
 
 test('열 번째 별로 가속하고 벽과 낭떠러지를 통과한 뒤 안전하게 돌아온다', () => {

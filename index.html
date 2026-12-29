@@ -1065,7 +1065,7 @@
 <body>
   <form id="admin-login" method="post" hidden>
     <div>
-      <img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp" width="104" height="74" alt="토포키즈">
+        <img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp?v=2" width="104" height="74" alt="토포키즈">
       <h1 id="login-title">부스 관리자 로그인</h1>
       <div id="login-fields">
         <label for="setup-key" hidden>최초 설정 키</label>
@@ -1081,7 +1081,7 @@
   </form>
   <div id="admin" hidden>
     <header class="bar">
-      <div class="brand"><img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp" width="68" height="48" alt="토포키즈"><h1>부스 관리</h1></div>
+      <div class="brand"><img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp?v=2" width="68" height="48" alt="토포키즈"><h1>부스 관리</h1></div>
       <div class="bar-tools"><div class="bar-tools refresh-tools"><span id="checked-at" role="status"></span>
         <label id="refresh-setting">자동 갱신
           <select id="refresh-seconds">
@@ -1199,7 +1199,7 @@
   <main>
     <section id="intro" aria-labelledby="intro-title">
       <div>
-        <img id="intro-logo" src="images/topokids-v1.webp" width="900" height="636" alt="토포키즈">
+        <img id="intro-logo" src="images/topokids-v1.webp?v=2" width="900" height="636" alt="토포키즈">
         <h1 id="intro-title">캐릭터 찾기!</h1>
       </div>
       <button type="button" class="action key" id="start">
@@ -1420,9 +1420,18 @@
     });
     const get = (id) => document.getElementById(id);
     const qrDialog = get('qr-dialog');
+    // HTML에 먼저 등장한 로고는 스크립트 실행 전에 이미 실패했을 수 있다.
+    for (const img of document.images) {
+      const retry = () => {
+        img.onerror = null;
+        setTimeout(() => { img.src += '&retry=1'; }, 300);
+      };
+      img.onerror = retry;
+      if (img.hasAttribute('src') && img.complete && !img.naturalWidth) retry();
+    }
     function loadResultLogo() {
       const logo = get('result-logo');
-      if (!logo.hasAttribute('src')) logo.src = 'images/logo.png';
+      if (!logo.hasAttribute('src')) logo.src = 'images/logo.webp?v=1';
     }
     get('qr-open').addEventListener('click', () => qrDialog.showModal());
     get('qr-close').addEventListener('click', () => qrDialog.close());
@@ -1847,18 +1856,29 @@
     };
 
     async function loadCharacter([name, centers], retry = false) {
-      const image = new Image();
-      image.alt = '캐릭터';
-      image.src = `images/${encodeURIComponent(name)}/character.webp?v=2` + (retry ? '&retry=' + Date.now() : '');
-      const timeout = setTimeout(() => image.removeAttribute('src'), 6000);
-      try {
-        await image.decode();
-        return { character: { name, centers, image }, sample: pixels(image) };
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timeout);
+      const url = `images/${encodeURIComponent(name)}/character.webp?v=2`;
+      // 첫 준비의 대기 예산 6초를 나눠 쓰고, 사용자가 다시 누르면 6초를 온전히 쓴다.
+      const limits = retry ? [6000] : [3300, 2400];
+      for (const [attempt, limit] of limits.entries()) {
+        if (attempt) await new Promise(resolve => setTimeout(resolve, 300));
+        const image = new Image();
+        image.alt = '캐릭터';
+        image.src = url + (retry || attempt ? '&retry=' + Date.now() : '');
+        const timeout = setTimeout(() => image.removeAttribute('src'), limit);
+        try {
+          await image.decode();
+        } catch {
+          continue;
+        } finally {
+          clearTimeout(timeout);
+        }
+        try {
+          return { character: { name, centers, image }, sample: pixels(image) };
+        } catch {
+          return null;
+        }
       }
+      return null;
     }
 
     async function prepareArtwork(retry = false) {
@@ -3447,7 +3467,7 @@
         postData('/api/visit', {});
       }
       if (!intro.hidden) {
-        get('game-qr').src = 'images/game-qr.png';
+        get('game-qr').src = 'images/game-qr.png?v=1';
         prepareArtwork();
       }
     }
