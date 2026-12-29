@@ -220,7 +220,7 @@
       <p id="relay-rule"></p>
       <p><strong>화면 터치</strong>나 스페이스바로 벽과 낭떠러지, 달려오는 양을 넘으세요. <strong>날개 달린 양</strong>은 점프하지 말고 아래로 지나가세요.</p>
       <p><strong id="double-rule"></strong>부터는 높이 뛰었을 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
-      <p>낭떠러지에 빠져도 캐릭터가 화면 밖으로 완전히 사라지기 전에 한 번 더 누르면 <strong>구출 점프!</strong> 틈마다 한 번씩 쓸 수 있어요.</p>
+      <p>낭떠러지에 빠지면 바로 한 번 더 눌러 <strong>구출 점프!</strong> 누른 곳에서 평소만큼만 뛰니 너무 늦으면 발판에 닿지 않아요. 틈마다 한 번씩 쓸 수 있어요.</p>
       <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 커진 채로 장애물을 통과하고, 점프하면 착지할 때 땅이 살짝 흔들려요.</p>
       <p><strong>왕관 쓴 황금별</strong>은 별 3개예요. <strong>파란 방패</strong>를 먹으면 충돌이나 추락을 한 번 막아 줘요. 보호막은 하나만 가질 수 있어요.</p>
       <form method="dialog"><button class="action key"><span>확인</span></button></form>
@@ -290,6 +290,12 @@
       };
       // 착지 직전의 입력과 절벽 끝을 살짝 지난 입력도 받는다.
       let buffer = 0, grace = 0, giantJump = false, pit = null;
+      function launch(speed) {
+        race.grounded = false;
+        giantJump = race.fever > 0;
+        race.vy = speed;
+        buffer = grace = 0;
+      }
       function jump() {
         if (race.reason) return;
         if (race.rescue || race.grounded || grace > 0 || (race.distance >= config.doubleAt && race.used === 1)) {
@@ -300,11 +306,7 @@
           } else {
             race.used = race.grounded || grace > 0 ? 1 : 2;
           }
-          race.grounded = false;
-          giantJump = race.fever > 0;
-          // 구출과 방패 반동은 현재 깊이에서 출발해 지면 높이에서 일반 점프의 속력을 낸다.
-          race.vy = Math.sqrt(JUMP_SPEED**2 + 2*GRAVITY*Math.max(0, -race.y));
-          buffer = grace = 0;
+          launch(JUMP_SPEED);
         } else {
           buffer = .1;
         }
@@ -399,9 +401,9 @@
             race.reason = 'fall';
             return;
           }
-          // 실제로 떨어질 때만 소모하고 반대쪽 발판까지 튕겨 올린다.
-          race.grounded = true;
-          jump();
+          // 화면 밖에서 작동하는 방패만 지면까지 올라오는 힘을 더한다.
+          race.used = 1;
+          launch(Math.sqrt(JUMP_SPEED**2 - 2*GRAVITY*race.y));
         } else if (race.rescue && buffer > 0) {
           // 빠른 착지 직전의 입력은 발판과 마찬가지로 틈에서도 받는다.
           jump();
@@ -1191,7 +1193,7 @@
           title.textContent = reason === 'clear' ? '달리기 통과!' : '아쉬워요!';
           detail.textContent = {
             clear: '결승선 도착!  ' + timeFormat.format(new Date(clearedAt)),
-            fall: '낭떠러지에 떨어졌어요.\n화면 아래로 사라지기 전에 한 번 더 누르면 구출 점프!',
+            fall: '낭떠러지에 떨어졌어요.\n빠지기 시작할 때 바로 한 번 더 눌러 보세요!',
             tower: '높은 벽에 부딪혔어요.\n점프가 가장 높을 때 한 번 더 누르세요.',
             rush: '달려오는 양에 부딪혔어요.\n조금 더 일찍 점프해 보세요.',
             sky: '날아오는 양에 부딪혔어요.\n낮은 별을 따라 아래로 지나가세요.'
