@@ -5,13 +5,42 @@ import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../runner/index.html', import.meta.url), 'utf8');
 const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
-const createRace = runInNewContext(engine + '; createRace');
+const { createRace, feverLook, runningTip } = runInNewContext(engine + '; ({createRace, feverLook, runningTip})');
 const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')');
 const dt = 1 / 120;
 
 function advance(race, frames) {
   for (let i = 0; i < frames; i++) race.step(dt);
 }
+
+test('100m부터 피버를 포함한 달리기 도움말이 멈춘다', () => {
+  const tip = (d, fever = false) => runningTip(d, fever, config.doubleAt);
+  for (const d of [0, 28, 43, 60, 82]) assert.ok(tip(d));
+  assert.match(tip(99, true), /피버/);
+  for (const d of [100, 200, 999]) {
+    assert.equal(tip(d), '');
+    assert.equal(tip(d, true), '');
+  }
+});
+
+test('피버 마지막 1초에 크기가 줄면서 두 번 깜빡이고 동작 줄이기에서는 밝기가 유지된다', () => {
+  const giant = feverLook(config.feverSeconds);
+  assert.equal(giant.size, 5.3);
+  assert.equal(feverLook(1).size, giant.size);
+  let prev = giant.size;
+  for (let i = 119; i >= 0; i--) {
+    const look = feverLook(i*dt);
+    const reduced = feverLook(i*dt, true);
+    assert.ok(look.size < prev && look.size >= 2.08);
+    assert.equal(reduced.size, look.size);
+    assert.equal(reduced.alpha, 1);
+    prev = look.size;
+  }
+  assert.equal(prev, 2.08);
+  assert.equal(feverLook(0).glow, 0);
+  for (const t of [1, .5, 0]) assert.equal(feverLook(t).alpha, 1);
+  for (const t of [.75, .25]) assert.ok(Math.abs(feverLook(t).alpha - .45) < .001);
+});
 
 test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', () => {
   for (const [start, reason] of [[0, 'low'], [44, 'fall'], [28, 'rush']]) {

@@ -141,7 +141,7 @@
     }
     #run-detail strong { color: #fff098; }
     #run-controls {
-      position: absolute; inset: 75% 0 0; display: flex; flex-direction: column;
+      position: absolute; inset: 77% 0 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: clamp(8px, 1.7dvh, 16px);
       padding-bottom: env(safe-area-inset-bottom);
     }
@@ -179,7 +179,6 @@
       #run-tag { font-size: 12px; }
       #run-title { font-size: 8.5dvh; }
       #run-detail { font-size: 12px; }
-      #run-controls { top: 77%; }
     }
   </style>
 </head>
@@ -215,6 +214,25 @@
     </dialog>
   </main>
   <script id="runner-engine">
+    // 마지막 1초 동안 발 위치는 그대로 두고 크기와 투명도만 바꾼다.
+    function feverLook(seconds, reduceMotion) {
+      const t = Math.min(1, seconds);
+      const growth = t*t*(3-2*t);
+      const blink = reduceMotion ? 0 : Math.sin(2*Math.PI*t)**2;
+      return { size: 2.08*(1-growth) + 5.3*growth, alpha: 1-.55*blink, glow: growth };
+    }
+
+    function runningTip(distance, fever, doubleAt) {
+      if (distance >= 100) return '';
+      if (fever) return '★ 피버 타임! 무적 질주 ★';
+      if (distance < 15) return '터치 또는 스페이스바로 점프!';
+      if (distance >= 22 && distance <= 33) return '달려오는 양은 점프로 넘어요!';
+      if (distance >= 38 && distance <= 49) return '낭떠러지 앞에서 점프!';
+      if (distance >= doubleAt && distance < doubleAt + 22) return '2단 점프! 공중에서 한 번 더';
+      if (distance >= 75 && distance <= 87) return '날아오는 양은 아래로 지나가요!';
+      return '';
+    }
+
     // 비행 높이를 판정과 그림에서 공유한다. 지상 주자는 날개 아래를 통과한다.
     function obstacleBottom(hazard, distance) {
       if (hazard.kind !== 'sky') return 0;
@@ -348,11 +366,16 @@
     const get = (id) => document.getElementById(id);
     // 구간별 풍경과 지형은 각각 한 장에 왼쪽 위부터 2×2로 담았다. 첫 구간은 별도 그림을 쓴다.
     const stages = [
-      { name: '호수 마을', accent: '#ffd06a', mist: '#2a2052', pillar: [30, 3, 95, 211] },
-      { name: '반딧불 숲', accent: '#5be7b5', mist: '#103841', pillar: [163, 10, 91, 204] },
-      { name: '벚꽃 섬', accent: '#ff9abd', mist: '#632d5a', pillar: [290, 10, 91, 204] },
-      { name: '오로라 설원', accent: '#79d9ff', mist: '#152e6d', pillar: [416, 9, 94, 205] },
-      { name: '별빛 궁전', accent: '#c8a3ff', mist: '#402766', pillar: [546, 10, 95, 204] }
+      { name: '호수 마을', accent: '#ffd06a', mist: '#2a2052', pillar: [30, 3, 95, 211],
+        sheep: { wool: '#ffdfba', scarf: '#ef5248', hat: 'sailor' } },
+      { name: '반딧불 숲', accent: '#5be7b5', mist: '#103841', pillar: [163, 10, 91, 204],
+        sheep: { wool: '#65db86', scarf: '#ffb52e', hat: 'sprout' } },
+      { name: '벚꽃 섬', accent: '#ff9abd', mist: '#632d5a', pillar: [290, 10, 91, 204],
+        sheep: { wool: '#ff81ab', scarf: '#ce2179', hat: 'flower' } },
+      { name: '오로라 설원', accent: '#79d9ff', mist: '#152e6d', pillar: [416, 9, 94, 205],
+        sheep: { wool: '#73c8ff', scarf: '#e8384f', hat: 'winter' } },
+      { name: '별빛 궁전', accent: '#c8a3ff', mist: '#402766', pillar: [546, 10, 95, 204],
+        sheep: { wool: '#b18aff', scarf: '#8841de', hat: 'crown' } }
     ];
 
     function runnerScene(canvas, redraw) {
@@ -446,7 +469,7 @@
         canvas.height = h * ratio;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         unit = Math.min(w / 16.5, h / 17.5);
-        floor = h * (h <= 530 ? .73 : .70);
+        floor = h * .76;
         redraw();
       }
       new ResizeObserver(resize).observe(canvas);
@@ -580,13 +603,49 @@
         ctx.drawImage(pillars, sx, sy, sw, crop, x-width/2, floor-height, width, height+1);
       }
 
-      function sheep(x, y, width, height, flying, time, accent) {
+      // 지상과 공중의 양은 같은 옷을 입고, 비행 여부는 날개로 구분한다.
+      function sheepHat(hat, outline) {
+        ctx.save();
+        ctx.translate(-29,-77);
+        ctx.rotate(-.16);
+        if (hat === 'sailor') {
+          oval(0,-6,22,12,'#fffdf1',outline,4);
+          box(-19,-5,38,11,4,'#3786ed',outline,4);
+          oval(0,0,5,5,'#ffc942');
+        } else if (hat === 'sprout') {
+          for (const side of [-1,1]) {
+            ctx.save();
+            ctx.scale(side,1);
+            ctx.rotate(-.65);
+            oval(15,-3,17,10,side > 0 ? '#46d56b' : '#b1f54d',outline,4);
+            ctx.restore();
+          }
+        } else if (hat === 'flower') {
+          for (let i=0; i<5; i++) {
+            oval(0,-13,10,12,'#ff599c',outline,3);
+            ctx.rotate(Math.PI*2/5);
+          }
+          oval(0,0,10,10,'#ffec73','#ac3364',3);
+        } else if (hat === 'winter') {
+          oval(0,-5,22,18,'#ff485c',outline,4);
+          oval(3,-24,9,9,'white',outline,4);
+          box(-25,-6,50,14,7,'#fffdf1',outline,4);
+        } else if (hat === 'crown') {
+          polygon([-18,6,-23,-20,-9,-11,0,-29,10,-11,23,-20,18,6],
+            gradient(-24,6,'#fff890','#ffac18'),outline,4);
+          polygon([0,-11,6,-4,0,3,-6,-4],'#ff3763');
+        }
+        ctx.restore();
+      }
+
+      function sheep(x, y, width, height, flying, time, leg) {
         ctx.save();
         ctx.translate(x,y);
         ctx.scale(width/100,height/86);
         const outline = '#30203e';
         const beat = Math.sin(time * (flying ? 17 : 25));
-        const wool = gradient(-82,-8,'#fffef4','#ffdfba');
+        const coat = stages[leg].sheep;
+        const wool = gradient(-94,-19,'#fffef4',coat.wool);
         // 발굽은 지면에 번갈아 닿고 날아갈 때는 뒤로 접힌다.
         for (const side of [-1,1]) {
           ctx.save();
@@ -620,7 +679,7 @@
           paint(gradient(-40,0,'white','#8ee9ff'),outline,4);
           ctx.restore();
         }
-        box(-35,-35,36,10,5,accent,outline,3);
+        box(-35,-35,36,10,5,coat.scarf,outline,3);
         oval(-21,-23,6,6,'#ffce49',outline,3);
         oval(-28,-51,23,22,'#473452',outline,4);
         oval(-7,-59,10,8,'#eda69c',outline,4);
@@ -630,6 +689,7 @@
         oval(-38,-53,4,6,'white');
         oval(-22,-53,4,6,'white');
         oval(-30,-43,4,3,'#ffa197');
+        sheepHat(coat.hat, outline);
         ctx.restore();
       }
 
@@ -647,10 +707,12 @@
         ctx.restore();
       }
 
-      function character(index, x, y, size, time = 0, airborne = false, fever = false) {
+      function character(index, x, y, size, time = 0, airborne = false, glow = 0) {
         ctx.save();
         ctx.translate(x, y);
-        if (fever) {
+        if (glow) {
+          ctx.save();
+          ctx.globalAlpha *= glow;
           const aura = ctx.createRadialGradient(0, -size*.5, size*.23, 0, -size*.5, size*.72);
           aura.addColorStop(0, '#ffde71ad');
           aura.addColorStop(1, '#ffca3500');
@@ -659,6 +721,7 @@
             const angle = time*3 + i*Math.PI/3;
             star(size*.57*Math.cos(angle), size*(.53*Math.sin(angle)-.5), size*.065);
           }
+          ctx.restore();
         }
         // 발을 기준으로 원본 전체만 움직인다. 좌우 흔들림은 충돌 위치에 영향을 주지 않는다.
         if (!airborne) {
@@ -682,7 +745,6 @@
         if (!w) return;
         const t = race?.time || 0;
         const d = race?.distance || 0;
-        const fever = race?.fever > 0;
         const leg = race?.leg || 0;
         landscape(d, leg);
         if (!race) {
@@ -730,7 +792,7 @@
           if (hazard.gap || ox < -2*unit || ox > w + unit) continue;
           if (hazard.kind === 'rush' || hazard.kind === 'sky') {
             const y = floor-obstacleBottom(hazard,d)*unit;
-            sheep(ox, y, hazard.width*unit, hazard.height*unit, hazard.kind === 'sky', t, stages[leg].accent);
+            sheep(ox, y, hazard.width*unit, hazard.height*unit, hazard.kind === 'sky', t, leg);
           } else {
             pillar(ox, hazard.width*unit, hazard.height*unit, leg);
           }
@@ -741,7 +803,8 @@
           const age = s.taken ? (t - s.taken) * 4 : 0;
           if (age < 1) star(sx, floor - (s.y+age)*unit, unit*.51*(1-age), Math.sin(t*5+s.at)*.2);
         }
-        const size = unit * (fever ? 5.3 : 2.08);
+        const look = feverLook(race.fever, reduceMotion.matches);
+        const size = unit * look.size;
         if (race.used === 2 && race.vy > 4) {
           const trail = (12.8 - race.vy) / 8.8;
           for (const side of [-1, 1]) {
@@ -750,7 +813,8 @@
         }
         if (race.y >= 0) oval(x, floor, size*.5, unit*.14, '#173d4842');
         if (race.impact && !reduceMotion.matches) landing(x, race.impact);
-        character(race.leg, x, floor-race.y*unit, size, t, !race.grounded, fever);
+        ctx.globalAlpha = look.alpha;
+        character(race.leg, x, floor-race.y*unit, size, t, !race.grounded, look.glow);
         ctx.restore();
       };
     }
@@ -859,11 +923,7 @@
         get('run-progress').style.width = (race.distance / goal * 100) + '%';
         text(get('run-stars'), active ? '피버 ' + race.fever.toFixed(1) + '초' : '★ ' + race.charge + ' / ' + config.stars);
         get('run-energy').style.width = (active ? race.fever / config.feverSeconds : race.charge / config.stars)*100 + '%';
-        text(tip, active ? '★ 피버 타임! 무적 질주 ★' :
-          d < 15 ? '터치 또는 스페이스바로 점프!' :
-          d >= 22 && d <= 33 ? '달려오는 양은 점프로 넘어요!' :
-          d >= 75 && d <= 87 ? '날아오는 양은 아래로 지나가요!' :
-          double && d < config.doubleAt + 22 ? '2단 점프! 공중에서 한 번 더' : '');
+        text(tip, runningTip(d, active, config.doubleAt));
         text(label, (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
       }
       function tick(now) {
