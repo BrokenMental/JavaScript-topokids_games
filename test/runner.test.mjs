@@ -554,27 +554,26 @@ test('피버 2단 점프는 공중에서 끝나도 착지 때 한 번만 흔들�
 });
 
 // 장애물 중심에 도달하기 약 0.4초 전 점프. 높은 벽과 넓은 틈에서는 먼저 뛰고 정점 부근에서 다시 뛴다.
-function runCourse(settings, offset, route, delay) {
-  const race = createRace(settings, portrait, route);
-  let next = 0, second;
-  for (let frame = 0; frame < 15000 && !race.reason; frame++) {
-    const hazard = race.hazards[next];
+function runCourse(settings, offset, route, delay, target=2200) {
+  let seed = route+661;
+  const random = () => ((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const race = start(settings,portrait,route,random);
+  let last = 0, second;
+  for (let frame = 0; frame < target*16 && !race.reason && race.distance<target; frame++) {
+    const hazard = race.hazards.find(h=>h.at>last && !h.safe && h.kind!=='sky' && h.at+h.width/2>=race.distance);
     if (!race.fever && hazard) {
-      const speed = race.speed;
       const double = ['tower', 'wide'].includes(hazard.kind);
-      // 피버로 이미 지나친 틈은 건너뛰고, 중간에 피버가 끝난 틈에는 점프로 대응한다.
-      if (hazard.at + hazard.width/2 < race.distance || hazard.safe || hazard.kind === 'sky') next++;
-      else if (hazard.at - race.distance <= speed * ((double ? .67 : .40) + offset)) {
+      if (hazard.at-race.distance <= race.speed*((double ? .67 : .40)+offset)) {
         race.jump();
         if (double && hazard.at > race.distance) second = frame + delay;
-        next++;
+        last = hazard.at;
       }
     }
     if (frame === second) race.jump();
     race.step(dt);
   }
-  assert.equal(race.reason, 'clear', `코스 ${route} 입력 ${offset}s·${delay}틱 실패 지점 ${race.distance}`);
-  assert.equal(race.distance, 1000);
+  assert.equal(race.reason, '', `코스 ${route} 입력 ${offset}s·${delay}틱 실패 지점 ${race.distance}`);
+  assert.ok(race.distance>=target);
   return race;
 }
 
@@ -601,12 +600,69 @@ test('피버 마지막 1초에 끝나는 위치가 틈 안이거나 바로 앞�
   }
 });
 
-test('네 교대선에서 다음 주자가 기다렸다가 나란히 달리고 이전 주자가 뒤로 빠진다', () => {
+test('피버가 장애물 직전이나 중앙에서 끝나도 미리 입력하면 피할 수 있다', () => {
+  const settings = {...config, stars: Infinity, shieldMeters: []};
+  for (let route=0; route<3; route++) {
+    const make = () => start(settings,portrait,route,()=>route/3);
+    const sample = make();
+    const targets = sample.hazards.slice();
+    sample.distance=900;
+    sample.fever=20;
+    while (sample.distance<1220 && !sample.reason) sample.step(dt);
+    targets.push(...sample.hazards.filter(h=>h.at>=1000 && h.at<1400));
+    for (const h of targets) {
+      if (h.at<69) continue;
+      for (const delta of [0,.15,.35,.55]) {
+        const r = make();
+        r.distance=h.at;
+        const high = h.kind==='wide' || h.kind==='tower';
+        // 목표 지점까지의 남은 시간을 피버 이동과 일반 이동으로 나눈다.
+        r.fever=.75;
+        r.distance-=r.speed*(r.fever*config.boost+delta);
+        const jump=Math.round((r.fever+delta-(high ? .67 : .40))/dt);
+        for (let i=0; i<260 && !r.reason && r.distance<h.at+h.width/2+.5; i++) {
+          if (h.kind!=='sky' && (i===jump || high && i===jump+43)) r.jump();
+          r.step(dt);
+        }
+        assert.ok(r.hazards.some(o=>o.at===h.at && o.kind===h.kind));
+        assert.ok(!r.reason && !r.fever && r.y>=0 && r.distance>h.at+h.width/2,
+          `배치 ${route}, ${h.at}m, 종료 여유 ${delta}초`);
+      }
+    }
+  }
+});
+
+test('보너스 별의 점수와 콤보는 따로 세고, 놓친 별이 있으면 콤보를 새로 시작한다', () => {
+  const cues=[];
+  const r=start(config,portrait,0,Math.random,name=>cues.push(name));
+  r.stars.splice(0,r.stars.length,...[1,3,5,7,9].map(at=>({at,y:at===5 ? 5 : 1,gold:at===3})));
+  advance(r,60);
+  assert.equal(r.total,4);
+  assert.equal(r.combo,2);
+  advance(r,40);
+  assert.equal(r.combo,1);
+  advance(r,40);
+  assert.equal(r.maxCombo,2);
+  assert.equal(cues.filter(c=>c==='star').length,4);
+});
+
+test('좁은 간격으로 벽을 비켜 갈 때만 Perfect를 한 번 판정한다',()=>{
+  for (const close of [true,false]) {
+    const cues=[];
+    const r=start(config,portrait,0,Math.random,name=>cues.push(name));
+    r.distance=close ? 15.22 : 13.5;
+    r.jump();
+    advance(r,110);
+    assert.ok(!r.reason);
+    assert.equal(cues.filter(c=>c==='perfect').length,close?1:0);
+  }
+});
+
+test('1,000m 이후에도 교대선에서 다음 주자가 기다렸다가 나란히 달리고 이전 주자가 뒤로 빠진다', () => {
   const race = createRace(config);
   for (const glow of [0, .5, 1]) {
     assert.equal(relayFrame(0, config, glow), undefined);
-    assert.equal(relayFrame(1000, config, glow), undefined);
-    for (const mark of [200, 400, 600, 800]) {
+    for (const mark of [200,400,600,800,1000,1200,10000]) {
       assert.ok(race.hazards.every(h => Math.abs(h.at-mark) >= 6));
       const at = d => relayFrame(mark+d,config,glow);
       assert.equal(at(-10).front, 10);
@@ -626,37 +682,51 @@ test('네 교대선에서 다음 주자가 기다렸다가 나란히 달리고 �
   }
 });
 
-test('매 200m 경계에서 캐릭터를 교체하고 결승선에서는 마지막 친구를 유지한다', () => {
-  const race = createRace(config);
-  const order = ['쵸리', '꾸리', '방울이', '그리미', '두루뭉'];
-  for (let i = 0; i < order.length; i++) {
-    race.distance = i*200;
-    assert.equal(config.characters[race.leg], order[i]);
-    race.distance += 199.99;
-    assert.equal(config.characters[race.leg], order[i]);
-    assert.equal(race.reason, '');
-    race.fever = 1;
-    race.step(dt);
-    assert.equal(config.characters[race.leg], order[Math.min(i+1, 4)]);
-    assert.equal(race.reason, i === 4 ? 'clear' : '');
-    assert.ok(race.fever > 0);
+test('200m마다 대기 중인 친구에게 교대하고 같은 주자가 연속 등장하지 않는다', () => {
+  const possible = new Set();
+  for (const value of [0,.26,.51,.76]) {
+    const race = start(config,portrait,0,()=>value);
+    possible.add(race.next);
+    for(let i=1;i<=50;i++){
+      const old = race.leg, next = race.next;
+      assert.notEqual(old,next);
+      race.distance=i*200-.01;
+      race.fever=1;
+      race.step(dt);
+      assert.equal(race.previous,old);
+      assert.equal(race.leg,next);
+      assert.equal(race.section,i);
+      assert.ok(race.fever>0 && !race.reason);
+    }
   }
-  assert.equal(race.distance, 1000);
+  assert.deepEqual([...possible],[1,2,3,4]);
 });
 
-test('거리 기준은 1,000m로 고정하고 교체 중에도 점프를 유지한다', () => {
-  const race = createRace(config);
-  assert.equal(race.goal, 1000);
-  race.distance = 199.99;
+test('1,000m를 지나도 점프와 보호막, 별과 기록이 이어진다', () => {
+  const race=createRace(config);
+  race.distance=999.99;
+  race.shield=true;
+  race.charge=6;
   race.jump();
   race.step(dt);
-  assert.equal(race.leg, 1);
-  assert.equal(race.used, 1);
-  assert.ok(race.y > 0 && race.vy > 0);
-  race.distance = 999.99;
-  race.step(dt);
-  assert.equal(race.reason, 'clear');
-  assert.equal(race.leg, 4);
+  assert.ok(race.distance>1000 && race.y>0 && race.used===1 && race.shield);
+  assert.equal(race.charge,6);
+  assert.equal(race.reason,'');
+  assert.ok(race.hazards.some(h=>h.at>1000));
+});
+
+test('10km까지 50번 교대하는 동안 지난 구간의 객체가 남지 않는다',()=>{
+  const r=createRace({...config,stars:Infinity});
+  r.fever=1000;
+  while(r.distance<10000 && !r.reason) {
+    r.step(dt);
+    if(r.distance>900){
+      assert.ok(r.hazards.length<=24 && r.stars.length<=24 && r.shields.length<=2);
+      assert.ok(r.hazards[0].at>=r.distance-261);
+    }
+  }
+  assert.equal(r.section,50);
+  assert.equal(r.reason,'');
 });
 
 test('구간마다 속도가 계속 오르고 후반 지상 양과 공중 양의 간격이 좁아진다', () => {
@@ -718,13 +788,13 @@ test('지상 충돌은 추락 위치로 저장되지 않고 착지 효과는 착
 });
 
 for (const route of [0,1,2]) {
-  test(`코스 ${route+1}에서 첫 점프와 두 번째 입력을 달리해도 피버 유무와 관계없이 완주한다`, () => {
+  test(`코스 ${route+1}에서 첫 점프와 두 번째 입력을 달리해도 피버 유무와 관계없이 2,200m를 넘는다`, () => {
     for (const offset of [-.10,-.05,0,.05,.10]) {
       for (const delay of [38,43,48]) {
         const boosted = runCourse(config,offset,route,delay);
         const normal = runCourse({ ...config, stars: Infinity, shieldMeters: [] },offset,route,delay);
         assert.ok(boosted.time < normal.time);
-        assert.ok(boosted.shield && !boosted.shields[1].taken);
+        assert.ok(boosted.fevers>=1 && normal.fevers===0);
       }
     }
   });
