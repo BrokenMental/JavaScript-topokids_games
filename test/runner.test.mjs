@@ -69,6 +69,63 @@ test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', (
   }
 });
 
+test('각 낭떠러지에서 구출 기회가 열릴 때와 끝나기 직전 모두 직접 뛰어 건널 수 있다', () => {
+  for (const gap of createRace(config).hazards.filter(h => h.gap)) {
+    for (const depth of [0, config.rescueDepth - .05]) {
+      const race = createRace(config);
+      race.distance = gap.at - gap.width/2 - 1;
+      for (let i=0; i<120 && (!race.rescue || race.y > -depth); i++) race.step(dt);
+      assert.equal(race.rescue?.at, gap.at);
+      const y = race.y;
+      assert.ok(y < 0 && y >= -config.rescueDepth);
+      race.jump();
+      assert.equal(race.y, y);
+      assert.ok(race.vy > 0);
+      assert.equal(race.rescue, null);
+      advance(race, 110);
+      assert.equal(race.reason, '');
+      assert.ok(race.grounded && race.distance > gap.at + gap.width/2);
+    }
+  }
+});
+
+test('2단 점프가 짧아도 구출 점프를 한 번 쓸 수 있고 보호막을 보존한다', () => {
+  const race = createRace(config);
+  race.distance = 95;
+  race.shield = true;
+  race.jump();
+  advance(race, 42);
+  race.jump();
+  for (let i=0; i<150 && race.y > -.9; i++) race.step(dt);
+  assert.equal(race.used, 2);
+  assert.equal(race.rescue?.at, 108);
+  race.jump();
+  advance(race, 15);
+  const vy = race.vy;
+  race.jump();
+  assert.equal(race.vy, vy);
+  advance(race, 95);
+  assert.ok(race.grounded && race.distance > 112);
+  assert.ok(race.shield);
+  assert.equal(race.reason, '');
+});
+
+test('같은 틈에 다시 빠져도 구출 점프를 반복할 수 없다', () => {
+  const race = createRace(config);
+  // 첫 구출 점프로 건너가지 못하도록 시험 중에만 틈을 넓힌다.
+  const gap = race.hazards.find(h => h.kind === 'wide');
+  gap.width = 16;
+  race.distance = gap.at - gap.width/2;
+  advance(race, 25);
+  assert.equal(race.rescue, gap);
+  race.jump();
+  for (let i=0; i<140 && !race.reason; i++) {
+    race.step(dt);
+    assert.equal(race.rescue, null);
+  }
+  assert.equal(race.reason, 'fall');
+});
+
 test('모든 틈에서 추락이 확정되면 기록은 고정되고 화면 속 높이만 계속 낮아진다', () => {
   for (const gap of createRace(config).hazards.filter(h => h.gap)) {
     const race = createRace(config);
