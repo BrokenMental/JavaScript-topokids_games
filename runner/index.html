@@ -254,7 +254,7 @@
       <p><strong>화면 터치</strong>나 스페이스바로 벽과 낭떠러지, 달려오는 양을 넘으세요. <strong>날개 달린 양</strong>은 점프하지 말고 아래로 지나가세요.</p>
       <p><strong id="double-rule"></strong>부터는 높이 뛰었을 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
       <p>낭떠러지에 빠지면 바로 한 번 더 눌러 <strong>구출 점프!</strong> 누른 곳에서 평소만큼만 뛰니 너무 늦으면 발판에 닿지 않아요. 틈마다 한 번씩 쓸 수 있어요.</p>
-      <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 커진 채로 장애물을 통과하고, <strong>무지개 길</strong>이 보이는 동안은 낭떠러지도 달려서 건널 수 있어요.</p>
+      <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 커진 채로 장애물을 통과하고, 발밑에 <strong>무지개 발판</strong>이 보이는 동안은 낭떠러지도 달려서 건널 수 있어요.</p>
       <p><strong>왕관 쓴 황금별</strong>은 별 3개예요. <strong>파란 방패</strong>를 먹으면 충돌이나 추락을 한 번 막아 줘요. 보호막은 하나만 가질 수 있어요.</p>
       <form method="dialog"><button class="action key"><span>확인</span></button></form>
     </dialog>
@@ -1019,38 +1019,23 @@
       }
 
       const rainbowColors = ['#ff587e','#ff9a32','#fff367','#5afba1','#58e5ff','#b58aff'];
-      function rainbowRoad(race) {
-        const t = reduceMotion.matches ? 0 : race.time;
-        const u = Math.min(unit,24), length = w/u;
+      function rainbowPad(x,size,time,share) {
+        const t = reduceMotion.matches ? 0 : time;
+        const half = size*.38, r = Math.min(8,size*.11);
         ctx.save();
-        ctx.translate(0,floor);
-        ctx.scale(u,u);
-        // 점프와 축소 중에도 길은 지면에 고정한다. 아래쪽 구간 이름까지 덮지 않도록 두께를 제한한다.
-        const band = ctx.createLinearGradient(0,0,length,0);
+        // 점프해도 지면에 남기고, 교대 중에는 바통을 따라 빛을 넘긴다.
+        ctx.translate(x,floor);
+        ctx.globalAlpha = share;
+        const band = ctx.createLinearGradient(-half,0,half,0);
         rainbowColors.forEach((color,i) => band.addColorStop(i/(rainbowColors.length-1),color));
-        ctx.fillStyle = band;
         ctx.shadowColor = '#9cfaff';
-        ctx.shadowBlur = u*.8;
-        ctx.fillRect(0,-.23,length,.57);
+        ctx.shadowBlur = r*1.3;
+        oval(0,0,half,r,band,'#fffde6',1);
         ctx.shadowBlur = 0;
-        const shine = ctx.createLinearGradient(0,-.23,0,.34);
-        shine.addColorStop(0,'white');
-        shine.addColorStop(.32,'#ffffff40');
-        shine.addColorStop(.75,'#3816ac24');
-        shine.addColorStop(1,'#fffaffd9');
-        ctx.fillStyle = shine;
-        ctx.fillRect(0,-.23,length,.57);
-        for (let i=0;i<length+5;i+=5) {
-          const x = i-(t*6)%5;
-          const flash = ctx.createLinearGradient(x,0,x+2.6,0);
-          flash.addColorStop(0,'#ffffff00');
-          flash.addColorStop(.8,'#ffffffe0');
-          flash.addColorStop(1,'#ffffff00');
-          oval(x+1.3,-.18,1.3,.08,flash);
-        }
-        for (let i=0;i<length;i++) {
-          const p = (i*.618+t*.94)%1;
-          glint(i+.8-p*.7,-.15-p*.84,(i%3?.11:.22)*Math.sin(Math.PI*p),'#fffdeb');
+        oval(0,-r*.32,half*.91,r*.56,gradient(-r,0,'#ffffffed','#ffffff00'));
+        for (const side of [-1,1]) {
+          const p = (t+side*.25+1)%1;
+          glint(side*half*.87,-r*p*1.5,r*.85*Math.sin(Math.PI*p),'#fffde5');
         }
         ctx.restore();
       }
@@ -1142,6 +1127,7 @@
           const size = unit*(RUNNER_HEIGHT+(look.size-RUNNER_HEIGHT)*share);
           ctx.globalAlpha = (next?1:join)*(1-(1-look.alpha)*share);
           if (next || d>-span) oval(at,floor,size*.43,unit*.12,'#24194255');
+          if (race.fever && share) rainbowPad(at,size,race.time,share);
           character(next?n:n-1,at,floor+(feet-floor)*join,size,race.time,
             !join || !race.grounded,look.glow*share);
         }
@@ -1205,10 +1191,7 @@
           left = end;
         }
         platform(left, w+pad, d * unit, leg, x, shadow);
-        if (race.fever) {
-          rainbowRoad(race);
-          rainbow(x,feet-size*.44,race,look.glow);
-        }
+        if (race.fever) rainbow(x,feet-size*.44,race,look.glow);
         if (screenX(race.goal) < w + unit) {
           const pole = screenX(race.goal);
           box(pole-2, floor - 5*unit, 4, 5*unit, 2, '#ffc65a', '#522947', 1);
@@ -1252,7 +1235,10 @@
         if (race.impact && !reduceMotion.matches) landing(x, race.impact);
         if ((race.shield && !race.fever) || race.burst) shieldBubble(x,feet-unit,race.burst);
         ctx.globalAlpha = look.alpha;
-        if (!below && !relay(race,x,feet,look)) character(leg, x, feet, size, t, !race.grounded, look.glow);
+        if (!below && !relay(race,x,feet,look)) {
+          if (race.fever) rainbowPad(x,size,t,1);
+          character(leg, x, feet, size, t, !race.grounded, look.glow);
+        }
         const age = t-race.goldTime;
         if (age<.65) caption(x,feet-size*1.12-unit*(.45+(reduceMotion.matches?0:age)),'+3',.92,(.65-age)*5);
         ctx.restore();
