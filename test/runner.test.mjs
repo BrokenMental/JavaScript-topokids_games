@@ -5,7 +5,8 @@ import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../runner/index.html', import.meta.url), 'utf8');
 const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
-const { createRace, feverLook, runningTip } = runInNewContext(engine + '; ({createRace, feverLook, runningTip})');
+const { createRace, feverLook, runningTip, fallHeight } =
+  runInNewContext(engine + '; ({createRace, feverLook, runningTip, fallHeight})');
 const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')');
 const dt = 1 / 120;
 
@@ -65,6 +66,27 @@ test('첫 장애물 충돌과 낭떠러지 추락은 각각 판을 끝낸다', (
     race.jump();
     advance(race, 60);
     assert.equal(race.distance, at);
+  }
+});
+
+test('모든 틈에서 추락이 확정되면 기록은 고정되고 화면 속 높이만 계속 낮아진다', () => {
+  for (const gap of createRace(config).hazards.filter(h => h.gap)) {
+    const race = createRace(config);
+    race.distance = gap.at - gap.width/2 - 1;
+    advance(race, 100);
+    assert.equal(race.reason, 'fall', gap.at + 'm');
+    const { distance, time, total, y } = race;
+    assert.equal(fallHeight(race, 0), y);
+    let prev = y;
+    for (let frame=1; frame<=60; frame++) {
+      race.jump();
+      race.step(dt);
+      const height = fallHeight(race, frame/60);
+      assert.ok(height < prev);
+      prev = height;
+    }
+    assert.ok(prev < -16);
+    assert.deepEqual([race.distance, race.time, race.total, race.y], [distance, time, total, y]);
   }
 });
 
