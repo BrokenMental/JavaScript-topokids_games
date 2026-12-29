@@ -409,15 +409,15 @@
     // 구간별 풍경과 지형은 각각 한 장에 왼쪽 위부터 2×2로 담았다. 첫 구간은 별도 그림을 쓴다.
     const stages = [
       { name: '호수 마을', accent: '#ffd06a', mist: '#2a2052', pillar: [30, 3, 95, 211],
-        gem: ['#ffe7a1','#ff8660','#7b3158'], sheep: { wool: '#ffdfba', scarf: '#ef5248', hat: 'sailor' } },
+        gem: ['#ffe7a1','#ff8660','#7b3158'] },
       { name: '반딧불 숲', accent: '#5be7b5', mist: '#103841', pillar: [163, 10, 91, 204],
-        gem: ['#eeff9e','#39ee93','#085345'], sheep: { wool: '#65db86', scarf: '#ffb52e', hat: 'sprout' } },
+        gem: ['#eeff9e','#39ee93','#085345'] },
       { name: '벚꽃 섬', accent: '#ff9abd', mist: '#632d5a', pillar: [290, 10, 91, 204],
-        gem: ['#fff0fb','#ff64a6','#94205d'], sheep: { wool: '#ff81ab', scarf: '#ce2179', hat: 'flower' } },
+        gem: ['#fff0fb','#ff64a6','#94205d'] },
       { name: '오로라 설원', accent: '#79d9ff', mist: '#152e6d', pillar: [416, 9, 94, 205],
-        gem: ['#f2ffff','#39dcff','#17459c'], sheep: { wool: '#73c8ff', scarf: '#e8384f', hat: 'winter' } },
+        gem: ['#f2ffff','#39dcff','#17459c'] },
       { name: '별빛 궁전', accent: '#c8a3ff', mist: '#402766', pillar: [546, 10, 95, 204],
-        gem: ['#ffefff','#cf86ff','#55279b'], sheep: { wool: '#b18aff', scarf: '#8841de', hat: 'crown' } }
+        gem: ['#ffefff','#cf86ff','#55279b'] }
     ];
 
     function runnerScene(canvas, redraw) {
@@ -437,6 +437,13 @@
       const worlds = load('worlds.webp');
       const tiles = load('tiles.webp');
       const pillars = load('pillars.webp');
+      const jewels = load('jewels.webp');
+      const flock = load('flock.webp');
+      // 투명 여백을 뺀 원본 좌표. 구간 순서의 별 다섯 개, 왕관별, 방패, 날개.
+      const cuts = [
+        [2,2,99,95], [107,2,98,95], [211,2,98,95], [315,2,99,95],
+        [3,106,98,95], [106,98,99,105], [211,102,98,104], [315,102,98,101]
+      ];
       const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
       function scenery(image, leg, top, x, y, width, height) {
         const sw = image.width / (leg ? 2 : 1);
@@ -494,6 +501,15 @@
         }
         g.clearRect(0, 0, side, side);
         g.putImageData(pixels, 0, side-1-bottom-rim);
+        // 원본 실루엣에만 위쪽의 따뜻한 빛과 아래쪽의 차가운 반사광을 입힌다.
+        g.globalCompositeOperation = 'source-atop';
+        const light = g.createRadialGradient(106,74,12,146,125,192);
+        light.addColorStop(0,'#ffefad4a');
+        light.addColorStop(.48,'#fff4dd00');
+        light.addColorStop(.86,'#29206050');
+        light.addColorStop(1,'#aebdff38');
+        g.fillStyle = light;
+        g.fillRect(0,0,side,side);
         return canvas;
       }
       const friends = [];
@@ -547,11 +563,16 @@
         paint(...colors);
       }
       const goldGem = ['#ffffa1', '#ffaf13', '#8c4213'];
-      function star(x, y, radius, turn = 0, gem = goldGem) {
+      function star(x, y, radius, index = 5) {
+        if (jewels.naturalWidth) {
+          ctx.drawImage(jewels, ...cuts[index], x-radius, y-radius, 2*radius, 2*radius);
+          return;
+        }
+        const gem = stages[index]?.gem || goldGem;
         const points = [];
         for (let i = 0; i < 10; i++) {
           const r = radius * (i % 2 ? .57 : 1);
-          const angle = turn + i * Math.PI / 5;
+          const angle = i * Math.PI / 5;
           points.push(x + r * Math.sin(angle), y - r * Math.cos(angle));
         }
         polygon(points, gradient(y-radius, y+radius, gem[0], gem[1]), gem[2], radius * .16);
@@ -568,50 +589,35 @@
         const age = s.taken ? (t-s.taken)*4 : 0;
         const gem = s.gold ? goldGem : stages[leg].gem;
         const pulse = reduceMotion.matches ? 0 : Math.sin(t*4+s.at);
+        const r = (s.gold ? .87 : .59)*(1-age);
+        if (r <= 0) return;
         ctx.save();
-        ctx.translate(x,y);
+        ctx.translate(x,y-unit*(age + (s.gold ? .16 : 0)));
         ctx.scale(unit,unit);
-        if (age < 1) {
-          ctx.save();
-          ctx.translate(0,-age);
-          const r = (s.gold ? .77 : .55)*(1-age);
-          const glow = ctx.createRadialGradient(0,0,r*.45,0,0,r*1.65);
-          glow.addColorStop(0,gem[0]+'d0');
-          glow.addColorStop(1,gem[1]+'00');
-          oval(0,0,r*1.65,r*1.65,glow);
-          if (s.gold) {
-            ctx.save();
-            ctx.scale(r,r);
-            polygon([-.5,-.93,-.65,-1.54,-.22,-1.32,0,-1.78,.22,-1.32,.65,-1.54,.5,-.93],
-              gradient(-1.65,-.9,'#fffbd4','#ffae00'),gem[2],.1);
-            oval(0,-1.21,.115,.115,'#f33b54');
-            ctx.restore();
+        if (age && !reduceMotion.matches) {
+          for (let i=0; i<5; i++) {
+            const angle = s.at + i*Math.PI*.4;
+            const spread = .4+age*.8;
+            glint(Math.cos(angle)*spread,Math.sin(angle)*spread,r*.28,gem[0]);
           }
-          star(0,0,r,pulse*.13,gem);
-          // 호수의 반짝임, 반딧불, 벚꽃, 얼음 결정, 궁전의 보석을 별에 새긴다.
-          if (s.gold || leg===0) glint(0,0,r*.46,'#fffef2');
-          if (!s.gold && leg===1) {
-            oval(0,0,r*.32,r*.32,'#ffff9e','#169362',r*.08);
-            oval(-r*.7,-r*.65,r*.13,r*.13,'#eaff79');
-          }
-          if (!s.gold && leg===2) {
-            for (let i=0;i<5;i++) {
-              oval(0,-r*.24,r*.135,r*.19,'#fffbfa');
-              ctx.rotate(Math.PI*.4);
-            }
-            oval(0,0,r*.115,r*.115,'#ffb41f');
-          }
-          if (!s.gold && leg===3) {
-            for (let i=0;i<3;i++) {
-              ctx.fillStyle='white';
-              ctx.fillRect(-r*.065,-r*.46,r*.13,r*.92);
-              ctx.rotate(Math.PI/3);
-            }
-          }
-          if (!s.gold && leg===4) polygon([0,-r*.46,r*.33,0,0,r*.46,-r*.33,0],'#952bea','#fff0ad',r*.09);
-          glint(r*.79,-r*.69,r*(.23+.09*pulse),'#fffef0');
-          ctx.restore();
         }
+        const halo = ctx.createRadialGradient(0,0,r*.45,0,0,r*1.58);
+        halo.addColorStop(0,gem[0]+'c0');
+        halo.addColorStop(.4,gem[1]+'55');
+        halo.addColorStop(1,gem[1]+'00');
+        oval(0,0,r*1.58,r*1.58,halo);
+        ctx.rotate(pulse*.09);
+        ctx.shadowColor = gem[2]+'bf';
+        ctx.shadowOffsetY = unit*.07;
+        ctx.shadowBlur = unit*.12;
+        star(0,0,r,s.gold ? 5 : leg);
+        ctx.shadowColor = 'transparent';
+        if (s.gold && !jewels.naturalWidth) {
+          polygon([-.4,-r,-.52,-r-.43,-.18,-r-.25,0,-r-.55,.18,-r-.25,.52,-r-.43,.4,-r],
+            '#ffd443','#9b5018',.08);
+        }
+        glint(-r*.58,-r*.33,r*(.21+.15*pulse),'white');
+        if (s.gold) glint(r*.94,r*.14,r*(.22-.1*pulse),'#ffffce');
         ctx.restore();
       }
 
@@ -637,12 +643,13 @@
         halo.addColorStop(0,'#c6ffff');
         halo.addColorStop(1,'#00ecff00');
         oval(0,0,1.28,1.28,halo);
-        const rim=[0,-.89,.76,-.6,.68,.15,.45,.56,0,.9,-.45,.56,-.68,.15,-.76,-.6];
-        polygon(rim,'#f6feff','#173f85',.16);
-        ctx.scale(.81,.81);
-        polygon(rim,gradient(-.85,.8,'#18deff','#2537ce'),'#68f8ff',.05);
-        polygon([0,-.85,0,.84,-.41,.51,-.63,.12,-.72,-.58],'#ffffff38');
-        glint(0,-.04,.57,'white');
+        if (jewels.naturalWidth) {
+          ctx.drawImage(jewels,...cuts[6],-.83,-.9,1.66,1.8);
+        } else {
+          const rim=[0,-.89,.76,-.6,.68,.15,.45,.56,0,.9,-.45,.56,-.68,.15,-.76,-.6];
+          polygon(rim,gradient(-.85,.8,'#18deff','#2537ce'),'#f6feff',.12);
+          glint(0,-.04,.57,'white');
+        }
         glint(.83,-.75,.26,'white');
         ctx.restore();
       }
@@ -652,12 +659,13 @@
         ctx.save();
         ctx.globalAlpha=1-age;
         if (!burst) {
-          const bubble=ctx.createRadialGradient(x,y,r*.52,x,y,r);
-          bubble.addColorStop(0,'#96fffa00');
-          bubble.addColorStop(.84,'#6bdfff68');
-          bubble.addColorStop(1,'#3ea7ffbe');
-          oval(x,y,r,r,bubble,'#1a68be',unit*.16);
-          oval(x,y,r,r,'transparent','#ceffff',unit*.085);
+          const bubble=ctx.createRadialGradient(x-r*.32,y-r*.35,0,x,y,r);
+          bubble.addColorStop(0,'#f6ffff91');
+          bubble.addColorStop(.46,'#96fffa00');
+          bubble.addColorStop(.79,'#50bcff57');
+          bubble.addColorStop(.94,'#5867e9b8');
+          bubble.addColorStop(1,'#5affffdd');
+          oval(x,y,r,r,bubble,gradient(y-r,y+r,'#f9ffff','#77ebff'),unit*.055);
           ctx.beginPath();
           ctx.arc(x,y,r*.86,3.73,4.37);
           ctx.strokeStyle='white';
@@ -691,7 +699,7 @@
           ctx.fillStyle = gradient(0, bottom, '#243377', '#ec9fad');
           ctx.fillRect(0, 0, w, bottom);
         }
-        const mist = gradient(floor, h, '#23145400', '#090b29');
+        const mist = gradient(floor, h, '#23145400', '#171739');
         mist.addColorStop(.33, stages[leg].mist);
         ctx.fillStyle = mist;
         ctx.fillRect(0, floor, w, h - floor);
@@ -712,15 +720,79 @@
         }
       }
 
-      function platform(left, right, offset, leg) {
+      // 발판 안쪽으로만 장식이 뻗도록 양쪽에서 서로 반대 방향으로 그린다.
+      function ledge(edge, top, dir, depth, leg) {
+        ctx.save();
+        ctx.translate(edge,top);
+        ctx.scale(dir*depth,depth);
+        if (leg === 4) {
+          const gold = gradient(.1,1.5,'#fffac5','#a5592e');
+          polygon([.05,.05,.84,.05,.4,.36,.22,1.6,.05,.45],gold);
+          polygon([.21,.13,.36,.32,.21,.68,.09,.32],gradient(.13,.68,'#ffc7fa','#743bd6'));
+        } else if (leg === 3) {
+          for (const [x,length] of [[.24,1.08],[.48,1.61],[.72,.78]]) {
+            polygon([x-.14,.16,x+.14,.16,x,length],gradient(.16,length,'#5395d8','#d5fcff'));
+            polygon([x-.14,.16,x,.29,x,length],'#e4ffffb0');
+          }
+        } else {
+          // 바위의 윗면에서 아래로 갈수록 잎이 작고 어두워진다.
+          const leaf=leg === 2 ? ['#ffc4da','#c462b8','#592463'] : ['#e3ed75','#80a224','#163f36'];
+          for (let i=8; i>=0; i--) {
+            ctx.save();
+            ctx.translate(.34+.14*Math.sin(i*.88)+.018*i,.18+i*.145);
+            ctx.rotate((i%2 ? 1 : -1)*(.68+.2*Math.sin(i)));
+            const s=1-i*.055;
+            ctx.scale(s,s);
+            const tint = gradient(-.1,.35,leaf[0],leaf[2]);
+            tint.addColorStop(.36,leaf[1]);
+            ctx.beginPath();
+            ctx.moveTo(0,0);
+            ctx.bezierCurveTo(-.24,.04,-.15,.25,0,.37);
+            ctx.bezierCurveTo(.16,.2,.22,.06,0,0);
+            paint(tint);
+            polygon([0,.02,.025,.14,0,.3],'#fffbbe8c');
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+
+      function platform(left, right, offset, leg, shadowX, shadowSize) {
         if (right <= left) return;
         ctx.save();
         const top = floor - unit * .13;
         const height = Math.max(h-top, 8*unit);
         const width = height * 1.5;
-        ctx.beginPath();
-        ctx.roundRect(left, top, right-left, h-top, [unit*.16, unit*.16, 0, 0]);
-        ctx.clip();
+        // 절벽 끝은 위쪽 발판 폭을 유지하고 아래쪽만 바위 결을 따라 깎는다.
+        const shape = new Path2D();
+        const depth = Math.min(unit, (right-left)/3);
+        const bottom = h + 4;
+        function rim(edge, dir) {
+          const side = new Path2D();
+          side.moveTo(edge+dir*depth*.18,top);
+          side.quadraticCurveTo(edge,top,edge,top+unit*.22);
+          const profile = leg === 3 ? [.07,.32,.22,.55,.4,.62] :
+            leg === 4 ? [.02,.18,.18,.34,.34,.34] : [.05,.42,.29,.52,.37,.72];
+          for (let i=0;i<profile.length;i++) {
+            side.lineTo(edge+dir*depth*profile[i], top+(bottom-top)*(i+1)/profile.length);
+          }
+          return side;
+        }
+        const sides = [];
+        shape.rect(left,top,right-left,bottom-top);
+        ctx.clip(shape);
+        // 각각의 안쪽 면으로 잘라 빈 공간에는 색과 그림자가 번지지 않게 한다.
+        for (const dir of [1,-1]) {
+          const edge = dir > 0 ? left : right;
+          if (edge <= 0 || edge >= w) continue;
+          const side = rim(edge,dir);
+          const face = new Path2D(side);
+          const far = dir > 0 ? right : left;
+          face.lineTo(far,bottom);
+          face.lineTo(far,top);
+          ctx.clip(face);
+          sides.push({side,edge,dir});
+        }
         const terrain = leg ? tiles : cliff;
         if (terrain.naturalWidth) {
           // 번갈아 반사해 그림이 반복되는 경계에서 바위와 덩굴이 끊기지 않게 한다.
@@ -740,16 +812,18 @@
         }
         ctx.fillStyle = gradient(floor, h, '#17103500', '#0f112fa8');
         ctx.fillRect(left, floor, right-left, h);
-        ctx.restore();
-        for (const edge of [left, right]) {
-          if (edge <= 0 || edge >= w) continue;
-          const depth = (edge === left ? -1 : 1) * unit*.65;
-          const shade = ctx.createLinearGradient(edge, 0, edge+depth, 0);
-          shade.addColorStop(0, '#100d32a8');
-          shade.addColorStop(1, '#100d3200');
-          ctx.fillStyle = shade;
-          ctx.fillRect(edge, floor, depth, h-floor);
+        for (const {side,edge,dir} of sides) {
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = depth*.32;
+          ctx.strokeStyle = gradient(top,h,stages[leg].accent+'75','#20214b46');
+          ctx.stroke(side);
+          ctx.lineWidth = depth*.075;
+          ctx.strokeStyle = gradient(top,h,'#fffed6c0',stages[leg].accent+'00');
+          ctx.stroke(side);
+          ledge(edge,top,dir,depth,leg);
         }
+        if (shadowSize) oval(shadowX, floor, shadowSize*.5, unit*.14, '#173d4842');
+        ctx.restore();
       }
 
       function pillar(x, width, height, leg) {
@@ -763,93 +837,35 @@
         ctx.drawImage(pillars, sx, sy, sw, crop, x-width/2, floor-height, width, height+1);
       }
 
-      // 지상과 공중의 양은 같은 옷을 입고, 비행 여부는 날개로 구분한다.
-      function sheepHat(hat, outline) {
-        ctx.save();
-        ctx.translate(-29,-77);
-        ctx.rotate(-.16);
-        if (hat === 'sailor') {
-          oval(0,-6,22,12,'#fffdf1',outline,4);
-          box(-19,-5,38,11,4,'#3786ed',outline,4);
-          oval(0,0,5,5,'#ffc942');
-        } else if (hat === 'sprout') {
-          for (const side of [-1,1]) {
-            ctx.save();
-            ctx.scale(side,1);
-            ctx.rotate(-.65);
-            oval(15,-3,17,10,side > 0 ? '#46d56b' : '#b1f54d',outline,4);
-            ctx.restore();
-          }
-        } else if (hat === 'flower') {
-          for (let i=0; i<5; i++) {
-            oval(0,-13,10,12,'#ff599c',outline,3);
-            ctx.rotate(Math.PI*2/5);
-          }
-          oval(0,0,10,10,'#ffec73','#ac3364',3);
-        } else if (hat === 'winter') {
-          oval(0,-5,22,18,'#ff485c',outline,4);
-          oval(3,-24,9,9,'white',outline,4);
-          box(-25,-6,50,14,7,'#fffdf1',outline,4);
-        } else if (hat === 'crown') {
-          polygon([-18,6,-23,-20,-9,-11,0,-29,10,-11,23,-20,18,6],
-            gradient(-24,6,'#fff890','#ffac18'),outline,4);
-          polygon([0,-11,6,-4,0,3,-6,-4],'#ff3763');
-        }
-        ctx.restore();
-      }
-
       function sheep(x, y, width, height, flying, time, leg) {
+        const beat = reduceMotion.matches ? 0 : Math.sin(time * (flying ? 17 : 13));
+        const lift = flying ? 0 : Math.abs(beat)*height*.12;
         ctx.save();
-        ctx.translate(x,y);
-        ctx.scale(width/100,height/86);
-        const outline = '#30203e';
-        const beat = Math.sin(time * (flying ? 17 : 25));
-        const coat = stages[leg].sheep;
-        const wool = gradient(-94,-19,'#fffef4',coat.wool);
-        // 발굽은 지면에 번갈아 닿고 날아갈 때는 뒤로 접힌다.
-        for (const side of [-1,1]) {
-          ctx.save();
-          ctx.translate(6 + side*22,-25);
-          ctx.rotate(flying ? -.68 : side*beat*.65);
-          box(-7,-3,14,27,6,outline);
-          ctx.restore();
+        ctx.translate(x,y-lift);
+        ctx.rotate(beat*.064);
+        const size = width*1.14;
+        if (flock.naturalWidth) {
+          ctx.shadowBlur = size*.08;
+          ctx.shadowColor = '#38174688';
+          ctx.shadowOffsetY = size*.045;
+          ctx.drawImage(flock,leg*90,24,90,97,-size/2,-size*1.08,size,size*1.08);
+        } else {
+          oval(0,-height*.5,width*.48,height*.51,'#fff2d2',ink,1);
+          oval(-width*.29,-height*.62,width*.23,height*.28,'#4b3041');
+          oval(-width*.34,-height*.69,width*.055,width*.055,'white');
         }
-        if (!flying) ctx.translate(0,-3*Math.abs(beat));
-        oval(45,-47,9,10,wool,outline,4);
-        ctx.beginPath();
-        ctx.moveTo(-30,-62);
-        ctx.bezierCurveTo(-34,-82,-12,-87,-5,-78);
-        ctx.bezierCurveTo(5,-94,25,-85,26,-76);
-        ctx.bezierCurveTo(45,-81,53,-61,45,-52);
-        ctx.bezierCurveTo(57,-40,48,-24,38,-25);
-        ctx.bezierCurveTo(35,-10,17,-8,10,-16);
-        ctx.bezierCurveTo(-4,-4,-19,-14,-18,-23);
-        ctx.bezierCurveTo(-39,-18,-45,-45,-30,-62);
-        paint(wool,outline,5);
         if (flying) {
-          ctx.save();
-          ctx.translate(12,-49);
-          ctx.rotate(-.37+beat*.45);
-          ctx.beginPath();
-          ctx.moveTo(0,0);
-          ctx.quadraticCurveTo(1,-35,51,-42);
-          ctx.quadraticCurveTo(53,-29,34,-21);
-          ctx.quadraticCurveTo(53,-24,40,-10);
-          ctx.quadraticCurveTo(20,6,0,0);
-          paint(gradient(-40,0,'white','#8ee9ff'),outline,4);
-          ctx.restore();
+          ctx.translate(size*.08,-size*.41);
+          ctx.rotate(-.22+beat*.48);
+          if (jewels.naturalWidth) {
+            ctx.shadowColor='#3f529cab';
+            ctx.shadowBlur=size*.09;
+            ctx.drawImage(jewels,...cuts[7],-size*.06,-size*.76,size*.79,size*.8);
+          } else {
+            ctx.rotate(-.84);
+            oval(size*.36,0,size*.38,size*.14,'#feffff','#4693de',1);
+          }
         }
-        box(-35,-35,36,10,5,coat.scarf,outline,3);
-        oval(-21,-23,6,6,'#ffce49',outline,3);
-        oval(-28,-51,23,22,'#473452',outline,4);
-        oval(-7,-59,10,8,'#eda69c',outline,4);
-        oval(-7,-64,11,11,'#ffbf6d',outline,4);
-        oval(-8,-63,4,4,'#b4744a');
-        oval(-33,-74,17,9,'#fffdf1',outline,3);
-        oval(-38,-53,4,6,'white');
-        oval(-22,-53,4,6,'white');
-        oval(-30,-43,4,3,'#ffa197');
-        sheepHat(coat.hat, outline);
         ctx.restore();
       }
 
@@ -1004,18 +1020,19 @@
           ctx.translate(0, Math.sin((1-fade)*Math.PI*6) * Math.min(3, unit*.13) * fade);
         }
         const screenX = at => x + (at - d)*unit;
+        const look = feverLook(race.fever, reduceMotion.matches);
+        const size = unit * look.size;
+        const shadow = race.y >= 0 ? size : 0;
         let left = 0;
         for (const hazard of race.hazards) {
           if (!hazard.gap) continue;
           const start = screenX(hazard.at - hazard.width/2);
           const end = screenX(hazard.at + hazard.width/2);
           if (end < 0 || start > w) continue;
-          platform(left, start, d * unit, leg);
+          platform(left, start, d * unit, leg, x, shadow);
           left = end;
         }
-        platform(left, w, d * unit, leg);
-        const look = feverLook(race.fever, reduceMotion.matches);
-        const size = unit * look.size;
+        platform(left, w, d * unit, leg, x, shadow);
         const feet = floor-race.y*unit;
         if (race.fever) rainbow(x,feet-size*.44,race,look.glow);
         if (screenX(race.goal) < w + unit) {
@@ -1052,10 +1069,9 @@
         if (race.used === 2 && race.vy > 4) {
           const trail = (12.8 - race.vy) / 8.8;
           for (const side of [-1, 1]) {
-            star(x + side*unit*(.4+trail), floor-(race.y-trail)*unit, unit*.42*(1-trail),0,stages[leg].gem);
+            star(x + side*unit*(.4+trail), floor-(race.y-trail)*unit, unit*.42*(1-trail),leg);
           }
         }
-        if (race.y >= 0) oval(x, floor, size*.5, unit*.14, '#173d4842');
         if (race.impact && !reduceMotion.matches) landing(x, race.impact);
         if ((race.shield && !race.fever) || race.burst) shieldBubble(x,feet-unit,race.burst);
         ctx.globalAlpha = look.alpha;

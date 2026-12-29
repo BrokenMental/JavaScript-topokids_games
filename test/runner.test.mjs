@@ -13,6 +13,19 @@ function advance(race, frames) {
   for (let i = 0; i < frames; i++) race.step(dt);
 }
 
+test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 100만 바이트 미만이다', () => {
+  const paths = new Set(config.characters.map(name => name + '/character.webp'));
+  for (const [,path] of html.matchAll(/load\(['"]([^'"]+?\.webp)/g)) paths.add(path);
+  assert.ok(paths.has('jewels.webp') && paths.has('flock.webp'));
+  let bytes = Buffer.byteLength(html);
+  for (const path of paths) {
+    const file = readFileSync(new URL('../runner/images/' + path, import.meta.url));
+    assert.equal(file.toString('ascii', 8, 12), 'WEBP', path);
+    bytes += file.length;
+  }
+  assert.ok(bytes < 1_000_000, bytes + ' bytes');
+});
+
 test('100m부터 피버를 포함한 달리기 도움말이 멈춘다', () => {
   const tip = (d, fever = false) => runningTip(d, fever, config.doubleAt);
   for (const d of [0, 28, 43, 60, 82]) assert.ok(tip(d));
