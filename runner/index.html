@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#78d7ff">
+  <link rel="icon" type="image/webp" href="images/쵸리/character.webp?v=2">
+  <title>쵸리의 별빛 달리기</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
+      color: #29243f;
+      background: #78d7ff;
+      font-synthesis: none;
+      --purple: #5338a4;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { overflow: clip; overscroll-behavior: none; }
+
+    body {
+      margin: 0;
+      display: grid; place-items: center; height: 100vh; height: 100dvh;
+      --base: #def7ee; --check: #78ceb32b; --glow: #ffffec;
+      background:
+        radial-gradient(ellipse at 50% 38%, var(--glow), transparent 72%),
+        repeating-linear-gradient(90deg, var(--check) 0 16px, transparent 16px 32px),
+        repeating-linear-gradient(var(--check) 0 16px, transparent 16px 32px), var(--base);
+    }
+
+    h1, p { margin: 0; }
+    button {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      appearance: none;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button > span { pointer-events: none; }
+    .key {
+      border: 1px solid var(--rim);
+      border-radius: 10px;
+      background: linear-gradient(to bottom, #ffffff85, transparent 28%), var(--side);
+      box-shadow: inset 0 calc(-1 * var(--depth)) var(--front), 0 2px 0 var(--rim);
+      padding: 1px var(--inset) var(--depth);
+    }
+    .key > span {
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      background: white;
+      box-shadow: 0 1px 0 #3b30542b, inset 0 1px white;
+    }
+    .key:active:enabled {
+      box-shadow: inset 0 2px 3px #23194640;
+    }
+    .key:active:enabled > span {
+      transform: translateY(calc(var(--depth) - 1px));
+      filter: brightness(.96);
+    }
+
+    :focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+
+    .action {
+      --rim: var(--ink);
+      --side: #ffcf50;
+      --front: #e9a233;
+      --depth: 8px;
+      --inset: 6px;
+      width: 100%;
+      max-width: 284px;
+      min-height: 60px;
+      padding-top: 3px;
+      border-width: 2px;
+      border-radius: 14px;
+      color: var(--ink);
+      font-size: 1.18rem;
+      font-weight: 850;
+      letter-spacing: -.03em;
+    }
+    .action > span {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      border-radius: 9px;
+      background: #ffe47a;
+      box-shadow: inset 0 2px #fff6bf, 0 1px 0 1px #b47421;
+    }
+
+    #runner {
+      position: relative; isolation: isolate; overflow: hidden; user-select: none;
+      width: min(100%, 980px); height: 100%; touch-action: manipulation;
+      --ink: #173d48; color: var(--ink); text-align: center; font-weight: 800;
+      background: #aff0ff; letter-spacing: -.03em;
+    }
+    @media (min-width: 1020px) and (min-height: 640px) {
+      #runner { height: min(92dvh, 760px); border-radius: 32px; box-shadow: 0 0 0 3px #173d48, 0 9px #69bda9, 0 12px #173d48; }
+    }
+    #track { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; touch-action: none; }
+    .run-bar, #run-hud {
+      position: absolute; top: max(10px, env(safe-area-inset-top), 3%); left: 4%; right: 4%;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: clamp(.82rem, 3.6vw, 1rem); font-variant-numeric: tabular-nums;
+    }
+    .run-bar > *, #run-hud > *, #run-goal {
+      display: flex; gap: 6px; align-items: center; justify-content: center;
+      min-height: 44px; background: #fffffff2; border: 2px solid var(--ink);
+      border-radius: 24px; padding: 0 12px; color: inherit; text-decoration: none;
+      box-shadow: 0 3px #173d4830;
+    }
+    #run-hud > div { position: relative; flex: 1; max-width: 270px; padding: 0 4px 9px; overflow: hidden; }
+    #run-hud i { position: absolute; inset: auto 0 0; height: 8px; background: #d8edea; }
+    #run-hud b { display: block; height: 100%; background: #29c69e; }
+    #run-hud #run-energy { background: #ffb52c; }
+    #run-pause { width: 44px; padding: 0; }
+    #run-pause::before { content: ''; border-inline: 5px solid; height: 16px; width: 15px; }
+    #run-copy {
+      position: absolute; inset: 12% 0 46%; display: grid; align-content: center;
+      justify-items: center; gap: clamp(8px, 2dvh, 18px); pointer-events: none;
+    }
+    #run-tag { font-size: min(5vw, clamp(16px, 3.1dvh, 24px)); color: #17566a; }
+    #run-title {
+      font-size: min(14vw, 10dvh, 80px); line-height: 1.17; font-weight: 1000;
+      -webkit-text-stroke: .14em white; paint-order: stroke fill;
+      filter: drop-shadow(0 .055em #248397); transform: rotate(-3deg);
+      letter-spacing: -.075em; pointer-events: auto;
+    }
+    #run-title em { color: #ffbc28; font-style: normal; -webkit-text-stroke: .085em var(--ink); paint-order: stroke fill; }
+    #run-detail {
+      margin-top: .65em; line-height: 1.65; font-size: clamp(14px, min(4.3vw, 2.6dvh), 20px);
+      white-space: pre-line; text-shadow: 0 1px 2px white;
+    }
+    #run-detail strong { color: #a4421d; }
+    #run-controls {
+      position: absolute; inset: 75% 0 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: clamp(8px, 1.7dvh, 16px);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    #run-goal { padding: 0; font-size: 1rem; gap: 0; }
+    #run-goal button {
+      width: 46px; height: 44px; border: 0; background: transparent;
+      color: inherit; font-size: 1.45rem; place-items: center;
+    }
+    #run-goal button:disabled { opacity: .3; }
+    #run-distance { min-width: 126px; }
+    #run-action { width: min(78%, 300px); min-height: clamp(52px, 9dvh, 72px); font-size: clamp(18px, 3dvh, 23px); }
+    #run-tip {
+      position: absolute; inset: 16% 0 auto; pointer-events: none; font-size: clamp(15px, 3.2dvh, 24px);
+      text-shadow: 0 2px white, 1px 0 white, -1px 0 white;
+    }
+    #runner.playing { touch-action: none; cursor: pointer; }
+    #runner.playing #run-action { touch-action: none; }
+    #runner.ending #run-pause { visibility: hidden; }
+    #runner.ending #run-tip { font-size: min(10vw, 6dvh); top: 29%; }
+    #runner.paused #run-copy { background: #efffffed; border-radius: 22px; inset: 20% 12% 46%; }
+    #rules {
+      max-width: min(360px, 92vw); max-height: 92dvh; padding: 22px;
+      border: 3px solid var(--ink); border-radius: 24px; color: var(--ink);
+    }
+    #rules::backdrop { background: #1233479e; }
+    #rules h2 { margin: 0; }
+    #rules p { margin-block: 14px; line-height: 1.55; word-break: keep-all; font-weight: 550; text-align: left; }
+    #rules strong { color: #a4421d; }
+    #rules button { margin: auto; }
+    @media (max-height: 530px) {
+      #run-controls { flex-direction: row; gap: 6px; }
+      #run-action { width: min(42%, 224px); min-height: 48px; font-size: 1rem; }
+      #run-goal { font-size: .82rem; }
+      #run-distance { min-width: 82px; }
+      #run-goal button { width: 40px; }
+      #run-copy { inset: 15% 0 44%; gap: 3px; }
+      #run-detail { font-size: 13px; line-height: 1.4; }
+      #run-tip { top: 19%; }
+      #run-tag { font-size: 14px; }
+    }
+    @media (max-height: 400px) {
+      #run-copy { inset: 17% 0 41%; }
+      #run-tag { font-size: 12px; }
+      #run-title { font-size: 8.5dvh; }
+      #run-detail { font-size: 12px; }
+      #run-controls { top: 77%; }
+    }
+  </style>
+</head>
+<body>
+  <main id="runner" aria-label="쵸리의 별빛 달리기">
+    <canvas id="track" aria-label="달려오는 장애물과 낭떠러지를 점프로 넘으세요"></canvas>
+    <div class="run-bar" id="run-menu">
+      <button id="run-help" aria-haspopup="dialog">게임 방법</button>
+      <span id="run-best"></span>
+    </div>
+    <div id="run-hud" hidden>
+      <div><span id="run-meters"></span><i><b id="run-progress"></b></i></div>
+      <div><span id="run-stars"></span><i><b id="run-energy"></b></i></div>
+      <button id="run-pause" aria-label="일시 정지"></button>
+    </div>
+    <div id="run-copy" aria-live="polite">
+      <p id="run-tag">쵸리의</p>
+      <h1 id="run-title"><em>별빛</em> 달리기</h1>
+      <p id="run-detail"></p>
+    </div>
+    <p id="run-tip" role="status"></p>
+    <div id="run-controls">
+      <div id="run-goal">
+        <button id="run-less" aria-label="목표 거리 줄이기">−</button>
+        <span id="run-distance"></span>
+        <button id="run-more" aria-label="목표 거리 늘리기">+</button>
+      </div>
+      <button id="run-action" class="action key"><span>달리기 시작</span></button>
+    </div>
+    <dialog id="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title">게임 방법</h2>
+      <p>목표 거리까지 달리면 통과해요. 쵸리는 자동으로 달리고 점점 빨라져요.</p>
+      <p><strong>화면 터치</strong>나 스페이스바로 장애물과 낭떠러지를 넘으세요. 보라색 장애물은 쵸리를 향해 달려와요.</p>
+      <p><strong id="double-rule"></strong>부터는 높이 뛰었을 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
+      <p>별 <strong id="star-rule"></strong>를 모으면 쵸리가 커져요. 피버 타임에는 장애물과 낭떠러지를 무시하고 빠르게 달려요!</p>
+      <form method="dialog"><button class="action key"><span>확인</span></button></form>
+    </dialog>
+  </main>
+  <script id="runner-engine">
+    // 거리와 높이는 m, 시간은 초. 화면 크기에 따라 판정이나 반응 시간이 달라지지 않는다.
+    function createRace(config, goal) {
+      const hazards = [], stars = [];
+      const intro = ['low', 'box', 'gap'];
+      const course = ['tower', 'rush', 'wide', 'box', 'tower', 'gap', 'rush', 'low', 'wide'];
+      for (let at = 17, i = 0; at <= goal - 6; i++) {
+        const kind = intro[i] ?? course[(i - intro.length) % course.length];
+        const gap = kind === 'gap' || kind === 'wide';
+        const width = gap ? (kind === 'wide' ? 8.4 : 4.4) : 1.45;
+        const height = { low: 1, box: 1.7, tower: 3.2, rush: 1.25 }[kind] || 0;
+        hazards.push({ at, kind, gap, width, height, rate: kind === 'rush' ? 1.38 : 1 });
+        const high = kind === 'tower' || kind === 'wide';
+        const peak = high ? 5.35 : 3.1;
+        const spread = high ? 2.6 : 1.35;
+        for (const offset of high ? [-spread, 0, spread] : [-spread, spread]) {
+          stars.push({ at: at + offset, y: peak - (high && offset ? .8 : 0) });
+        }
+        at += [16, 16, 20, 18, 21, 19, 17, 18, 20][i % 9];
+      }
+      const race = {
+        goal, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
+        charge: 0, total: 0, fever: 0, reason: '', jump, step
+      };
+      // 착지 직전의 입력과 절벽 끝을 살짝 지난 입력도 받는다.
+      let buffer = 0, grace = 0;
+      function jump() {
+        if (race.reason || race.fever) return;
+        if (race.grounded || grace > 0 || (race.distance >= config.doubleAt && race.used === 1)) {
+          race.used = race.grounded || grace > 0 ? 1 : 2;
+          race.grounded = false;
+          race.vy = 12.8;
+          race.y = Math.max(0, race.y);
+          buffer = grace = 0;
+        } else {
+          buffer = .1;
+        }
+      }
+
+      function step(dt) {
+        if (race.reason) return;
+        const speed = Math.min(config.maxSpeed, config.speed + race.distance * config.acceleration);
+        race.time += dt;
+        race.distance = Math.min(goal, race.distance + speed * (race.fever ? config.boost : 1) * dt);
+        if (race.distance >= goal) {
+          race.reason = 'clear';
+          return;
+        }
+        if (race.fever > 0) {
+          race.fever = Math.max(0, race.fever - dt);
+          // 피버 종료 직후에도 최소 1초 정도 대응할 수 있도록 가까운 장애물까지 통과시킨다.
+          if (!race.fever) {
+            for (const h of hazards) {
+              if (h.at - h.width / 2 - race.distance < speed + 1) h.safe = true;
+            }
+          }
+          return;
+        }
+        buffer -= dt;
+        grace -= dt;
+        race.vy -= 32 * dt;
+        race.y += race.vy * dt;
+        for (const s of stars) {
+          if (s.taken || Math.abs(s.at - race.distance) > .95 || Math.abs(s.y - race.y - .8) > 1.35) continue;
+          s.taken = race.time;
+          race.total++;
+          if (++race.charge === config.stars) {
+            race.charge = race.used = race.y = race.vy = buffer = grace = 0;
+            race.grounded = true;
+            race.fever = config.feverSeconds;
+            return;
+          }
+        }
+        let overGap = false;
+        for (const h of hazards) {
+          if (h.safe) continue;
+          const dx = Math.abs((h.at - race.distance) * h.rate);
+          if (h.gap) {
+            if (dx < h.width / 2 - .22) overGap = true;
+          } else if (dx < h.width / 2 + .43 && race.y < h.height - .08) {
+            race.reason = h.kind;
+            return;
+          }
+        }
+        if (race.y < -.6) race.reason = 'fall';
+        if (overGap && race.grounded) {
+          grace = .085;
+          race.grounded = false;
+          race.used = 1;
+        } else if (!overGap && race.y <= 0) {
+          race.used = race.y = race.vy = 0;
+          race.grounded = true;
+          if (buffer > 0) jump();
+        }
+      }
+      return race;
+    }
+  </script>
+  <script>
+    const GAME_CONFIG = {
+      runner: {
+        goal: 300, minGoal: 50, maxGoal: 1000, goalStep: 50,
+        doubleAt: 50, stars: 10, feverSeconds: 3.5, boost: 1.85,
+        speed: 8, maxSpeed: 12, acceleration: 0.018
+      }
+    };
+    const RESET_TAP_COUNT = 10;
+    const RESET_WINDOW_MS = 10_000;
+    const timeFormat = new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+    const get = (id) => document.getElementById(id);
+
+    function runnerScene(canvas, redraw) {
+      const ctx = canvas.getContext('2d');
+      // 흰 무늬가 없는 쵸리의 흰 배경을 한 번만 제거한다. 그림을 바꿀 때는 배경색도 확인한다.
+      const source = new Image();
+      let hero;
+      source.onload = () => {
+        const sprite = document.createElement('canvas');
+        sprite.width = 352;
+        sprite.height = 400;
+        const brush = sprite.getContext('2d');
+        brush.drawImage(source, 0, 0, sprite.width, sprite.height);
+        let pixels;
+        try {
+          pixels = brush.getImageData(0, 0, sprite.width, sprite.height);
+        } catch {
+          // file://에서 픽셀 읽기를 제한하면 이름이 있는 기본 캐릭터로 진행한다.
+          return;
+        }
+        const data = pixels.data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (Math.min(data[i], data[i+1], data[i+2]) > 210) data[i+3] = 0;
+        }
+        brush.putImageData(pixels, 0, 0);
+        hero = sprite;
+        redraw();
+      };
+      source.src = 'images/쵸리/character.webp?v=2';
+      const ink = '#173d48';
+      let w, h, floor, unit;
+      function resize() {
+        w = canvas.clientWidth;
+        h = canvas.clientHeight;
+        const ratio = Math.min(devicePixelRatio, 2);
+        canvas.width = w * ratio;
+        canvas.height = h * ratio;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        unit = Math.min(w / 16.5, h / 15);
+        floor = h * (h <= 530 ? .73 : .70);
+        redraw();
+      }
+      new ResizeObserver(resize).observe(canvas);
+
+      function paint(color, edge, line = 2) {
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (edge) {
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = line;
+          ctx.stroke();
+        }
+      }
+      function oval(x, y, rx, ry, ...colors) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        paint(...colors);
+      }
+      function box(x, y, width, height, radius, ...colors) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+        paint(...colors);
+      }
+      function polygon(points, ...colors) {
+        ctx.beginPath();
+        for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+        ctx.closePath();
+        paint(...colors);
+      }
+      function star(x, y, radius, turn = 0) {
+        const points = [];
+        for (let i = 0; i < 10; i++) {
+          const r = radius * (i % 2 ? .57 : 1);
+          const angle = turn + i * Math.PI / 5;
+          points.push(x + r * Math.sin(angle), y - r * Math.cos(angle));
+        }
+        polygon(points, '#ffdc39', '#a85116', radius * .19);
+        oval(x - radius * .21, y - radius * .23, radius * .15, radius * .12, '#fffbe1');
+      }
+      function landscape(distance, fever) {
+        const sky = ctx.createLinearGradient(0, 0, 0, floor);
+        sky.addColorStop(0, fever ? '#ffab83' : '#78d7ff');
+        sky.addColorStop(.75, fever ? '#ffec8c' : '#cef7ff');
+        sky.addColorStop(1, '#fff9c5');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+        const u = Math.min(w / 17, h / 22);
+        if (distance && !fever) {
+          const sunX = w * .8, sunY = floor * .44;
+          oval(sunX, sunY, u*1.75, u*1.75, '#fff9cb80');
+          oval(sunX, sunY, u*1.38, u*1.38, '#ffdc62', '#fff8cd', 3);
+          for (const side of [-1, 1]) {
+            oval(sunX + side*u*.48, sunY, u*.09, u*.18, ink);
+            oval(sunX + side*u*.75, sunY+u*.33, u*.22, u*.12, '#ff9c62');
+          }
+          ctx.beginPath();
+          ctx.arc(sunX, sunY+u*.15, u*.21, 0, Math.PI);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+        }
+        for (let i = 0; i < 8; i++) {
+          const x = ((i * .39 * w + distance * -.08 * u) % (w + u * 8) + w + u * 8) % (w + u * 8) - u * 4;
+          const y = h * [.24, .10, .41, .18, .45, .32, .51, .39][i];
+          const r = u * (1 + i % 3 * .32);
+          const white = i % 2 ? '#ffffff' : '#ebfcff';
+          box(x - r * 2.4, y, r * 4.8, r, r * .5, white);
+          oval(x - .6 * r, y, r, r, white);
+          oval(x + .65 * r, y + .15 * r, .86 * r, .8 * r, white);
+        }
+        for (let i = 0; i < 15; i++) {
+          const x = (i * .307 % 1) * w, y = (.11 + i * .173 % .41) * h;
+          const a = u * (.16 + i % 3 * .09);
+          polygon([x-a,y, x-a/4,y-a/4, x,y-a*1.6, x+a/4,y-a/4, x+a,y, x+a/4,y+a/4, x,y+a*1.6, x-a/4,y+a/4], '#ffffffd9');
+        }
+        for (const layer of [0, 1, 2]) {
+          const span = (layer === 2 ? 4 : 8) * u;
+          const offset = distance * [.12, .25, .48][layer] * u;
+          for (let i = Math.floor(offset / span) - 1; i * span < w + offset + span; i++) {
+            const x = i * span - offset;
+            const size = 1 + .26 * Math.cos(i * 4 + layer);
+            if (layer < 2) {
+              oval(x, floor + u, span * .82, u * (layer ? 3.2 : 5) * size, layer ? '#7bdaac' : '#9adfcf');
+            } else {
+              box(x - .19*u, floor - 2*u, .38*u, 2*u, 4, '#bf8a56');
+              const y = floor - 2.25*u*size;
+              oval(x, y, 1.1*u, 1.52*u*size, '#45b889');
+              oval(x - .1*u, y - .28*u, .94*u, 1.2*u*size, '#79da78');
+              oval(x - .44*u, y - .84*u, .17*u, .31*u, '#b0ed88');
+              oval(x, floor, 2.55*u, .6*u*size, '#359f77');
+            }
+          }
+        }
+        ctx.fillStyle = '#31536a';
+        ctx.fillRect(0, floor, w, h - floor);
+      }
+
+      function platform(left, right, offset) {
+        if (right <= left) return;
+        const u = unit;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left, floor - 1, right - left, h);
+        ctx.clip();
+        const dirt = ctx.createLinearGradient(0, floor, 0, h);
+        dirt.addColorStop(0, '#d78a56');
+        dirt.addColorStop(.32, '#f3b975');
+        dirt.addColorStop(1, '#ffe1a1');
+        ctx.fillStyle = dirt;
+        ctx.fillRect(left, floor, right - left, h);
+        for (let x = -(offset % (u * 2)); x < w + u; x += 2*u) {
+          for (let y = floor + 1.3*u; y < h; y += 1.55*u) {
+            box(x, y, u*.58, u*.23, u*.1, '#bb623433');
+            box(x+u, y+u*.7, u*.36, u*.22, u*.1, '#fff1bf80');
+          }
+        }
+        for (let x = -(offset % u); x < w + u; x += u) {
+          oval(x, floor + .39*u, .57*u, .47*u, '#38ad68', '#24654c');
+        }
+        box(left, floor, right-left, u*.55, 0, '#85dc57');
+        box(left, floor, right-left, u*.19, 0, '#cef574');
+        box(left, floor-1, right-left, 2, 0, '#24654c');
+        ctx.restore();
+      }
+
+      function obstacle(x, width, height, rushing, time) {
+        ctx.save();
+        ctx.translate(x, floor);
+        ctx.scale(width / 40, width / 40);
+        const top = -height * 40 / width;
+        if (rushing) {
+          for (let i = 0; i < 3; i++) box(20, -10 - 6*i, 10 + 8*(i%2), 2, 1, 'white');
+          for (const side of [-1, 1]) oval(10*side + 5*Math.sin(time*30)*side, -4, 7, 4, ink);
+          ctx.translate(0, -5);
+        }
+        box(-20, top, 40, -top, 8, rushing ? '#7653c2' : '#e64649', ink, 2.4);
+        box(-17, top+2, 34, -top-8, 6, rushing ? '#ab7bed' : '#ff705a');
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.translate(side * 8, top+13);
+          ctx.rotate(-side*.32);
+          box(-6, -4, 12, 9, 4, 'white');
+          oval(-side, 0, 2.4, 3.7, ink);
+          box(-7, -6, 14, 3, 1, ink);
+          ctx.restore();
+        }
+        for (let y = top + 26; y < -9; y += 14) {
+          polygon([-10,y, 0,y-6, 10,y, 10,y+5, 0,y-1, -10,y+5], '#ffce86');
+        }
+        ctx.restore();
+      }
+
+      function chori(x, y, size, time, airborne, fever) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(size / 100, size / 100);
+        const stride = Math.sin(time * 24);
+        if (fever) {
+          oval(0, -50, 62, 61, '#ffffb69c', '#fffde4', 3);
+          for (let i = 0; i < 6; i++) star(61*Math.cos(time*3+i), 58*Math.sin(time*3+i)-50, 7);
+        }
+        ctx.rotate(airborne ? .14 : .07 * stride);
+        polygon([-15,-39, -67,-55+stride*6, -59,-42, -77,-34+stride*6, -17,-28], '#ff664a', ink, 2);
+        const running = !airborne && time > 0;
+        if (running) {
+          for (const side of [-1, 1]) {
+            ctx.save();
+            ctx.translate(side*10, -24);
+            ctx.rotate(side*stride*.65);
+            box(-10, -9, 20, 33 - Math.max(0, side*Math.cos(time*24)*8), 10, '#61a96b', '#152f2d', 2);
+            ctx.restore();
+          }
+          ctx.translate(0, -5 - 3*Math.abs(stride));
+        }
+        if (hero) {
+          // 달릴 때에는 고정된 발 대신 위에서 그린 두 다리가 번갈아 디딘다.
+          const height = running ? 86 : 100;
+          ctx.drawImage(hero, 0, 0, hero.width, height*4, -44, -100, 88, height);
+        } else {
+          oval(0, -46, 41, 46, '#68c783', ink, 3);
+          for (const side of [-1, 1]) oval(side*16, -60, 4, 5, ink);
+          ctx.fillStyle = ink;
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 21px system-ui';
+          ctx.fillText('쵸리', 0, -25);
+        }
+        ctx.restore();
+      }
+
+      return function draw(race) {
+        if (!w) return;
+        const t = race?.time || 0;
+        const d = race?.distance || 0;
+        const fever = race?.fever > 0;
+        landscape(d, fever);
+        if (!race) {
+          platform(0, w, 0);
+          const size = Math.min(h * .17, w * .26);
+          const x = w * .24;
+          oval(x, floor, size*.55, size*.075, '#195f584d');
+          chori(x, floor, size, 0, false, false);
+          obstacle(w * .72, size * .59, size * .46, false, 0);
+          for (let i = 0; i < 5; i++) {
+            star(w * (.42 + i*.1), floor - size * (.56 + .47*Math.sin(i*.65)), size*.155, (i-2)*.15);
+          }
+          return;
+        }
+        const x = w * .2;
+        const screenX = at => x + (at - d)*unit;
+        let left = 0;
+        for (const hazard of race.hazards) {
+          if (!hazard.gap || hazard.safe) continue;
+          const start = screenX(hazard.at - hazard.width/2);
+          const end = screenX(hazard.at + hazard.width/2);
+          if (end < 0 || start > w) continue;
+          platform(left, start, d * unit);
+          left = end;
+          if (fever) box(start, floor, end-start, unit*.35, 4, '#ffdf47', 'white');
+        }
+        platform(left, w, d * unit);
+        if (screenX(race.goal) < w + unit) {
+          const pole = screenX(race.goal);
+          box(pole, floor - 5*unit, 4, 5*unit, 2, ink);
+          for (let i = 0; i < 24; i++) {
+            const col = i%6, row = Math.floor(i/6);
+            box(pole + col*unit*.4, floor - (5 - row*.4)*unit, unit*.41, unit*.41, 0, (col+row)%2 ? 'white' : ink);
+          }
+        }
+        for (const hazard of race.hazards) {
+          const ox = x + (hazard.at - d)*unit*hazard.rate;
+          if (hazard.safe || hazard.gap || ox < -2*unit || ox > w + unit) continue;
+          if (fever && ox < x + 2*unit) continue;
+          obstacle(ox, hazard.width*unit, hazard.height*unit, hazard.kind === 'rush', t);
+        }
+        for (const s of race.stars) {
+          const sx = screenX(s.at);
+          if (sx < -unit || sx > w + unit || fever) continue;
+          const age = s.taken ? (t - s.taken) * 4 : 0;
+          if (age < 1) star(sx, floor - (s.y+age)*unit, unit*.51*(1-age), Math.sin(t*5+s.at)*.2);
+        }
+        if (fever) {
+          for (let i = 0; i < 24; i++) {
+            box(w * (1-((i*.37+t*1.8)%1)), floor * (.21+i*.037), unit*(1+i%4), 3, 2, '#fff7cfba');
+          }
+        }
+        const size = unit * (fever ? 5.3 : 1.92);
+        if (race.used === 2 && race.vy > 4) {
+          const trail = (12.8 - race.vy) / 8.8;
+          for (const side of [-1, 1]) {
+            star(x + side*unit*(.4+trail), floor-(race.y-trail)*unit, unit*.42*(1-trail));
+          }
+        }
+        if (race.y >= 0) oval(x, floor, size*.5, unit*.14, '#173d4842');
+        chori(x, floor-race.y*unit, size, t, !race.grounded, fever);
+      };
+    }
+
+    function openRunner() {
+      const config = GAME_CONFIG.runner;
+      const key = 'topokids-runner-v1';
+      const root = get('runner');
+      const action = get('run-action');
+      const label = action.firstElementChild;
+      const pause = get('run-pause');
+      const title = get('run-title');
+      const tag = get('run-tag');
+      const detail = get('run-detail');
+      const tip = get('run-tip');
+      const originalTitle = title.innerHTML;
+      let resetTaps = 0, resetDeadline = 0;
+      let goal = config.goal, best = 0, race, last, pending = 0, animation;
+      let mode = 'menu';
+      const draw = runnerScene(get('track'), () => draw(race));
+      get('double-rule').textContent = config.doubleAt + 'm';
+      get('star-rule').textContent = config.stars + '개';
+      get('run-help').onclick = () => get('rules').showModal();
+      function setGoal(value) {
+        goal = value;
+        get('run-distance').textContent = '목표 ' + goal + ' m';
+        get('run-less').disabled = goal <= config.minGoal;
+        get('run-more').disabled = goal >= config.maxGoal;
+      }
+      get('run-less').onclick = () => setGoal(goal - config.goalStep);
+      get('run-more').onclick = () => setGoal(goal + config.goalStep);
+
+      function screen(next) {
+        mode = next;
+        const playing = next === 'playing';
+        root.classList.remove('ending');
+        root.classList.toggle('playing', playing);
+        root.classList.toggle('paused', next === 'paused');
+        get('run-menu').hidden = get('run-copy').hidden = playing;
+        get('run-goal').hidden = playing || next === 'paused';
+        get('run-hud').hidden = !playing;
+        get('run-best').textContent = '최고 ' + best + ' m';
+        tip.hidden = !playing;
+        label.textContent = { menu: '달리기 시작', paused: '계속 달리기', result: '다시 달리기', playing: '점프' }[next];
+        draw(race);
+      }
+
+      function menu(result) {
+        race = null;
+        resetTaps = 0;
+        setGoal(result?.goal || goal);
+        if (result) {
+          const { reason, distance, goal, time, total, clearedAt } = result;
+          tag.textContent = distance + ' / ' + goal + ' m  ·  ' + time.toFixed(1) + '초  ·  별 ' + total + '개';
+          title.textContent = reason === 'clear' ? '달리기 통과!' : '아쉬워요!';
+          detail.textContent = {
+            clear: '결승선 도착!  ' + timeFormat.format(new Date(clearedAt)),
+            fall: '낭떠러지에 떨어졌어요.\n넓은 틈은 공중에서 한 번 더 점프하세요.',
+            tower: '높은 벽에 부딪혔어요.\n점프가 가장 높을 때 한 번 더 누르세요.',
+            rush: '달려오는 장애물에 부딪혔어요.\n조금 더 일찍 점프해 보세요.'
+          }[reason] || '장애물에 부딪혔어요.\n별을 따라 점프해 보세요.';
+        } else {
+          tag.textContent = '쵸리의';
+          title.innerHTML = originalTitle;
+          detail.innerHTML = '화면을 눌러 점프! <strong>' + config.doubleAt + 'm부터 2단 점프</strong>\n별 ' +
+            config.stars + '개를 모으면 커져서 무적 질주!';
+        }
+        screen(result ? 'result' : 'menu');
+      }
+
+      function finishRace() {
+        const { reason, goal, time, total } = race;
+        const distance = Math.floor(race.distance);
+        best = Math.max(best, distance);
+        const result = { reason, goal, time, total, distance, best, clearedAt: reason === 'clear' ? Date.now() : null };
+        try { localStorage.setItem(key, JSON.stringify(result)); } catch {}
+        // 충돌 지점이나 결승선을 잠깐 보여 주고, 마지막 점프 입력으로 재시작되는 것을 막는다.
+        mode = 'ending';
+        root.classList.add('ending');
+        draw(race);
+        hud();
+        tip.textContent = reason === 'clear' ? '결승선 도착!' : reason === 'fall' ? '앗, 낭떠러지!' : '앗, 충돌!';
+        label.textContent = distance + ' m';
+        setTimeout(() => menu(result), 650);
+      }
+      title.onclick = () => {
+        if (mode !== 'result') return;
+        const now = performance.now();
+        if (!resetTaps || now > resetDeadline) {
+          resetTaps = 0;
+          resetDeadline = now + RESET_WINDOW_MS;
+        }
+        if (++resetTaps < RESET_TAP_COUNT) return;
+        try { localStorage.removeItem(key); } catch {}
+        best = 0;
+        goal = config.goal;
+        menu();
+      };
+
+      function hud() {
+        const d = Math.floor(race.distance);
+        const active = race.fever > 0;
+        const double = d >= config.doubleAt;
+        const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+        text(get('run-meters'), d + ' / ' + goal + ' m');
+        get('run-progress').style.width = (race.distance / goal * 100) + '%';
+        text(get('run-stars'), active ? '피버 ' + race.fever.toFixed(1) + '초' : '★ ' + race.charge + ' / ' + config.stars);
+        get('run-energy').style.width = (active ? race.fever / config.feverSeconds : race.charge / config.stars)*100 + '%';
+        text(tip, active ? '★ 피버 타임! 무적 질주 ★' :
+          d < 15 ? '터치 또는 스페이스바로 점프!' :
+          double && d < config.doubleAt + 22 ? '2단 점프! 공중에서 한 번 더' : '');
+        text(label, active ? '무적 질주 중' : double ? '점프  × ' + (2-race.used) : '점프');
+      }
+      function tick(now) {
+        pending += Math.min(.1, Math.max(0, (now-last)/1000));
+        last = now;
+        while (pending >= 1/120) {
+          race.step(1/120);
+          pending -= 1/120;
+          if (race.reason) return finishRace();
+        }
+        draw(race);
+        hud();
+        animation = requestAnimationFrame(tick);
+      }
+      function startRace() {
+        if (mode === 'ending') return;
+        if (mode !== 'paused') {
+          race = createRace(config, goal);
+          pending = 0;
+        }
+        screen('playing');
+        action.focus({ preventScroll: true });
+        hud();
+        last = performance.now();
+        animation = requestAnimationFrame(tick);
+      }
+      function pauseRace() {
+        if (mode !== 'playing') return;
+        cancelAnimationFrame(animation);
+        tag.textContent = Math.floor(race.distance) + ' / ' + goal + ' m';
+        title.textContent = '잠깐 쉬기';
+        detail.textContent = '계속 달리면 멈춘 곳에서 이어져요.';
+        screen('paused');
+        action.focus({ preventScroll: true });
+      }
+      pause.onclick = pauseRace;
+      document.addEventListener('visibilitychange', () => { if (document.hidden) pauseRace(); });
+      window.addEventListener('pagehide', pauseRace);
+      root.addEventListener('pointerdown', event => {
+        if (mode !== 'playing' || event.button !== 0 || pause.contains(event.target)) return;
+        event.preventDefault();
+        race.jump();
+      });
+      action.onclick = event => {
+        if (mode !== 'playing') startRace();
+        else if (!event.detail) race.jump();
+      };
+      document.addEventListener('keydown', event => {
+        if (get('rules').open || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.code === 'Escape') return pauseRace();
+        if (!['Space', 'ArrowUp', 'Enter'].includes(event.code)) return;
+        if (event.target.closest('button') && event.target !== action) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        if (mode === 'playing') race.jump();
+        else startRace();
+      });
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(key));
+        if (saved && Number.isInteger(saved.goal) && saved.goal >= config.minGoal && saved.goal <= config.maxGoal &&
+            Number.isFinite(saved.time) && Number.isFinite(saved.best) && Number.isFinite(saved.distance)) {
+          best = saved.best;
+          return menu(saved);
+        }
+      } catch {}
+      menu();
+    }
+
+    openRunner();
+  </script>
+</body>
+</html>
