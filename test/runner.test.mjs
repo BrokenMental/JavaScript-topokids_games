@@ -5,8 +5,8 @@ import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../runner/index.html', import.meta.url), 'utf8');
 const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
-const { createRace: start, feverLook, runningTip } =
-  runInNewContext(engine + '; ({createRace, feverLook, runningTip})');
+const { createRace: start, feverLook, runningTip, relayFrame } =
+  runInNewContext(engine + '; ({createRace, feverLook, runningTip, relayFrame})');
 const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')');
 const dt = 1 / 120;
 // 390×844 세로 화면의 지면은 692px에 있다.
@@ -475,6 +475,54 @@ function runCourse(settings, offset) {
   assert.equal(race.distance, 1000);
   return race;
 }
+
+test('피버 마지막 1초에 끝나는 위치가 틈 안이거나 바로 앞일 때만 경고한다', () => {
+  for (const gap of createRace(config).hazards.filter(h => h.gap)) {
+    const race = createRace(config);
+    const edge = gap.at - gap.width/2;
+    race.distance = edge - 12;
+    race.fever = 1.1;
+    assert.equal(race.gapWarning, false);
+    race.fever = .25;
+    assert.equal(race.gapWarning, false);
+    race.distance = edge - 7;
+    assert.ok(race.gapWarning);
+    race.distance = gap.at - 5;
+    assert.ok(race.gapWarning);
+    advance(race, 30);
+    assert.equal(race.fever, 0);
+    assert.equal(race.gapWarning, false);
+    assert.ok(!race.grounded);
+    race.distance = gap.at + gap.width/2 - 1;
+    race.fever = .25;
+    assert.equal(race.gapWarning, false);
+  }
+});
+
+test('네 교대선에서 다음 주자가 기다렸다가 나란히 달리고 이전 주자가 뒤로 빠진다', () => {
+  const race = createRace(config);
+  for (const glow of [0, .5, 1]) {
+    assert.equal(relayFrame(0, config, glow), undefined);
+    assert.equal(relayFrame(1000, config, glow), undefined);
+    for (const mark of [200, 400, 600, 800]) {
+      assert.ok(race.hazards.every(h => Math.abs(h.at-mark) >= 6));
+      const at = d => relayFrame(mark+d,config,glow);
+      assert.equal(at(-10).front, 10);
+      assert.equal(at(-8).front, 8);
+      assert.equal(at(-8).back, 0);
+      assert.equal(at(0).n, mark/200);
+      assert.equal(at(0).front, at(0).back);
+      assert.ok(at(0).front >= 1);
+      for (let i=-39; i<=40; i++) {
+        const prev = at((i-1)/10), curr = at(i/10);
+        assert.ok(curr.back >= prev.back && curr.back-prev.back <= .101);
+        assert.ok(curr.front <= prev.front && prev.front-curr.front <= .101);
+      }
+      assert.ok(at(4).front < at(0).front);
+      assert.equal(at(8), undefined);
+    }
+  }
+});
 
 test('매 200m 경계에서 캐릭터를 교체하고 결승선에서는 마지막 친구를 유지한다', () => {
   const race = createRace(config);
