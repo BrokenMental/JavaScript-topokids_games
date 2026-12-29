@@ -122,6 +122,12 @@
     #run-hud #run-energy { background: linear-gradient(#ffec9e, #ffad33); }
     #run-pause { width: 44px; padding: 0; }
     #run-pause::before { content: ''; border-inline: 5px solid; height: 16px; width: 15px; }
+    #run-hud #shield-state {
+      position: absolute; right: 0; top: calc(100% + 8px); min-height: 26px;
+      padding: 2px 9px; font-size: 13px; color: #e5ffff;
+      border-color: #9dffff; background: linear-gradient(#2268bf,#213372);
+    }
+    #run-hud #shield-state:empty { display: none; }
     #run-copy {
       position: absolute; inset: 12% 0 46%; display: grid; align-content: center;
       justify-items: center; gap: clamp(8px, 2dvh, 18px); pointer-events: none;
@@ -193,6 +199,7 @@
       <div><span id="run-meters"></span><i><b id="run-progress"></b></i></div>
       <div><span id="run-stars"></span><i><b id="run-energy"></b></i></div>
       <button id="run-pause" aria-label="일시 정지"></button>
+      <span id="shield-state" role="status"></span>
     </div>
     <div id="run-copy" aria-live="polite">
       <p id="run-tag">다섯 친구의</p>
@@ -210,6 +217,7 @@
       <p><strong>화면 터치</strong>나 스페이스바로 벽과 낭떠러지, 달려오는 양을 넘으세요. <strong>날개 달린 양</strong>은 점프하지 말고 아래로 지나가세요.</p>
       <p><strong id="double-rule"></strong>부터는 높이 뛰었을 때 한 번 더 누르면 <strong>2단 점프</strong>를 할 수 있어요.</p>
       <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 커진 채로 장애물을 통과하고, 점프하면 착지할 때 땅이 살짝 흔들려요.</p>
+      <p><strong>왕관 쓴 황금별</strong>은 별 3개예요. <strong>파란 방패</strong>를 먹으면 충돌이나 추락을 한 번 막아 줘요. 보호막은 하나만 가질 수 있어요.</p>
       <form method="dialog"><button class="action key"><span>확인</span></button></form>
     </dialog>
   </main>
@@ -243,6 +251,7 @@
     function createRace(config) {
       const goal = config.goal;
       const hazards = [], stars = [];
+      const shields = config.shieldMeters.filter(at => at < goal).map(at => ({ at, y: 1.1 }));
       const intro = ['low', 'rush', 'gap'];
       const course = ['tower', 'sky', 'wide', 'box', 'tower', 'gap', 'rush', 'low', 'wide', 'sky', 'rush'];
       for (let at = 17, i = 0; at <= goal - 6; i++) {
@@ -256,13 +265,15 @@
         const peak = high ? 5.35 : kind === 'sky' ? .85 : 3.1;
         const spread = high ? 2.6 : 1.35;
         for (const offset of high ? [-spread, 0, spread] : [-spread, spread]) {
-          stars.push({ at: at + offset, y: peak - (high && offset ? .8 : 0) });
+          const gold = kind === 'tower' && at > 100 && offset === 0;
+          stars.push({ at: at + offset, y: peak - (high && offset ? .8 : 0), gold });
         }
         at += [16, 16, 20, 18, 21, 19, 17, 18, 20][i % 9];
       }
       const race = {
         get leg() { return Math.min(config.characters.length - 1, Math.floor(race.distance / config.legMeters)); },
         goal, hazards, stars, distance: 0, time: 0, y: 0, vy: 0, used: 0, grounded: true,
+        shields, shield: false, burst: 0, goldTime: -1,
         charge: 0, total: 0, fever: 0, impact: 0, reason: '', jump, step
       };
       // 착지 직전의 입력과 절벽 끝을 살짝 지난 입력도 받는다.
@@ -281,17 +292,36 @@
         }
       }
 
-      function collectStars() {
+      function collectItems(boosted) {
+        for (const item of shields) {
+          if (race.shield || item.taken || Math.abs(item.at-race.distance) > .95 || race.y > item.y+.55) continue;
+          item.taken = race.time;
+          race.shield = true;
+        }
         for (const s of stars) {
-          if (s.taken || Math.abs(s.at - race.distance) > .95 || Math.abs(s.y - race.y - .8) > 1.35) continue;
+          if (s.taken || Math.abs(s.at-race.distance) > .95 || (boosted && !s.gold)) continue;
+          const reach = boosted ? feverLook(race.fever, true).size + .35 : 2.15;
+          if (s.y < race.y-.55 || s.y > race.y+reach) continue;
           s.taken = race.time;
-          race.total++;
-          if (++race.charge === config.stars) {
-            race.charge = 0;
+          if (s.gold) race.goldTime = race.time;
+          const value = s.gold ? 3 : 1;
+          race.total += value;
+          race.charge += value;
+          if (race.charge >= config.stars) {
+            race.charge -= config.stars;
             race.fever = config.feverSeconds;
             break;
           }
         }
+      }
+
+      function block(hazard) {
+        if (!race.shield) return false;
+        race.shield = false;
+        race.burst = config.shieldBurstSeconds;
+        // 보호막을 터뜨린 장애물만 지나갈 때까지 안전하다.
+        hazard.safe = true;
+        return true;
       }
 
       function step(dt) {
@@ -299,6 +329,7 @@
         const speed = Math.min(config.maxSpeed, config.speed + race.distance * config.acceleration);
         race.time += dt;
         race.impact = Math.max(0, race.impact - dt);
+        race.burst = Math.max(0, race.burst - dt);
         race.distance = Math.min(goal, race.distance + speed * (race.fever ? config.boost : 1) * dt);
         if (race.distance >= goal) {
           race.reason = 'clear';
@@ -319,22 +350,31 @@
         grace -= dt;
         race.vy -= 32 * dt;
         race.y += race.vy * dt;
-        if (!boosted) collectStars();
-        let overGap = false;
+        collectItems(boosted);
+        let overGap = null;
         for (const h of hazards) {
           const dx = Math.abs((h.at - race.distance) * h.rate);
           if (h.gap) {
-            if (!h.safe && dx < h.width / 2 - .22) overGap = true;
+            if (!h.safe && dx < h.width / 2 - .22) overGap = h;
             continue;
           }
           if (race.fever || h.safe || dx >= h.width / 2 + .43) continue;
           const bottom = obstacleBottom(h, race.distance);
           if (race.y < bottom + h.height - .08 && race.y + 1.65 > bottom) {
+            if (block(h)) continue;
             race.reason = h.kind;
             return;
           }
         }
-        if (race.y < -.6) race.reason = 'fall';
+        if (overGap && race.y < -.6) {
+          if (!block(overGap)) {
+            race.reason = 'fall';
+            return;
+          }
+          // 실제로 떨어질 때만 소모하고 반대쪽 발판까지 튕겨 올린다.
+          race.grounded = true;
+          jump();
+        }
         if (overGap && race.grounded && !race.fever) {
           grace = .085;
           race.grounded = false;
@@ -355,11 +395,13 @@
       runner: {
         goal: 1000, legMeters: 200, characters: ['쵸리', '꾸리', '방울이', '그리미', '두루뭉'],
         doubleAt: 50, stars: 10, feverSeconds: 3.5, boost: 1.85, shakeSeconds: .24,
+        shieldMeters: [261, 778], shieldBurstSeconds: .42,
         speed: 8, maxSpeed: 12, acceleration: 0.018
       }
     };
     const RESET_TAP_COUNT = 10;
     const RESET_WINDOW_MS = 10_000;
+    const PARTY_SECONDS = 3.77; // 마지막 폭죽이 펼쳐지고 다섯 주자가 모두 착지한 장면
     const timeFormat = new Intl.DateTimeFormat('ko-KR', {
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
     });
@@ -367,15 +409,15 @@
     // 구간별 풍경과 지형은 각각 한 장에 왼쪽 위부터 2×2로 담았다. 첫 구간은 별도 그림을 쓴다.
     const stages = [
       { name: '호수 마을', accent: '#ffd06a', mist: '#2a2052', pillar: [30, 3, 95, 211],
-        sheep: { wool: '#ffdfba', scarf: '#ef5248', hat: 'sailor' } },
+        gem: ['#ffe7a1','#ff8660','#7b3158'], sheep: { wool: '#ffdfba', scarf: '#ef5248', hat: 'sailor' } },
       { name: '반딧불 숲', accent: '#5be7b5', mist: '#103841', pillar: [163, 10, 91, 204],
-        sheep: { wool: '#65db86', scarf: '#ffb52e', hat: 'sprout' } },
+        gem: ['#eeff9e','#39ee93','#085345'], sheep: { wool: '#65db86', scarf: '#ffb52e', hat: 'sprout' } },
       { name: '벚꽃 섬', accent: '#ff9abd', mist: '#632d5a', pillar: [290, 10, 91, 204],
-        sheep: { wool: '#ff81ab', scarf: '#ce2179', hat: 'flower' } },
+        gem: ['#fff0fb','#ff64a6','#94205d'], sheep: { wool: '#ff81ab', scarf: '#ce2179', hat: 'flower' } },
       { name: '오로라 설원', accent: '#79d9ff', mist: '#152e6d', pillar: [416, 9, 94, 205],
-        sheep: { wool: '#73c8ff', scarf: '#e8384f', hat: 'winter' } },
+        gem: ['#f2ffff','#39dcff','#17459c'], sheep: { wool: '#73c8ff', scarf: '#e8384f', hat: 'winter' } },
       { name: '별빛 궁전', accent: '#c8a3ff', mist: '#402766', pillar: [546, 10, 95, 204],
-        sheep: { wool: '#b18aff', scarf: '#8841de', hat: 'crown' } }
+        gem: ['#ffefff','#cf86ff','#55279b'], sheep: { wool: '#b18aff', scarf: '#8841de', hat: 'crown' } }
     ];
 
     function runnerScene(canvas, redraw) {
@@ -504,15 +546,129 @@
         ctx.closePath();
         paint(...colors);
       }
-      function star(x, y, radius, turn = 0) {
+      const goldGem = ['#ffffa1', '#ffaf13', '#8c4213'];
+      function star(x, y, radius, turn = 0, gem = goldGem) {
         const points = [];
         for (let i = 0; i < 10; i++) {
           const r = radius * (i % 2 ? .57 : 1);
           const angle = turn + i * Math.PI / 5;
           points.push(x + r * Math.sin(angle), y - r * Math.cos(angle));
         }
-        polygon(points, gradient(y-radius, y+radius, '#ffffa1', '#ffaf13'), '#a85116', radius * .19);
+        polygon(points, gradient(y-radius, y+radius, gem[0], gem[1]), gem[2], radius * .16);
+        for (let i=0; i<20; i+=4) {
+          polygon([x,y,points[i],points[i+1],points[i+2],points[i+3]],'#ffffff66');
+        }
         oval(x - radius * .21, y - radius * .23, radius * .15, radius * .12, '#fffbe1');
+      }
+      function glint(x,y,r,color) {
+        polygon([x,y-r, x+r*.22,y-r*.22, x+r*.72,y, x+r*.22,y+r*.22,
+          x,y+r, x-r*.22,y+r*.22, x-r*.72,y, x-r*.22,y-r*.22],color);
+      }
+      function collectible(s,x,y,t,leg) {
+        const age = s.taken ? (t-s.taken)*4 : 0;
+        const gem = s.gold ? goldGem : stages[leg].gem;
+        const pulse = reduceMotion.matches ? 0 : Math.sin(t*4+s.at);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.scale(unit,unit);
+        if (age < 1) {
+          ctx.save();
+          ctx.translate(0,-age);
+          const r = (s.gold ? .77 : .55)*(1-age);
+          const glow = ctx.createRadialGradient(0,0,r*.45,0,0,r*1.65);
+          glow.addColorStop(0,gem[0]+'d0');
+          glow.addColorStop(1,gem[1]+'00');
+          oval(0,0,r*1.65,r*1.65,glow);
+          if (s.gold) {
+            ctx.save();
+            ctx.scale(r,r);
+            polygon([-.5,-.93,-.65,-1.54,-.22,-1.32,0,-1.78,.22,-1.32,.65,-1.54,.5,-.93],
+              gradient(-1.65,-.9,'#fffbd4','#ffae00'),gem[2],.1);
+            oval(0,-1.21,.115,.115,'#f33b54');
+            ctx.restore();
+          }
+          star(0,0,r,pulse*.13,gem);
+          // 호수의 반짝임, 반딧불, 벚꽃, 얼음 결정, 궁전의 보석을 별에 새긴다.
+          if (s.gold || leg===0) glint(0,0,r*.46,'#fffef2');
+          if (!s.gold && leg===1) {
+            oval(0,0,r*.32,r*.32,'#ffff9e','#169362',r*.08);
+            oval(-r*.7,-r*.65,r*.13,r*.13,'#eaff79');
+          }
+          if (!s.gold && leg===2) {
+            for (let i=0;i<5;i++) {
+              oval(0,-r*.24,r*.135,r*.19,'#fffbfa');
+              ctx.rotate(Math.PI*.4);
+            }
+            oval(0,0,r*.115,r*.115,'#ffb41f');
+          }
+          if (!s.gold && leg===3) {
+            for (let i=0;i<3;i++) {
+              ctx.fillStyle='white';
+              ctx.fillRect(-r*.065,-r*.46,r*.13,r*.92);
+              ctx.rotate(Math.PI/3);
+            }
+          }
+          if (!s.gold && leg===4) polygon([0,-r*.46,r*.33,0,0,r*.46,-r*.33,0],'#952bea','#fff0ad',r*.09);
+          glint(r*.79,-r*.69,r*(.23+.09*pulse),'#fffef0');
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function goldBonus(x,y,age) {
+        ctx.save();
+        ctx.translate(x,y-unit*(reduceMotion.matches ? 0 : age));
+        ctx.globalAlpha=Math.min(1,(.65-age)*5);
+        ctx.font='900 '+Math.round(unit*.92)+'px system-ui';
+        ctx.textAlign='center';
+        ctx.lineWidth=unit*.16;
+        ctx.strokeStyle='#783024';
+        ctx.fillStyle='#fffa89';
+        ctx.strokeText('+3',0,0);
+        ctx.fillText('+3',0,0);
+        ctx.restore();
+      }
+
+      function shieldBadge(x,y,t) {
+        ctx.save();
+        ctx.translate(x,y+(reduceMotion.matches ? 0 : Math.sin(t*4)*unit*.09));
+        ctx.scale(unit,unit);
+        const halo=ctx.createRadialGradient(0,0,.5,0,0,1.28);
+        halo.addColorStop(0,'#c6ffff');
+        halo.addColorStop(1,'#00ecff00');
+        oval(0,0,1.28,1.28,halo);
+        const rim=[0,-.89,.76,-.6,.68,.15,.45,.56,0,.9,-.45,.56,-.68,.15,-.76,-.6];
+        polygon(rim,'#f6feff','#173f85',.16);
+        ctx.scale(.81,.81);
+        polygon(rim,gradient(-.85,.8,'#18deff','#2537ce'),'#68f8ff',.05);
+        polygon([0,-.85,0,.84,-.41,.51,-.63,.12,-.72,-.58],'#ffffff38');
+        glint(0,-.04,.57,'white');
+        glint(.83,-.75,.26,'white');
+        ctx.restore();
+      }
+      function shieldBubble(x,y,burst) {
+        const age=burst ? 1-burst/config.shieldBurstSeconds : 0;
+        const r=unit*(1.37+age*1.3);
+        ctx.save();
+        ctx.globalAlpha=1-age;
+        if (!burst) {
+          const bubble=ctx.createRadialGradient(x,y,r*.52,x,y,r);
+          bubble.addColorStop(0,'#96fffa00');
+          bubble.addColorStop(.84,'#6bdfff68');
+          bubble.addColorStop(1,'#3ea7ffbe');
+          oval(x,y,r,r,bubble,'#1a68be',unit*.16);
+          oval(x,y,r,r,'transparent','#ceffff',unit*.085);
+          ctx.beginPath();
+          ctx.arc(x,y,r*.86,3.73,4.37);
+          ctx.strokeStyle='white';
+          ctx.lineWidth=unit*.1;
+          ctx.stroke();
+        }
+        for(let i=0;i<(burst?12:2);i++){
+          const a=i*Math.PI/(burst?6:1)-.65;
+          glint(x+Math.cos(a)*r,y+Math.sin(a)*r,unit*(burst ? .36 : .22),i%2?'#77ffff':'white');
+        }
+        ctx.restore();
       }
       function gradient(y, bottom, topColor, bottomColor) {
         const fill = ctx.createLinearGradient(0, y, 0, bottom);
@@ -745,19 +901,98 @@
         ctx.restore();
       }
 
-      return function draw(race) {
+      function rainbow(x,y,race,strength) {
+        const t = race.time;
+        const colors = ['#ff587e','#ff9a32','#fff367','#5afba1','#58e5ff','#b58aff'];
+        ctx.save();
+        ctx.globalAlpha = strength*.92;
+        // 현재 수직 속도를 따라 꼬리를 휘게 해 도약과 착지를 구분한다.
+        const bend = reduceMotion.matches ? 0 : Math.max(-1.4,Math.min(1.4,race.vy*.12));
+        const wave = reduceMotion.matches ? 0 : Math.sin(t*12)*.26;
+        const edge = x-Math.min(x,unit*8);
+        for (let i=0; i<colors.length; i++) {
+          const glow=ctx.createLinearGradient(edge-unit,0,x,0);
+          glow.addColorStop(0,colors[i]+'99');
+          glow.addColorStop(.52,colors[i]);
+          glow.addColorStop(1,'white');
+          const line = y+(i-2.5)*unit*.43;
+          ctx.beginPath();
+          ctx.moveTo(x,line);
+          ctx.bezierCurveTo(x-unit,line,edge+unit,line+(bend+wave)*unit,edge,line+(bend-wave)*unit);
+          ctx.lineWidth=unit*.46;
+          ctx.strokeStyle=glow;
+          ctx.stroke();
+        }
+        if (!reduceMotion.matches) {
+          for (let i=0;i<17;i++) {
+            const px=w*(1.4-(i*.618+t*1.55)%1*1.8);
+            const py=floor*(.23+(i*13%17)*.041);
+            const width=unit*(1.8+i%5);
+            const shine=ctx.createLinearGradient(px,0,px+width,0);
+            shine.addColorStop(0,'#ffffffbb');
+            shine.addColorStop(1,'#ffffff00');
+            box(px,py,width,unit*.065,.9,shine);
+          }
+        }
+        ctx.restore();
+      }
+
+      function fireworks(elapsed) {
+        const scale = Math.min(w,floor);
+        ctx.save();
+        ctx.fillStyle=gradient(0,floor,'#1109448c','#24095437');
+        ctx.fillRect(0,0,w,floor);
+        ctx.lineCap='round';
+        for (let i=0;i<10;i++) {
+          const age=elapsed-i*.36;
+          if (age<0 || age>1.55) continue;
+          const cx=w*[.19,.81,.5,.12,.87][i%5];
+          const cy=floor*[.27,.25,.68,.62,.57][i%5];
+          const color=stages[i%5].accent;
+          const reach=scale*(.2+.03*(i%3));
+          const haze=ctx.createRadialGradient(cx,cy,0,cx,cy,reach);
+          haze.addColorStop(0,color+'ae');
+          haze.addColorStop(1,color+'00');
+          ctx.globalAlpha=1-age/1.55;
+          oval(cx,cy,reach,reach,haze);
+          for (let n=0;n<36;n++) {
+            const a=n*Math.PI/18+i;
+            const radius=reach*(n%2 ? .68 : 1)*(1-Math.exp(-3*age));
+            const dx=Math.cos(a)*radius, dy=Math.sin(a)*radius;
+            const x=cx+dx, y=cy+dy+scale*.065*age*age;
+            ctx.globalAlpha=Math.max(0,1-(age/1.55)**2);
+            ctx.strokeStyle=color;
+            ctx.lineWidth=scale*.004;
+            ctx.beginPath();
+            const tail=.58*(1-age/1.55);
+            ctx.moveTo(x-dx*tail,y-dy*tail-scale*.045*age);
+            ctx.quadraticCurveTo(x-dx*tail*.28,y-dy*tail*.28-scale*.038*age,x,y);
+            ctx.stroke();
+            if (n%3===0) glint(x,y,scale*.015,'#fffac7');
+            else oval(x,y,scale*.004,scale*.004,'white');
+          }
+        }
+        ctx.restore();
+      }
+
+      return function draw(race, celebration = null) {
         if (!w) return;
         const t = race?.time || 0;
-        const d = race?.distance || 0;
-        const leg = race?.leg || 0;
+        const won = celebration !== null;
+        const d = won ? config.goal : race?.distance || 0;
+        const leg = won ? config.characters.length-1 : race?.leg || 0;
         landscape(d, leg);
         if (!race) {
           platform(0, w, 0, leg);
+          if (won) fireworks(celebration);
           const size = Math.min(h * .143, w * .187);
           for (let i = 0; i < config.characters.length; i++) {
             const x = w/2 + (i - (config.characters.length-1)/2) * size;
-            oval(x, floor, size*.43, size*.048, '#1d113986');
-            character(i, x, floor, size);
+            const phase = won && !reduceMotion.matches ? (celebration-i*.09) % .96 : 0;
+            const p = Math.max(0,Math.min(1,phase/.52));
+            const hop = 4*p*(1-p)*Math.min(size*.55,h*.07);
+            oval(x, floor, size*.43-hop*.26, size*.048, '#1d113986');
+            character(i, x, floor-hop, size);
           }
           return;
         }
@@ -779,6 +1014,10 @@
           left = end;
         }
         platform(left, w, d * unit, leg);
+        const look = feverLook(race.fever, reduceMotion.matches);
+        const size = unit * look.size;
+        const feet = floor-race.y*unit;
+        if (race.fever) rainbow(x,feet-size*.44,race,look.glow);
         if (screenX(race.goal) < w + unit) {
           const pole = screenX(race.goal);
           box(pole-2, floor - 5*unit, 4, 5*unit, 2, '#ffc65a', '#522947', 1);
@@ -804,21 +1043,24 @@
         for (const s of race.stars) {
           const sx = screenX(s.at);
           if (sx < -unit || sx > w + unit) continue;
-          const age = s.taken ? (t - s.taken) * 4 : 0;
-          if (age < 1) star(sx, floor - (s.y+age)*unit, unit*.51*(1-age), Math.sin(t*5+s.at)*.2);
+          if (!s.taken || t-s.taken<.25) collectible(s,sx,floor-s.y*unit,t,leg);
         }
-        const look = feverLook(race.fever, reduceMotion.matches);
-        const size = unit * look.size;
+        for (const item of race.shields) {
+          const sx=screenX(item.at);
+          if (!item.taken && !race.shield && sx>-unit && sx<w+unit) shieldBadge(sx,floor-item.y*unit,t);
+        }
         if (race.used === 2 && race.vy > 4) {
           const trail = (12.8 - race.vy) / 8.8;
           for (const side of [-1, 1]) {
-            star(x + side*unit*(.4+trail), floor-(race.y-trail)*unit, unit*.42*(1-trail));
+            star(x + side*unit*(.4+trail), floor-(race.y-trail)*unit, unit*.42*(1-trail),0,stages[leg].gem);
           }
         }
         if (race.y >= 0) oval(x, floor, size*.5, unit*.14, '#173d4842');
         if (race.impact && !reduceMotion.matches) landing(x, race.impact);
+        if ((race.shield && !race.fever) || race.burst) shieldBubble(x,feet-unit,race.burst);
         ctx.globalAlpha = look.alpha;
-        character(race.leg, x, floor-race.y*unit, size, t, !race.grounded, look.glow);
+        character(leg, x, feet, size, t, !race.grounded, look.glow);
+        if (t-race.goldTime < .65) goldBonus(x,feet-size*1.12-unit*.45,t-race.goldTime);
         ctx.restore();
       };
     }
@@ -840,7 +1082,8 @@
       let resetTaps = 0, resetDeadline = 0;
       let best = 0, race, last, pending = 0, animation;
       let mode = 'menu';
-      const draw = runnerScene(get('track'), () => draw(race));
+      let celebration = null;
+      const draw = runnerScene(get('track'), () => draw(race, celebration));
       get('relay-rule').textContent = config.legMeters + 'm마다 친구가 바뀌어요. 다 함께 ' + goalText + '를 달리면 통과해요!';
       get('double-rule').textContent = config.doubleAt + 'm';
       get('star-rule').textContent = config.stars + '개';
@@ -858,10 +1101,14 @@
         get('run-best').textContent = '최고 ' + best + ' m';
         tip.hidden = !playing;
         label.textContent = { menu: '달리기 시작', paused: '계속 달리기', result: '다시 달리기', playing: '점프' }[next];
-        draw(race);
+        draw(race, celebration);
       }
 
-      function menu(result) {
+      function menu(result, animate = false) {
+        cancelAnimationFrame(animation);
+        const party = result?.reason === 'clear';
+        const playParty = party && animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        celebration = party ? (playParty ? 0 : PARTY_SECONDS) : null;
         race = null;
         resetTaps = 0;
         if (result) {
@@ -882,6 +1129,15 @@
             config.stars + '개를 모으면 커져서 무적 질주!';
         }
         screen(result ? 'result' : 'menu');
+        if (playParty) {
+          const start = performance.now();
+          function celebrate(now) {
+            celebration = Math.min(PARTY_SECONDS,Math.max(0,(now-start)/1000));
+            if (celebration < PARTY_SECONDS) animation = requestAnimationFrame(celebrate);
+            draw(null, celebration);
+          }
+          animation = requestAnimationFrame(celebrate);
+        }
       }
 
       function finishRace() {
@@ -897,7 +1153,7 @@
         hud();
         tip.textContent = reason === 'clear' ? '결승선 도착!' : reason === 'fall' ? '앗, 낭떠러지!' : '앗, 충돌!';
         label.textContent = distance + ' m';
-        setTimeout(() => menu(result), 650);
+        setTimeout(() => menu(result, true), 650);
       }
       title.onclick = () => {
         if (mode !== 'result') return;
@@ -923,6 +1179,8 @@
           root.style.setProperty('--accent', stage.accent);
         }
         text(get('run-goal'), config.characters[race.leg] + ' · ' + stage.name);
+        const shield = race.shield ? '보호막 1개' : race.burst ? '보호막 사용' : '';
+        text(get('shield-state'), shield);
         text(get('run-meters'), d + ' / ' + goal + ' m');
         get('run-progress').style.width = (race.distance / goal * 100) + '%';
         text(get('run-stars'), active ? '피버 ' + race.fever.toFixed(1) + '초' : '★ ' + race.charge + ' / ' + config.stars);
@@ -944,6 +1202,8 @@
       }
       function startRace() {
         if (mode === 'ending') return;
+        cancelAnimationFrame(animation);
+        celebration = null;
         if (mode !== 'paused') {
           race = createRace(config);
           pending = 0;

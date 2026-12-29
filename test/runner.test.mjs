@@ -119,6 +119,85 @@ test('날아오는 양은 달리면 통과하고 같은 높이로 점프하면 �
   }
 });
 
+test('황금별은 3개로 합산하고 피버 기준을 넘은 별은 다음 충전에 남긴다', () => {
+  for (const count of [6, 7, 8, 9]) {
+    const race = createRace(config);
+    assert.equal(race.stars.filter(s => s.gold).length, 9);
+    const gold = race.stars.find(s => s.gold);
+    race.distance = gold.at;
+    race.grounded = false;
+    race.y = gold.y - .8;
+    race.charge = count;
+    advance(race, 4);
+    assert.equal(race.total, 3);
+    assert.equal(race.charge, (count+3)%10);
+    assert.equal(race.fever > 0, count >= 7);
+    assert.ok(gold.taken);
+  }
+});
+
+test('두 보호막 지점에서 획득할 수 있고 한 번의 충돌만 막는다', () => {
+  for (const at of config.shieldMeters) {
+    const race = createRace(config);
+    race.distance = at-1;
+    advance(race, 15);
+    assert.equal(race.shield, true);
+    const [first,second] = race.hazards.filter(h => h.at > at && h.kind !== 'sky');
+    while (race.distance < first.at && !race.reason) race.step(dt);
+    assert.equal(race.reason, '');
+    assert.equal(race.shield, false);
+    assert.ok(race.burst > 0 && first.safe);
+    advance(race, 600);
+    assert.equal(race.reason, second.gap ? 'fall' : second.kind);
+    assert.equal(race.burst, 0);
+  }
+});
+
+test('보호막은 피버 중 유지되고 이미 보유한 상태에서는 중첩되지 않는다', () => {
+  const race = createRace(config);
+  race.distance = 260;
+  race.fever = 2;
+  advance(race, 100);
+  assert.equal(race.shield, true);
+  assert.equal(race.reason, '');
+  assert.equal(race.total, 3);
+  assert.equal(race.charge, 3);
+  race.fever = 0;
+  race.distance = 776;
+  advance(race, 150);
+  assert.equal(race.shield, false);
+  assert.equal(race.reason, '');
+  advance(race, 190);
+  assert.equal(race.reason, 'low');
+});
+
+test('보호막은 공중 양과 부딪히거나 좁고 넓은 낭떠러지에 빠질 때도 한 번만 작동한다', () => {
+  for (const at of [49,87,108]) {
+    const race = createRace(config);
+    race.distance = at-5;
+    race.shield = true;
+    if (at === 87) race.jump();
+    while (race.distance < at+9 && !race.reason) race.step(dt);
+    assert.equal(race.reason, '');
+    assert.equal(race.shield, false);
+    assert.ok(race.hazards.find(h => h.at === at).safe);
+    assert.equal(race.grounded, true);
+  }
+});
+
+test('낭떠러지 끝에서 늦게 점프해도 추락하기 전에는 보호막을 쓰지 않는다', () => {
+  const race = createRace(config);
+  race.distance = 47;
+  race.shield = true;
+  advance(race, 8);
+  assert.ok(race.y < 0);
+  race.jump();
+  advance(race, 120);
+  assert.equal(race.reason, '');
+  assert.equal(race.shield, true);
+  assert.equal(race.grounded, true);
+});
+
 test('피버 2단 점프는 공중에서 끝나도 착지 때 한 번만 흔들리고 일반 착지는 흔들리지 않는다', () => {
   for (const fever of [0, .55]) {
     const race = createRace(config);
@@ -201,7 +280,8 @@ test('거리 기준은 1,000m로 고정하고 교체 중에도 점프를 유지�
 test('점프를 0.1초 앞당기거나 늦춰도 피버 유무와 관계없이 완주할 수 있다', () => {
   for (const offset of [-.10, 0, .10]) {
     const boosted = runCourse(config, offset);
-    const normal = runCourse({ ...config, stars: Infinity }, offset);
+    const normal = runCourse({ ...config, stars: Infinity, shieldMeters: [] }, offset);
     assert.ok(boosted.time < normal.time);
+    assert.ok(boosted.shield && !boosted.shields[1].taken);
   }
 });
