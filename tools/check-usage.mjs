@@ -30,7 +30,8 @@ async function play(game, {code}, i) {
   const ip = '192.0.2.' + (2 + i % 50);
   const post = (name, data, status) => call('/api/'+name,data,ip,status);
   const key = uuid();
-  await call(game==='runner'?'/runner/':'/');
+  await call('/');
+  await call(game==='runner'?'/runner/':'/find/');
   if (game==='character') {
     await post('visit',{});
     await post('start',{key:uuid(),direct:true},428);

@@ -833,10 +833,15 @@ test('신규 입장 네 조합에서 URL과 QR, 관리자, 기존 판과 직접 
     await access('character',character);
     await access('runner',runner);
     assert.deepEqual((await admin('list',{rowsOnly:true})).access,{character,runner});
-    assert.equal((await page('/admin')).status,200);
+    assert.equal(await (await page('/admin')).text(),'<html lang="ko">/find/');
+    for (const lobby of ['/','/index','/index.html']) {
+      const res=await page(lobby);
+      assert.equal(res.headers.get('Cache-Control'),'no-store');
+      assert.equal(await res.text(),`<html lang="ko" data-character="${character?'open':'closed'}" data-runner="${runner?'open':'closed'}">/`);
+    }
     assert.equal((await send('/api/start',{direct:true,key:uuid()})).status,character?200:423);
     for (const [game, open] of Object.entries({character,runner})) {
-      const root=game==='character'?'/':'/runner/';
+      const root=game==='character'?'/find/':'/runner/';
       const ticket=await admin('issue',{key:uuid(),game});
       for (const suffix of ['','index','index.html','#code='+ticket.code]) {
         const res=await page(root+suffix);
@@ -855,8 +860,10 @@ test('신규 입장 네 조합에서 URL과 QR, 관리자, 기존 판과 직접 
   assert.equal((await send('/api/start',{key:uuid(),restartFrom:key})).status,423);
   const redirect=await page('/runner');
   assert.equal(redirect.headers.get('location'),origin+'/runner/');
+  assert.equal((await page('/find')).headers.get('location'),origin+'/find/');
   db.exec('DROP TABLE game_access');
-  assert.match(await (await page('/')).text(),/unknown/);
+  assert.match(await (await page('/')).text(),/data-character="unknown" data-runner="unknown"/);
+  assert.match(await (await page('/find/')).text(),/data-access="unknown"/);
   assert.equal((await send('/api/start',{direct:true,key:uuid()})).status,503);
 });
 

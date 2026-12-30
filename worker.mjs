@@ -519,16 +519,23 @@ async function admin(db, body) {
   }
 }
 
+const pages = { character: '/find/', runner: '/runner/' };
 async function gamePage(env, url, game) {
   // 기존 판과 결과는 DB 장애나 신규 입장 중지 중에도 이 HTML에서 복원한다.
-  const html = await env.ASSETS.fetch(new URL(game === 'runner' ? '/runner/' : '/', url).href);
+  const html = await env.ASSETS.fetch(new URL(game ? pages[game] : '/', url).href);
   if (!html.ok) return html;
-  let access = 'unknown';
+  const access = { character: 'unknown', runner: 'unknown' };
   try {
-    const row = await env.DB.prepare('SELECT enabled FROM game_access WHERE game=?').bind(game).first();
-    if (row) access = row.enabled ? 'open' : 'closed';
+    const query = game
+      ? env.DB.prepare('SELECT game, enabled FROM game_access WHERE game=?').bind(game)
+      : env.DB.prepare('SELECT game, enabled FROM game_access');
+    for (const row of (await query.all()).results) {
+      if (Object.hasOwn(access, row.game)) access[row.game] = row.enabled ? 'open' : 'closed';
+    }
   } catch {}
-  return new Response((await html.text()).replace('<html lang="ko">', '<html lang="ko" data-access="' + access + '">'),
+  const flags = game ? `data-access="${access[game]}"`
+    : `data-character="${access.character}" data-runner="${access.runner}"`;
+  return new Response((await html.text()).replace('<html lang="ko">', `<html lang="ko" ${flags}>`),
     { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
@@ -536,13 +543,15 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const route = url.pathname;
   if (request.method === 'GET' || request.method === 'HEAD') {
-    if (['/', '/index', '/index.html'].includes(route)) return gamePage(env, url, 'character');
-    if (route === '/runner') return Response.redirect(new URL('/runner/' + url.search, url), 308);
-    if (['/runner/', '/runner/index', '/runner/index.html'].includes(route)) return gamePage(env, url, 'runner');
+    if (['/', '/index', '/index.html'].includes(route)) return gamePage(env, url);
+    for (const [game, path] of Object.entries(pages)) {
+      if (route === path.slice(0, -1)) return Response.redirect(new URL(path + url.search, url), 308);
+      if ([path, path+'index', path+'index.html'].includes(route)) return gamePage(env, url, game);
+    }
   }
   if (route === '/admin') {
     if (request.method === 'GET') {
-      const html = await env.ASSETS.fetch(new URL('/', url).href);
+      const html = await env.ASSETS.fetch(new URL(pages.character, url).href);
       return new Response(html.body, { status: html.status, headers: {
         ...headers, 'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",

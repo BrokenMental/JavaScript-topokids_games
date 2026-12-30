@@ -9,7 +9,7 @@ const origin = 'http://' + host + ':' + port;
 
 async function asset(url) {
   const path = decodeURIComponent(new URL(url).pathname);
-  const html = path === '/' || path === '/runner/';
+  const html = ['/', '/find/', '/runner/'].includes(path);
   if (!html && !/^\/images\/(?:game-qr\.png|logo\.webp|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path)
       && !/^\/runner\/images\/(?:[a-z]+|[가-힣]+\/character)\.webp$/.test(path))
     return new Response(null, { status: 404 });

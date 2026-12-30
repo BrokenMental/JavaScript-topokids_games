@@ -1,0 +1,3597 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0ff">
+  <link rel="icon" type="image/webp" href="/images/쵸리/character.webp?v=2">
+  <title>캐릭터 찾기!</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
+      color: #29243f;
+      background: #f4f0ff;
+      font-synthesis: none;
+      --muted: #625b75;
+      --purple: #5338a4;
+      --line: #e6dff4;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { overflow: clip; overscroll-behavior: none; }
+
+    body {
+      margin: 0;
+      --base: white;
+      --check: #8793ab12;
+      --glow: #ffffffaa;
+      background:
+        radial-gradient(ellipse at 50% 38%, var(--glow), transparent 72%),
+        repeating-linear-gradient(90deg, var(--check) 0 16px, transparent 16px 32px),
+        repeating-linear-gradient(var(--check) 0 16px, transparent 16px 32px), var(--base);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+      max-width: 480px;
+      margin-inline: auto;
+      height: 100vh;
+      height: 100dvh;
+      padding: max(20px, env(safe-area-inset-top), env(safe-area-inset-bottom)) clamp(14px, 5vw, 24px);
+    }
+
+    #instagram {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(105deg, #7036ae, #bc2062); color: white;
+      min-height: 44px; margin: 0 14px 14px; border-radius: 13px;
+      font-size: .94rem; font-weight: 800; text-decoration: none;
+    }
+    #instagram svg { width: 20px; height: 20px; }
+    #meet {
+      --ink: #173f3a; color: var(--ink); text-align: center;
+      border: 2px solid; box-shadow: 0 6px #75cdb2, 0 8px var(--ink);
+      padding: clamp(10px, 3.5dvh, 28px) 12px; background: white;
+    }
+    #meet-step { display: inline-block; background: #dbf9ee; border-radius: 24px; padding: 6px 16px; font-size: .9rem; font-weight: 800; }
+    #portrait { margin: 12px auto 4px; }
+    #portrait canvas { display: block; width: min(61vw, 36dvh, 254px); margin: auto; }
+    #meet-name { font-size: clamp(1.55rem, 5dvh, 2.3rem); font-weight: 900; }
+    #meet-tip { margin-top: 6px; color: #426057; font-size: .93rem; letter-spacing: -.025em; }
+    #meet-tip strong { color: #146556; background: linear-gradient(transparent 62%, #c5f3de 62%); }
+    #meet-nav {
+      display: grid; grid-template-columns: 2fr 3fr; gap: 12px;
+      margin: clamp(12px, 3dvh, 24px) auto 0; max-width: 320px;
+    }
+    #ready { grid-column: 1 / -1; justify-self: center; }
+    #meet-prev { --side: #bfebdc; --front: #76bfa8; }
+    #meet-prev > span { background: #effff8; box-shadow: inset 0 2px white, 0 1px 0 1px #46836f; }
+    #meet-prev span::before, #meet-next span::after {
+      content: ''; width: 9px; height: 9px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg);
+    }
+    #meet-prev span::before { transform: rotate(-135deg); }
+    #ready-panel { position: relative; display: flow-root; }
+    #ready-panel h2 { font-size: clamp(1.5rem, 4dvh, 2rem); letter-spacing: -.05em; }
+    #ready-title:focus { outline: none; }
+    #ready-panel p { margin: 6px auto 0; color: #426057; font-size: .95rem; line-height: 1.55; word-break: keep-all; text-wrap: balance; }
+    #friend-strip {
+      display: flex; overflow: hidden; margin: clamp(12px, 3dvh, 24px) -10px;
+      mask-image: linear-gradient(to right, transparent, black 7% 93%, transparent);
+    }
+    .friend-group { display: flex; flex: none; min-width: 100%; }
+    .friend-group div { width: clamp(94px, 31vw, 140px); flex-grow: 1; font-weight: 800; }
+    .friend-group img { display: block; width: 100%; height: min(29vw, 22dvh, 130px); object-fit: contain; margin-bottom: 5px; }
+    #strip-toggle {
+      position: absolute; top: -39px; right: 0; width: 44px; height: 44px; place-items: center;
+      border: 0; border-radius: 50%; background: transparent; color: var(--ink);
+    }
+    #strip-toggle::before { content: ''; width: 12px; height: 14px; border-inline: 4px solid; }
+    #ready-panel:has(.paused) #strip-toggle::before { width: 0; border: 8px solid transparent; border-left: 12px solid; margin-left: 10px; }
+    @media (prefers-reduced-motion: no-preference) {
+      #portrait canvas { animation: greet .32s ease-out both; }
+      @keyframes greet { from { transform: translateY(8px) scale(.93); opacity: .4; } }
+      .friend-group { animation: parade var(--parade-time) linear infinite; }
+      #friend-strip.paused .friend-group { animation-play-state: paused; }
+      @keyframes parade { to { transform: translateX(-100%); } }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #strip-toggle, .friend-group[aria-hidden] { display: none; }
+      #friend-strip { mask-image: none; }
+      .friend-group { width: 100%; flex-wrap: wrap; }
+      .friend-group div { width: 20%; min-width: 49px; font-size: .82rem; }
+      .friend-group img { height: min(16vw, 16dvh, 76px); }
+    }
+    @media (max-height: 480px) {
+      #meet-step { font-size: .8rem; padding-block: 3px; }
+      #meet-name { font-size: 1.22rem; }
+      #meet-tip { font-size: .8rem; margin-top: 2px; }
+      #meet-nav { margin-top: 8px; }
+      #meet-nav button { min-height: 44px; }
+      #ready-panel h2 { font-size: 1.05rem; }
+      #portrait, #friend-strip { margin-block: 4px; }
+      #strip-toggle { top: -34px; }
+      #portrait canvas { width: min(43vw, 30dvh); }
+      #ready-panel p { font-size: .78rem; }
+    }
+
+    section {
+      padding: clamp(16px, 5vw, 24px);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: #fffdfd;
+      box-shadow: 0 12px 32px #39256610;
+    }
+
+    h1, h2, p, dl { margin: 0; }
+    h1, #result-title { letter-spacing: -.055em; }
+    body:has(:is(#intro, #meet):not([hidden])) {
+      --base: #e5fbef;
+      --check: #63c2ab21;
+      --glow: #fffce5;
+    }
+    #intro, #round-guide { --ink: #173f3a; }
+    #intro {
+      position: relative;
+      display: grid;
+      color: var(--ink);
+      background: linear-gradient(white 50%, #f2fff9 50%);
+      border: 2px solid var(--ink);
+      border-radius: 30px;
+      padding: clamp(14px, 4.8vw, 22px);
+      box-shadow: 0 6px 0 #75cdb2, 0 8px 0 var(--ink), 0 20px 32px #346c5824;
+      grid-template-rows: 1fr auto 1fr;
+      justify-items: center;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+    #intro-logo {
+      display: block;
+      margin: 0 auto;
+      width: auto;
+      height: 150px;
+      height: clamp(104px, 50dvh - 156px, 186px);
+      /* 가로형 로고 양쪽에 QR 버튼만큼 여유를 둔다. */
+      max-height: calc((90vw - 120px) * 636 / 900);
+    }
+    #intro > div { width: 100%; }
+    #intro-title {
+      margin-top: 8px;
+      font-size: clamp(2rem, 9vw, 2.7rem);
+      font-weight: 900;
+      line-height: 1.23;
+      color: var(--ink);
+    }
+    #intro p { line-height: 1.6; font-size: clamp(.87rem, 3.9vw, 1.04rem); }
+    #intro .rule {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(6px, 2vw, 12px);
+      padding: 8px;
+      border: 1px solid #f2d297;
+      border-radius: 15px;
+      background: #fff8df;
+      text-align: left;
+      font-weight: 650;
+      line-height: 1.4;
+    }
+    .rule svg { width: clamp(28px, 9vw, 38px); flex-shrink: 0; }
+    .rule small { display: block; font-size: .88em; color: #775632; font-weight: 550; }
+    #art-notice { display: grid; justify-items: center; gap: 4px; margin-top: 6px; }
+    #art-status { color: #805019; font-weight: 650; word-break: keep-all; }
+    #retry-art { min-height: 44px; padding: 4px 16px; border-radius: 12px; border: 1px solid #77bfae;
+      background: white; color: #13584b; place-items: center; font-weight: 750; font-size: .9rem; }
+    #intro:has(#art-notice:not([hidden])) { grid-template-rows: auto auto auto; overflow-y: auto; }
+    #round-rule { color: #b63d21; font-size: 1.25em; font-weight: 900; }
+    #cast-rule {
+      margin-top: clamp(10px, 2dvh, 18px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #226553; letter-spacing: -.03em;
+      font-weight: 750; word-break: keep-all;
+    }
+    #cast-rule::before, #cast-rule::after {
+      content: "";
+      flex: 1;
+      border-top: 2px dotted #92cbb7;
+    }
+    #friends {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(4px, 1.5vw, 8px);
+      margin-top: 12px;
+      font-size: clamp(.75rem, 3.5vw, .9rem);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    #friends canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: contain;
+      margin-bottom: 7px;
+      padding: 3px;
+      background: white;
+      border-radius: 30%;
+      border: 1px solid #c4e7db;
+      box-shadow: 0 3px 0 #d5f0e6;
+    }
+
+    button {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      appearance: none;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button > span { pointer-events: none; }
+    #qr-open, #qr-close, #lobby {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      padding: 0;
+      color: #173f3a;
+      background: white;
+      border: 1px solid #b6d9cc;
+      border-radius: 14px;
+      box-shadow: 0 2px 0 #173f3a24;
+      font-weight: 850;
+    }
+    #lobby { left:9px; right:auto; display:grid; text-decoration:none; }
+    #qr-open:active, #qr-close:active, #lobby:active { background: #dbf9ee; transform: translateY(1px); }
+    #result-links { display:flex; align-items:center; margin:0 10px 10px; gap:7px; }
+    #result-links #instagram { flex:1; margin:0; letter-spacing:-.045em; }
+    #result-links .back { display:grid; place-items:center; min-height:44px; padding:0 10px; border-radius:13px;
+      background:#e7f6ef; color:#174d44; text-decoration:none; font-size:.86rem; font-weight:800; white-space:nowrap; }
+    @media (max-width:360px), (orientation:landscape) and (max-height:480px) {
+      #result-links #instagram { font-size:.76rem; gap:4px; }
+      #result-links .back { padding-inline:6px; font-size:.77rem; }
+    }
+    #qr-dialog {
+      width: min(360px, 94vw);
+      max-width: none;
+      max-height: 96dvh;
+      padding: 0;
+      border: 2px solid #173f3a;
+      border-radius: 24px;
+      color: #173f3a;
+      text-align: center;
+    }
+    #qr-dialog::backdrop { background: #0b1727ac; }
+    #qr-dialog > div { padding: 16px 8px; }
+    #qr-title { font-size: 1.2rem; line-height: 32px; }
+    #qr-close { font-size: 1.6rem; border: none; box-shadow: none; }
+    #qr-dialog img {
+      display: block;
+      width: min(100%, 294px, 96dvh - 108px);
+      height: auto;
+      margin: 6px auto;
+      image-rendering: pixelated;
+    }
+    #qr-dialog p { font-size: .88rem; }
+    .key {
+      border: 1px solid var(--rim);
+      border-radius: 10px;
+      background: linear-gradient(to bottom, #ffffff85, transparent 28%), var(--side);
+      box-shadow: inset 0 calc(-1 * var(--depth)) var(--front), 0 2px 0 var(--rim);
+      padding: 1px var(--inset) var(--depth);
+    }
+    .key > span {
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      background: white;
+      box-shadow: 0 1px 0 #3b30542b, inset 0 1px white;
+    }
+    .key:is(:active, .pressed):enabled {
+      box-shadow: inset 0 2px 3px #23194640;
+    }
+    .key:is(:active, .pressed):enabled > span {
+      transform: translateY(calc(var(--depth) - 1px));
+      filter: brightness(.96);
+    }
+
+    :focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+
+    .action {
+      --rim: var(--ink);
+      --side: #ffcf50;
+      --front: #e9a233;
+      --depth: 8px;
+      --inset: 6px;
+      width: 100%;
+      max-width: 284px;
+      min-height: 60px;
+      padding-top: 3px;
+      border-width: 2px;
+      border-radius: 14px;
+      color: var(--ink);
+      font-size: 1.18rem;
+      font-weight: 850;
+      letter-spacing: -.03em;
+    }
+    .action > span {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      border-radius: 9px;
+      background: #ffe47a;
+      box-shadow: inset 0 2px #fff6bf, 0 1px 0 1px #b47421;
+    }
+    .action svg { width: 24px; }
+    .action:disabled { opacity: .6; cursor: default; }
+
+    .art {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      place-items: center;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border-radius: 13px;
+      background: white;
+    }
+
+    #round-preview { text-align: center; }
+    #preview-round { color: var(--purple); font-weight: 700; }
+    #round-preview:has(#round-guide:not([hidden])) {
+      padding-block: clamp(20px, 4.2dvh, 34px);
+      border: 2px solid #352957;
+      box-shadow: 0 6px #d6c9fc, 0 8px #352957, 0 18px 32px #48327f14;
+      background: linear-gradient(180deg, #f6f2ff, white 48%);
+    }
+    #round-preview:has(#round-guide:not([hidden])) #preview-round {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      background: #573aa1; color: white;
+      font-size: .86rem; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    #round-preview:has(#round-guide:not([hidden])) #preview-title {
+      margin: 16px 0 8px;
+      font-size: clamp(1.65rem, 7vw, 2.05rem); letter-spacing: -.055em; font-weight: 900;
+    }
+    #instructions {
+      line-height: 1.55; color: #453e59; font-weight: 600;
+      font-size: clamp(.98rem, 4.2vw, 1.12rem); letter-spacing: -.025em;
+      text-wrap: balance;
+      word-break: keep-all;
+    }
+    #round-tip {
+      margin: 12px auto 0; font-size: clamp(.82rem, 3.65vw, .94rem); color: #664814;
+      line-height: 1.55; word-break: keep-all; text-wrap: balance; letter-spacing: -.025em;
+    }
+    #round-tip > span { display: inline-block; }
+    #round-tip strong {
+      color: #724709; font-weight: 800;
+      background: linear-gradient(transparent 59%, #ffe9a1 59%);
+    }
+    #round-timing {
+      display: grid; grid-template-columns: 1fr 1fr; align-items: center;
+      margin: clamp(16px, 3dvh, 24px) auto;
+      padding-block: 13px;
+      max-width: 284px;
+      border-radius: 14px;
+      background: #f5f2ff; color: #655c79; border: 1px solid #e5dff6;
+      font-size: .85rem; font-weight: 650; letter-spacing: -.025em;
+    }
+    #round-timing span { display: flex; align-items: center; justify-content: center; gap: 7px; }
+    #round-timing span + span { border-left: 1px solid #d4c8f0; }
+    #round-timing strong { color: var(--purple); font-size: 1.24rem; line-height: 1.15; font-weight: 900; }
+    #begin-round { margin: auto; }
+
+    #preview-title {
+      margin: 8px 0 16px;
+      font-size: clamp(1.1rem, 5vw, 1.4rem);
+      line-height: 1.35;
+      word-break: keep-all;
+      text-wrap: balance;
+    }
+
+    #preview-art {
+      width: min(100%, 120px);
+      aspect-ratio: 1;
+      margin: 0 auto 14px;
+      border: 1px solid #dfd1fa;
+    }
+    .art canvas { width: 100%; height: 100%; object-fit: contain; }
+    #preview-art.name {
+      width: fit-content;
+      max-width: 100%;
+      aspect-ratio: auto;
+      min-height: 96px;
+      padding: 14px 24px;
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: var(--purple);
+      background: #f4f0ff;
+      overflow-wrap: anywhere;
+    }
+
+    #preview-countdown {
+      color: var(--purple);
+      font-size: 1.5rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+    #preview-art.group {
+      width: min(100%, 38dvh, 244px);
+      padding: 6px; border: none; background: #f1ebff;
+    }
+    #preview-art.names {
+      grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+      gap: 8px; aspect-ratio: auto; width: min(100%, 300px);
+    }
+    #preview-art.names span {
+      display: grid; place-items: center; width: 100%; min-height: clamp(42px, 9dvh, 70px);
+      background: white; color: var(--purple); font-size: 1.25rem; border-radius: 10px;
+    }
+    #preview-art:has(ol) { width: 100%; aspect-ratio: auto; border: none; background: none; }
+    #preview-art ol {
+      display: flex; justify-content: center; gap: clamp(4px, 1.5vw, 8px);
+      width: 100%; list-style: none; margin: 0; padding: 14px 0 0;
+    }
+    #preview-art li {
+      flex: 1 1 0; min-width: 0; max-width: min(124px, 28dvh); padding-bottom: 4px;
+      border: 1px solid #d4c8f0; border-radius: 12px; background: white;
+    }
+    #preview-art li strong {
+      display: grid; place-items: center; width: 26px; height: 26px; margin: -14px auto 4px;
+      border-radius: 50%; background: var(--purple); color: white; font-size: 1rem; line-height: 1;
+    }
+    #preview-art li canvas { display: block; height: auto; border-radius: 10px; }
+    #sequence-progress {
+      display: flex; gap: 7px; justify-content: center; align-items: center;
+      padding: 8px; margin-bottom: 12px; background: #f5f1ff; border-radius: 15px;
+    }
+    #sequence-progress > span {
+      display: grid; place-items: center; width: min(14vw, 7dvh, 52px); aspect-ratio: 1;
+      font-weight: 750; font-size: .9rem; color: #776997; border: 1px dashed #bfb2df;
+      background: white; border-radius: 25%;
+    }
+    #sequence-progress > span.done { border: 2px solid #00854b; }
+    #sequence-progress canvas { width: 100%; border-radius: 25%; }
+    #sequence-progress > span.next { color: white; background: var(--purple); border: none; }
+    #cards.sequence { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    #cards.sequence .card { grid-column: span 2; max-height: min(25dvh, 128px); }
+    #cards.sequence .card:nth-child(4) { grid-column: 2 / span 2; }
+    #cards.sequence .card:only-child, #cards.sequence .card:nth-child(4):last-child { grid-column: 3 / span 2; }
+    #cards.dense .word { font-size: clamp(.7rem, 3.15vw, .96rem); letter-spacing: -.06em; padding: 0; white-space: nowrap; }
+    #review .art.path {
+      display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+      gap: 2px 4px; height: auto; min-height: clamp(48px, 13dvh, 100px);
+    }
+    #review .path span { font-size: clamp(.67rem, 2.95vw, .84rem); padding: 0; line-height: 1.35; }
+    @media (max-height: 460px) {
+      #sequence-progress { padding: 4px; margin-bottom: 6px; }
+      #preview-art.group { width: min(100%, 34dvh); }
+      #preview-art.names { width: min(100%, 270px); }
+      #preview-art.names span { font-size: 1rem; }
+    }
+
+    .art span {
+      padding: 5px 10px;
+      border-radius: 20px;
+      background: #ffffffc7;
+      font-size: .82rem;
+      font-weight: 750;
+    }
+
+    .round-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    #round-title { font-size: 1rem; }
+    #seconds { font-size: 1.28rem; font-weight: 750; color: var(--purple); }
+    #seconds, #cleared-at, #elapsed { font-variant-numeric: tabular-nums; }
+
+    progress {
+      display: block;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      margin: 10px 0 16px;
+      border: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f0ebf7;
+      color: var(--purple);
+    }
+
+    progress::-webkit-progress-bar { background: #f0ebf7; }
+    progress::-webkit-progress-value { background: #8466cf; }
+    progress::-moz-progress-bar { background: #8466cf; }
+
+    #game { padding: clamp(10px, 3vw, 16px); }
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      gap: clamp(8px, 2.2vw, 10px);
+    }
+
+    .card {
+      width: 100%;
+      min-width: 0;
+      aspect-ratio: 1;
+      min-height: 44px;
+      max-height: max(44px, calc((100dvh - 180px) / var(--rows)));
+      color: inherit;
+      padding: 2px;
+      border: 1px solid #d6cce9;
+      border-radius: 13px;
+      background: white;
+    }
+    .card:is(:active, .pressed) {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 2px var(--purple);
+    }
+    .card .art { border-radius: 10px; }
+    .card .art span { padding: 3px; white-space: nowrap; }
+    .card.word {
+      place-items: center;
+      aspect-ratio: auto;
+      min-height: clamp(44px, 7dvh, 54px);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--purple);
+      overflow-wrap: anywhere;
+    }
+    #cards .correct {
+      position: relative;
+      z-index: 1;
+      border-color: #00854b;
+      box-shadow: 0 0 0 3px #00854b;
+    }
+    .correct::after {
+      content: "";
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: clamp(20px, 5vw, 26px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #00854b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain;
+    }
+    #game:has(.correct) #seconds { color: #00854b; }
+    #game:has(.correct) progress::-webkit-progress-value { background: #00854b; }
+    #game:has(.correct) progress::-moz-progress-bar { background: #00854b; }
+
+    body[data-outcome="miss"] {
+      --base: #ffe9e6;
+      --check: #ee39492b;
+      --glow: #fff6ea;
+      --accent: #b62d3c;
+    }
+    body[data-outcome="clear"] { --accent: #2055b8; }
+    body[data-outcome] #message { color: var(--accent); }
+    #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #result {
+      position: relative;
+      overflow: hidden auto;
+      padding: 0;
+      background: white;
+      border: 3px solid white;
+      box-shadow: 0 8px 0 #ffffff42, 0 18px 48px #120d3659;
+    }
+    .banner { text-align: center; }
+    #result-logo { display: block; margin: 0 auto; width: auto; }
+    #result-title {
+      font-weight: 900;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    [data-outcome="miss"] .banner {
+      position: relative; display: flex; flex-direction: column;
+      padding: 8px 8px 25px; border-bottom: 1px solid var(--line);
+    }
+    [data-outcome="miss"] #result-logo {
+      min-height: 0; max-width: 100%; object-fit: contain;
+    }
+    [data-outcome="miss"] #result-title {
+      position: absolute; bottom: 7px; right: 12px;
+      display: grid; place-items: center; min-height: 44px; padding: 4px 16px;
+      color: white; background: var(--accent); border: 3px solid white; border-radius: 24px;
+      box-shadow: 0 3px 8px #821d3629; font-size: clamp(1rem, 5vw, 1.35rem);
+    }
+    @media (min-height: 461px), (max-width: 459px) {
+      [data-outcome="miss"] #result { display: flex; flex-direction: column; }
+      [data-outcome="miss"] .banner { min-height: 72px; }
+      [data-outcome="miss"] #result-logo { height: min(82vw, 349px); }
+      [data-outcome="miss"] #result > :not(.banner) { flex-shrink: 0; }
+    }
+    #round-summary { color: #126051; font-size: 1rem; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+    #standing-row { align-items: center; gap: 4px; }
+    #standing-row dt { white-space: nowrap; }
+    #standing-row dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 3px 6px; }
+    #standing-row dd > span { white-space: nowrap; }
+    #standing-row strong { color: var(--accent); font-size: 1.2em; }
+    #percentile { border-radius: 12px; background: #def7ee; color: #11604c; padding: 3px 7px; font-size: .78em; }
+    dl { display: grid; gap: 12px; padding: 18px clamp(16px, 6vw, 32px) 22px; }
+    dl div { display: flex; justify-content: space-between; gap: 12px; }
+    dl div:first-child { align-items: center; padding-bottom: 10px; border-bottom: 1px dashed #d8cee7; }
+    #elapsed { font-size: 1.55rem; color: var(--accent); font-weight: 850; }
+    dt { color: var(--muted); }
+    dd { margin: 0; text-align: end; font-weight: 700; }
+    #review {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 0 clamp(12px, 4vw, 20px) 14px;
+      font-size: clamp(.88rem, 3.9vw, 1.05rem);
+      text-align: center;
+      font-weight: 700;
+      word-break: keep-all;
+    }
+    #review header {
+      grid-column: 1 / -1;
+      border-top: 1px dashed #d8cee7;
+      padding-top: 10px;
+      text-align: left;
+    }
+    #review h3 {
+      margin: 0 0 4px;
+      padding-left: 7px;
+      border-left: 4px solid var(--purple);
+      color: var(--purple); font-size: .84rem; line-height: 1.2;
+    }
+    #review-question {
+      line-height: 1.45;
+      letter-spacing: -.025em;
+    }
+    #review figure {
+      margin: 0;
+      padding: 7px;
+      border-radius: 14px;
+      background: #f1edff;
+      color: var(--purple);
+    }
+    #review figure:last-child { background: #ffebec; color: var(--accent); }
+    #review figcaption { font-size: .9em; margin-bottom: 5px; }
+    #review .art { height: clamp(62px, 13dvh, 100px); }
+    #review img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    #result:where(:has(#review:not([hidden]))) dl { padding-block: 12px; gap: 6px; }
+    @media (max-height: 650px) {
+      main { padding-block: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom)); }
+      #intro { gap: 10px; padding-block: 12px; }
+      #intro-logo { height: clamp(70px, 50dvh - 148px, 165px); }
+      #friends canvas { max-width: 9dvh; margin-inline: auto; }
+    }
+    @media (max-height: 560px) {
+      #intro { gap: 8px; padding-block: 10px; }
+      #intro-title { font-size: 1.75rem; margin-top: 4px; }
+      #intro p, #review { font-size: .82rem; }
+      #intro .rule { padding: 4px; }
+      #friends, #cast-rule { margin-top: 6px; }
+      #friends { font-size: .75rem; }
+      #friends canvas { margin-bottom: 4px; }
+      .action { min-height: 48px; font-size: 1.05rem; }
+      #result dl { padding: 8px 16px; gap: 4px; font-size: .88rem; }
+      dl div:first-child { padding-bottom: 4px; }
+      #elapsed { font-size: 1.25rem; }
+      #review { padding: 0 10px 8px; gap: 6px; }
+      #review header { padding-top: 6px; }
+    }
+    @media (max-height: 460px) {
+      main { padding-block: 9px; }
+      #intro > div:first-child { display: flex; align-items: center; justify-content: center; gap: 12px; }
+      #intro-logo { height: clamp(58px, 27dvh, 110px); margin: 0; }
+      #intro-title { margin: 0; font-size: 1.6rem; }
+      #round-preview, #round-preview:has(#round-guide:not([hidden])) { padding-block: 12px; }
+      #round-preview:has(#round-guide:not([hidden])) #preview-title { font-size: 1.25rem; margin: 6px 0; }
+      #round-preview:has(#round-guide:not([hidden])) #preview-round { padding-block: 3px; }
+      #round-timing { margin-block: 8px; padding-block: 6px; }
+      #instructions { font-size: .9rem; line-height: 1.35; }
+      #round-tip { margin-top: 5px; line-height: 1.3; font-size: .8rem; }
+      #preview-title { font-size: 1.05rem; margin: 6px 0 10px; }
+      #preview-art { width: min(32dvh, 120px); margin-bottom: 8px; }
+      #review figure { padding: 4px; }
+      #game { padding: 8px; }
+      #cards { gap: 6px; }
+      .card { max-height: max(44px, calc((100dvh - 108px) / var(--rows))); }
+      #seconds { font-size: 1rem; }
+      progress { height: 6px; margin: 4px 0 6px; }
+    }
+    @media (max-width: 410px) and (max-height: 460px) {
+      #intro > div:first-child { padding-right: 42px; gap: 5px; }
+      #intro-title { font-size: 1.3rem; }
+      #intro-logo { max-height: 18vw; }
+    }
+    @media (max-width: 310px) {
+      main { padding-inline: 8px; }
+      #game { padding-inline: 6px; }
+      #cards { gap: 6px; }
+    }
+    @media (max-width: 459px) and (max-height: 440px) {
+      #intro { gap: 4px; padding: 6px 10px; }
+      #intro-logo { height: 23dvh; }
+      #intro .rule { padding: 2px; line-height: 1.2; }
+      #cast-rule, #friends { margin-top: 3px; }
+      #friends canvas { margin-bottom: 2px; }
+      [data-outcome="clear"] #result .banner { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+      [data-outcome="clear"] #result #result-logo { grid-row: 1 / 4; }
+      #round-summary { font-size: .77rem; }
+      #result dl { padding-block: 4px; gap: 2px; }
+      #result #review { padding-block: 3px; gap: 2px; }
+      #review .art { height: clamp(42px, 14dvh, 60px); }
+      [data-outcome="miss"] #result .banner {
+        min-height: 50px; padding: 3px 8px 3px 12px; align-items: flex-start;
+      }
+      [data-outcome="miss"] #result #result-logo { max-width: 46%; margin: 0; }
+      [data-outcome="miss"] #result-title { bottom: 2px; }
+    }
+    @media (max-height: 380px) and (max-width: 459px) {
+      [data-outcome="miss"] #result dl { padding-block: 2px; font-size: .8rem; line-height: 1.2; }
+      #review header { padding-top: 3px; }
+      #review h3 { display: inline-block; font-size: .74rem; margin: 0 4px 0 0; }
+      #review-question { display: inline; font-size: .75rem; line-height: 1.2; }
+      #review .art { height: 11dvh; }
+      #review .art.path { min-height: 11dvh; }
+      #review figcaption { margin-bottom: 2px; }
+    }
+    @media (min-width: 460px) and (max-height: 460px) {
+      main { max-width: 680px; padding-inline: 12px; }
+      #intro { padding-inline: 12px; }
+      #cast { display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 12px; align-items: center; }
+      #intro .rule { grid-row: 1 / 3; text-align: center; word-break: keep-all; }
+      #cast-rule { margin: 0; }
+      #friends { gap: 4px; }
+      #friends canvas { max-width: min(14dvh, 48px); }
+      #round-preview, #game { justify-self: center; width: min(100%, 440px); }
+      #result { display: grid; grid-template-columns: 42% 1fr; }
+      #result .banner { grid-row: 1 / 4; align-content: center; }
+      #result dl { align-self: center; padding-inline: 10px; }
+      #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
+      #round-summary { font-size: .82rem; }
+      [data-outcome="miss"] #result .banner { align-self: center; border: none; }
+      [data-outcome="miss"] #result-logo { height: min(36vw, 100dvh - 76px, 270px); }
+      [data-outcome="miss"] #result-title { font-size: 1rem; }
+      [data-outcome="miss"] #result dl { padding-block: 4px; gap: 2px; }
+      #review { padding-bottom: 4px; gap: 4px; }
+      #review .art { height: 14dvh; }
+      #review figcaption { margin-bottom: 2px; }
+      #review header { padding-top: 4px; }
+    }
+    @media (min-width: 460px) and (max-width: 610px) and (max-height: 460px) {
+      #intro .rule { flex-direction: column; gap: 2px; font-size: .78rem; }
+      .rule svg { width: 22px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #result.fresh #result-logo { animation: pop .56s cubic-bezier(.2,.9,.38,1.4) both; }
+    }
+    @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
+
+    #message { margin: 14px 2px 0; color: #8b2b46; font-size: .9rem; }
+    #code-dialog, #recovery-dialog, #pass-dialog {
+      width: min(360px, 94vw); max-width: none; max-height: 94dvh;
+      padding: 22px; color: #173f3a; border: 2px solid; border-radius: 24px;
+    }
+    dialog::backdrop { background: #0b1727ac; }
+    dialog h2 { font-size: 1.3rem; margin-bottom: 6px; }
+    dialog p, dialog small { font-size: .86rem; line-height: 1.5; word-break: keep-all; }
+    #code-form { text-align: center; }
+    #code-form h2 { font-size: 1.55rem; font-weight: 900; letter-spacing: -.05em; }
+    #code-form p { color: #426057; letter-spacing: -.02em; text-wrap: balance; }
+    #code-form p strong { color: #146556; }
+    #code-form small { display: block; padding: 9px 10px; border-radius: 10px; background: #eff9f5; color: #305c50; text-wrap: balance; }
+    #entry-code {
+      display: block; width: 100%; padding: 12px 0 12px .28em; text-align: center;
+      margin: 16px auto 10px; font: 800 1.85rem system-ui; letter-spacing: .28em;
+      color: #173f3a; border: 2px solid #54ae93; border-radius: 14px;
+    }
+    #entry-code::placeholder { color: #c1cdc9; }
+    #code-form #entry-error { color: #a5273e; margin-block: 12px; }
+    #code-form > div { display: grid; grid-template-columns: 1fr 1.7fr; gap: 8px; }
+    #code-form button { place-items: center; background: #eaf3ee; color: #173f3a; border-radius: 12px; min-height: 46px; font-weight: 800; }
+    #code-form #confirm-code { background: #ffda61; }
+    #visit-row, #visit-row dd { align-items: center; }
+    #visit-row dd { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    #visit-row dt { white-space: nowrap; }
+    #visit-row button { font-size: .8rem; font-weight: 700; background: #ffe6e5; color: #9b2236; border-radius: 10px; min-height: 36px; padding: 6px 10px; place-items: center; }
+    #visit-row #restart { background: #12654c; color: white; border: 0; min-height: 44px; padding-inline: 16px; }
+    @media (max-height: 460px) { #visit-row button { min-height: 30px; padding: 4px 6px; } }
+
+    html.managing, .managing body { overflow: visible; background: #f2f6f5; }
+    #admin-login {
+      min-height: 100dvh; display: grid; place-items: center; padding: 18px;
+      color: #173e37; background: radial-gradient(ellipse at top, #dbf3e8, transparent 65%);
+    }
+    #admin-login > div, #login-fields, #recovery-form {
+      display: grid; gap: 12px;
+    }
+    #admin-login > div {
+      width: min(100%, 360px); min-width: 0; padding: clamp(20px, 6vw, 32px);
+      border-radius: 24px; background: white;
+      border: 1px solid #dce6e2; box-shadow: 0 16px 48px #164c3610;
+    }
+    #admin-login img { justify-self: center; }
+    .admin-logo { touch-action: manipulation; user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+    #admin-login h1 { margin: 0 0 12px; text-align: center; font-size: 1.45rem; letter-spacing: -.05em; }
+    #admin-login label, #recovery-form label { font-size: .92rem; font-weight: 700; }
+    :is(#admin-login, #recovery-form) :is(input, button) {
+      min-width: 0; width: 100%; font: inherit; padding: 13px;
+      border: 1px solid #b6ccc4; border-radius: 12px;
+    }
+    :is(#admin-login, #recovery-form) button { background: #146556; color: white; font-weight: 750; place-items: center; }
+    :is(#admin-login, #recovery-form) button:disabled { opacity: .55; }
+    #recovery-form > div { display: flex; gap: 8px; }
+    #recovery-form #cancel-recovery { background: #eaf3ee; color: #173f3a; }
+    #login-note, #recovery-note { margin: 0; font-size: .9rem; color: #9a1632; line-height: 1.5; }
+    #login-note:empty, #recovery-note:empty { display: none; }
+    #admin {
+      --green: #146556; --soft: #59716b; --edge: #dce6e2;
+      padding: 24px clamp(12px, 3vw, 36px) 40px; max-width: 1400px; margin: auto;
+      font-size: .93rem; color: #173e37; font-variant-numeric: tabular-nums;
+    }
+    #admin :is(h1,h2) { font-size: 1.25rem; font-weight: 850; letter-spacing: -.045em; }
+    #admin h1 { font-size: 1.55rem; }
+    #admin .bar, #admin .brand, .bar-tools, #find-form, #admin .foot, #admin nav, #warning-list > div {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    }
+    #admin .bar, #admin .foot, #warning-list > div { justify-content: space-between; }
+    .bar-tools, #admin .foot, #matches, #admin small { font-size: .82rem; color: var(--soft); }
+    #admin small { display: block; line-height: 1.6; }
+    #admin :is(button,input,select) {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 42px;
+      padding: 8px 12px; color: inherit; background: white; border: 1px solid #c7d6d1; border-radius: 10px;
+      font: inherit; font-weight: 650; white-space: nowrap;
+    }
+    #admin input { min-width: 0; font-weight: 400; width: 230px; }
+    #admin button:disabled { opacity: .5; cursor: default; }
+    #admin button:hover:not(:disabled) { box-shadow: 0 0 0 2px #21927355; }
+    #admin .primary, #admin [type=submit] { background: var(--green); color: white; border-color: var(--green); }
+    #admin .danger { color: #9f2638; border-color: #edbdba; }
+    #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--edge); border-radius: 14px; word-break: keep-all; }
+    #entry-mode.enabled { background: #fff6dc; border-color: #e5bd61; }
+    #admin #direct-entry[aria-checked=true] { background: #943412; border-color: #943412; color: white; }
+    #entry-mode .duration, #period-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    #admin .countdown { color: #12654c; font-size: .9rem; font-weight: 750; }
+    #admin .countdown.urgent { color: #b12138; }
+    #admin .recent { color: #12654c; font-weight: 700; }
+    #admin .tabs { margin: 18px 0; padding-bottom: 8px; border-bottom: 1px solid #cfdfd9; }
+    #admin .tabs button { border: none; background: transparent; color: var(--soft); }
+    #admin .tabs button[aria-pressed=true] { background: var(--green); color: white; }
+    #admin .games { margin: 16px 0; padding: 12px; border-radius: 14px; background: #e4efeb; }
+    #admin .games label { font-weight: 750; }
+    #admin .games [aria-checked=true] { color: white; background: var(--green); }
+    #admin .games [aria-checked=false] { color: #9f2638; }
+    #access button[aria-checked]::after {
+      content:""; margin-left:7px; width:29px; height:17px; border-radius:12px;
+      background:radial-gradient(circle at 9px 50%,white 5px,transparent 6px),#aa5866;
+    }
+    #access button[aria-checked=true]::after {
+      background:radial-gradient(circle at 20px 50%,#135b49 5px,transparent 6px),#b4f1d4;
+    }
+    #admin.runner :is(#entry-mode,.rounds,#play-stats-container),
+    #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
+    #admin #report-date { width: 155px; }
+    #report .bar { margin-bottom: 16px; }
+    #report h2 { font-size: 1.12rem; }
+    #report .metrics, .report-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+    #report .metrics { grid-template-columns: repeat(4, minmax(0,1fr)); margin: 14px 0; }
+    #report article, #report .metrics > div {
+      padding: 18px; border-radius: 16px; border: 1px solid var(--edge); background: white; min-width: 0;
+    }
+    #report .metrics b { display: block; margin: 6px 0; font-size: 1.65rem; letter-spacing: -.04em; color: var(--green); }
+    #report .metrics > div:first-child { background: #184e44; color: white; }
+    #report .metrics > div:first-child b { color: #ffdc71; }
+    #report .metrics > div:first-child small { color: #daf2ec; }
+    #report small { word-break: keep-all; text-wrap: pretty; }
+    #report article > small { margin: 6px 0 12px; line-height: 1.55; }
+    #report article h2 { display: flex; align-items: center; gap: 8px; }
+    #report article h2::before { content: ''; width: 4px; height: 1em; background: #248670; border-radius: 3px; }
+    #report .rounds h2::before { background: #d77542; }
+    #report .measure { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--edge); }
+    #report .measure:last-child { border: none; }
+    #report .measure span { color: var(--soft); }
+    #report .bars { max-height: 310px; overflow-y: auto; }
+    #report .bar-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 7px 0; font-size: .88rem; }
+    #report .bar-row span { min-width: 4ch; }
+    #report .bar-row b { min-width: 5ch; text-align: right; }
+    #report .track { height: 10px; background: #edf3f0; border-radius: 5px; overflow: hidden; }
+    #report .track i { display: block; height: 100%; border-radius: inherit; background: #248670; }
+    #report .rounds { grid-column: 1 / -1; }
+    #report .rounds .track { margin-top: 5px; }
+    #report .rounds i { background: #d77542; }
+    #report .rounds td { letter-spacing: normal; font-size: .9rem; font-weight: 500; }
+    #report .rounds td:last-child { min-width: 120px; }
+    #report-note { padding: 16px; border-radius: 12px; background: #fff6dc; }
+    .desk { display: grid; grid-template-columns: minmax(410px, 1fr) 2fr; gap: 16px; margin: 22px 0; }
+    .issue-panel, #totals, .ledger, #warnings { border-radius: 18px; background: white; border: 1px solid var(--edge); }
+    .issue-panel {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 20px; background: #184e44; color: white; border: none;
+    }
+    #admin #issue-title, #admin .issue-panel small { color: #c6ebe0; font-size: .9rem; }
+    .pass-line, .pass-buttons { display: inline-flex; align-items: center; vertical-align: middle; gap: 10px; }
+    .pass-line { white-space: nowrap; }
+    .pass-buttons { gap: 6px; }
+    #ticket-buttons:empty { display: none; }
+    #admin .pass-buttons button { color: var(--green); min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; letter-spacing: normal; }
+    #ticket { font-size: 1.9rem; font-weight: 850; letter-spacing: .08em; }
+    #ticket.batch { letter-spacing: -.04em; font-size: 1.5rem; }
+    #issue-form { display: grid; gap: 8px; }
+    #issue-form label { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+    #admin #issue-count { width: 78px; min-height: 38px; padding: 6px 8px; font-size: 1rem; text-align: center; color: #123e33; }
+    #admin #issue-code { background: #ffdc71; color: #123e33; border: none; }
+    #unused-hint { margin: 0; padding: 0 20px 14px; color: var(--soft); line-height: 1.55; font-size: .87rem; }
+    #admin .unused-only :is(td,th):nth-child(n+4) { display: none; }
+    #admin .unused-only td:nth-child(2) { font-size: 1.3rem; letter-spacing: .08em; color: var(--green); }
+    #totals { display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 18px 0; gap: 12px 0; }
+    #totals div { padding-inline: 6px; text-align: center; border-right: 1px solid var(--edge); }
+    #totals div:last-of-type { border-right: none; }
+    #totals span { color: var(--soft); font-size: .84rem; }
+    #totals b { display: block; font-size: 1.55rem; margin-top: 4px; }
+    #totals small { grid-column: 1 / -1; text-align: center; color: var(--soft); }
+    #admin.runner #totals { grid-template-columns: repeat(4, 1fr); }
+    #admin.runner #totals div:nth-child(3) { border-right: 1px solid var(--edge); }
+    #admin.runner .metrics { grid-template-columns: 1fr; }
+    #admin .admitted { color: #12654c; background: #d6f5e8; }
+    #admin-note, #warnings { padding: 14px 20px; background: #fff6dc; margin-bottom: 16px; color: #754715; }
+    #admin-note { background: #ffe7e7; color: #9a1632; border-radius: 12px; }
+    #warnings summary { cursor: pointer; font-weight: 750; }
+    #warnings p { margin: 12px 0; font-size: .87rem; }
+    #warning-list { max-height: 280px; overflow: auto; }
+    #warning-list > div { border-top: 1px solid #eddba8; padding: 10px 0; }
+    #admin .ledger { overflow: hidden; }
+    #admin .ledger .bar, #admin .foot { padding: 18px 20px; }
+    #matches { margin-left: 4px; letter-spacing: normal; }
+    .scroll-table { overflow-x: auto; }
+    #admin table { width: 100%; border-collapse: collapse; font-size: .87rem; }
+    #admin th, #admin td { padding: 12px; text-align: center; border-bottom: 1px solid var(--edge); white-space: nowrap; }
+    #admin th { background: #eaf2ef; color: #3a6057; }
+    #admin td:nth-child(2) { font-size: 1rem; font-weight: 750; letter-spacing: .05em; }
+    #ledger-table:not(.unused-only) :is(th,td):nth-child(2) { text-align: left; }
+    #ledger-table :is(th,td) { padding-inline: 8px; }
+    #admin .tag { display: inline-block; padding: 5px 8px; border-radius: 8px; background: #eef1f2; font-weight: 700; }
+    #admin .preparing { background: #f0ebff; color: #583e9d; }
+    #admin .pending { background: #fff5d3; color: #744b14; }
+    #admin .expired { background: #f1ecf2; color: #72516e; }
+    #admin .clear { background: #e0f0ff; color: #194d9a; }
+    #admin :is(.wrong,.timeout) { background: #ffe7e7; color: #9d2337; }
+    #empty-list { padding: 36px; text-align: center; color: var(--soft); }
+    @media (max-width: 1040px) {
+      #totals { grid-template-columns: repeat(3, 1fr); }
+      #totals div:nth-child(3n) { border: none; }
+    }
+    @media (min-width: 761px) and (max-width: 1040px) {
+      #ledger-table :is(th,td) { padding-inline: 5px; white-space: normal; word-break: keep-all; }
+    }
+    @media (max-width: 760px) {
+      #report .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+      #report article, #report .metrics > div { padding: 12px; }
+      #report .metrics b { font-size: 1.32rem; }
+      .report-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+      #report .rounds tr { padding: 12px 0; }
+      #report .rounds td:last-child { display: block; }
+      #admin { padding-top: 14px; }
+      #admin > header.bar { display: grid; grid-template-columns: 1fr auto; }
+      #admin header > .bar-tools { display: contents; }
+      #admin #logout { grid-area: 1 / 2; font-size: .82rem; }
+      #admin .refresh-tools { grid-column: 1 / -1; justify-content: space-between; gap: 5px; }
+      #admin .refresh-tools :is(button,select) { padding-inline: 7px; }
+      #admin .desk { grid-template-columns: 1fr; margin: 14px 0; gap: 10px; }
+      .issue-panel { padding: 16px; }
+      #admin #ticket { font-size: 1.6rem; }
+      #admin .ledger .bar, #admin .foot { padding: 14px; }
+      #admin #find-form { display: grid; grid-template-columns: 1fr auto auto; width: 100%; gap: 6px; }
+      #admin #query { grid-column: 1 / -1; width: 100%; font-size: 1rem; }
+      #admin .foot { justify-content: center; }
+      #admin thead { display: none; }
+      #admin table, #admin tbody { display: block; }
+      #admin tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-top: 1px solid var(--edge); }
+      #admin td { display: block; text-align: left; white-space: normal; padding: 0; border: none; overflow-wrap: anywhere; }
+      #admin td::before { content: attr(data-label); font-size: .76rem; font-weight: 500; letter-spacing: normal; display: block; color: var(--soft); margin-bottom: 2px; }
+      #admin td:last-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+      #entries tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      #entries td { grid-column: span 2; }
+      #entries td:first-child { grid-column: span 1; }
+      #entries td:nth-child(2) { grid-column: span 3; }
+      #entries td:nth-child(4) { grid-column: 1 / -1; }
+      #entries td:nth-child(5) { grid-area: 2 / 3 / 3 / -1; }
+      #entries td.no-prize { display: none; }
+      #admin .unused-only td:nth-child(3) { grid-column: 1 / -1; }
+      #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
+    }
+    @media (max-width: 440px) {
+      #access { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); width:100%; }
+      #access strong { grid-column: 1 / -1; }
+      #admin #access button { padding-inline: 4px; }
+      #admin #issue-code { padding-inline: 6px; font-size: .85rem; }
+      #issue-form label { white-space: nowrap; }
+      .issue-panel > div { width: 100%; }
+      .issue-panel .pass-line { gap: 16px; }
+      #issue-form { width: 100%; grid-template-columns: auto 1fr; }
+      #admin #issue-count { width: 58px; }
+      #admin #find-form { grid-template-columns: 1fr 1fr; }
+      #admin #filter { grid-column: 1 / -1; min-width: 0; }
+    }
+    #pass-dialog { width: min(94vw, 520px); padding: 16px; text-align: center; }
+    #pass-dialog::backdrop { background: #153e38; }
+    #pass-dialog canvas { display: block; width: min(100%, 94dvh - 186px); height: auto; margin: auto; image-rendering: pixelated; }
+    #pass-number { display: block; font: 850 min(31vw, 162px, 45dvh)/1.2 system-ui; font-variant-numeric: tabular-nums; }
+    #pass-dialog:has(canvas:not([hidden])) #pass-number { font-size: 1.45rem; letter-spacing: .18em; }
+    #pass-close { margin: 8px auto 0; padding: 10px 32px; background: #146556; color: white; border-radius: 12px; font-weight: 750; }
+    @media (orientation: landscape) and (max-height: 480px) {
+      #pass-dialog:has(canvas:not([hidden]))[open] { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: center; padding: 8px; }
+      #pass-dialog canvas { width: min(48vw, 84dvh, 300px); grid-row: 1 / 5; }
+    }
+    @media (max-height: 560px) {
+      #instagram { min-height: 36px; margin: 0 8px 6px; font-size: .84rem; }
+    }
+    @media (min-height: 561px) and (max-height: 660px) {
+      #result dl { padding-block: 10px; gap: 7px; }
+    }
+    [data-outcome="clear"] #result {
+      --art-height: min(88vw, 100dvh - 428px, 349px);
+    }
+    [data-outcome="clear"] #result .banner {
+      padding: 10px 8px 12px;
+      color: #29243f;
+      background: none;
+      border-bottom: 1px solid var(--line);
+    }
+    [data-outcome="clear"] #result #result-logo { height: var(--art-height); }
+    [data-outcome="clear"] #result:has(#retry-save:not([hidden])) #result-logo {
+      height: calc(var(--art-height) - 16px);
+    }
+    [data-outcome="clear"] #visit-row:has(#retry-save:not([hidden])) {
+      gap: 4px;
+      font-size: .85rem;
+    }
+    [data-outcome="clear"] #result-title {
+      margin: 6px 0 0;
+      min-height: 44px;
+      display: grid;
+      align-items: center;
+      word-break: keep-all;
+      text-wrap: balance;
+      font-size: clamp(1.3rem, 6.8vw, 1.85rem);
+      line-height: 1.25;
+      color: #143978;
+    }
+    @media (min-height: 661px) {
+      [data-outcome="clear"] #result dl { padding-block: 12px 14px; gap: 8px; }
+    }
+    @media (max-width: 374px) {
+      [data-outcome="clear"] #result dl { padding-inline: 12px; font-size: .88rem; }
+    }
+    @media (max-height: 660px) {
+      [data-outcome="clear"] #result { --art-height: min(86vw, 100dvh - 392px, 251px); }
+    }
+    @media (min-height: 561px) and (max-height: 660px) {
+      [data-outcome="clear"] #result dl { padding-block: 8px; gap: 4px; }
+    }
+    @media (max-height: 560px) {
+      [data-outcome="clear"] #result { --art-height: min(100dvh - 353px, 194px); }
+      [data-outcome="clear"] #result-title { font-size: 1.3rem; margin: 0; }
+      [data-outcome="clear"] #round-summary { line-height: 1.35; }
+    }
+    @media (max-height: 460px) {
+      [data-outcome="clear"] #result { --art-height: min(32vw, 100dvh - 185px, 196px); }
+      [data-outcome="clear"] #result-title { font-size: 1.08rem; }
+    }
+    @media (max-height: 440px) and (max-width: 459px) {
+      [data-outcome="clear"] #result { --art-height: min(31vw, 100dvh - 247px); }
+      [data-outcome="clear"] #result .banner { padding-block: 5px; column-gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <form id="admin-login" method="post" hidden>
+    <div>
+        <img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp?v=2" width="104" height="74" alt="토포키즈">
+      <h1 id="login-title">부스 관리자 로그인</h1>
+      <div id="login-fields">
+        <label for="setup-key" hidden>최초 설정 키</label>
+        <input id="setup-key" type="password" placeholder="D1에서 확인한 키" autocomplete="off" hidden>
+        <label for="admin-password">관리자 비밀번호</label>
+        <input id="admin-password" type="password" autocomplete="current-password" required>
+        <label for="confirm-password" hidden>비밀번호 확인</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" hidden>
+      </div>
+      <p id="login-note" role="alert"></p>
+      <button type="submit" id="login-submit">로그인</button>
+    </div>
+  </form>
+  <div id="admin" hidden>
+    <header class="bar">
+      <div class="brand"><img class="admin-logo" role="button" tabindex="0" draggable="false" src="/images/topokids-v1.webp?v=2" width="68" height="48" alt="토포키즈"><h1>부스 관리</h1></div>
+      <div class="bar-tools"><div class="bar-tools refresh-tools"><span id="checked-at" role="status"></span>
+        <label id="refresh-setting">자동 갱신
+          <select id="refresh-seconds">
+            <option value="15">15초</option><option value="30" selected>30초</option>
+            <option value="60">1분</option><option value="0">끄기</option>
+          </select>
+        </label>
+        <button id="reload-data">새로고침</button></div>
+        <button id="logout" type="button">로그아웃</button></div>
+    </header>
+    <div class="games bar">
+      <label>관리할 게임 <select id="manage-game">
+        <option value="character">캐릭터 찾기</option><option value="runner">별빛 달리기</option>
+      </select></label>
+      <div id="access" class="bar-tools"><strong>게임 접속</strong>
+        <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
+        <button id="runner-access" role="switch" disabled>별빛 달리기</button>
+      </div>
+      <small id="access-note">OFF인 게임은 선택 화면과 직접 주소, QR에서 새로 시작할 수 없습니다. 진행 중인 판은 유지됩니다.</small>
+    </div>
+    <nav class="tabs" aria-label="관리자 메뉴">
+      <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
+      <button id="report-tab" aria-pressed="false" aria-controls="report">상세 통계</button>
+    </nav>
+    <p id="admin-note" role="alert" hidden></p>
+    <div id="management">
+    <div class="desk">
+      <div class="issue-panel">
+        <div><h2 id="issue-title">참가 코드</h2>
+          <div class="pass-line"><output id="ticket" aria-live="polite">― ― ―</output><div id="ticket-buttons"></div></div>
+          <small>발급 후 5분간 유효</small></div>
+        <form id="issue-form">
+          <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="10" required value="1" title="1~10개"></label>
+          <button id="issue-code" type="submit">캐릭터 찾기 발급</button>
+        </form>
+      </div>
+      <div id="totals" aria-label="참여 통계"></div>
+    </div>
+    <div id="entry-mode" class="bar">
+      <div><strong id="mode-note"></strong><small id="mode-time" hidden></small><small id="direct-count"></small></div>
+      <div class="duration">
+        <label for="entry-kind">입장 방식</label>
+        <select id="entry-kind">
+          <option value="auto">코드 자동 발급</option><option value="direct">코드 없이 입장</option>
+        </select>
+        <label for="direct-minutes">허용 시간</label>
+        <select id="direct-minutes">
+          <option value="0">직접 끌 때까지</option><option value="10">10분</option>
+          <option value="30">30분</option><option value="60">1시간</option>
+        </select>
+        <button id="direct-entry" role="switch" aria-checked="false">코드 자동 발급 OFF</button>
+      </div>
+    </div>
+    <details id="warnings" hidden>
+      <summary id="warning-label"></summary>
+      <p>두 게임 공통입니다. 5분 동안 접속 또는 입장 시도가 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
+      <div id="warning-list"></div>
+    </details>
+    <div class="ledger">
+      <div class="bar">
+        <h2><span id="ledger-title">참여 내역</span> <span id="matches"></span></h2>
+        <form id="find-form">
+          <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="번호, 코드, 발급일, IP 식별값">
+          <select id="filter" aria-label="상태 필터">
+            <option value="all">전체 상태</option><option value="active">최근 1분 접속</option>
+            <option value="auto">코드 자동 발급</option><option value="unused">미사용</option>
+            <option value="expired">만료</option>
+            <option value="preparing">준비 중</option><option value="pending">진행 중</option><option value="clear">클리어</option>
+            <option value="lost">탈락</option><option value="due">지급 대기</option>
+            <option value="paid">지급 완료</option>
+            <option value="direct">코드 없이 입장</option>
+            <optgroup label="탈락한 문제 유형" id="lost-filter"></optgroup>
+          </select>
+          <button type="submit">검색</button><button type="reset">검색 초기화</button>
+        </form>
+      </div>
+      <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
+      <div class="scroll-table" id="ledger-table">
+        <table aria-label="접속 번호 내림차순">
+          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>진행 상태</th><th>IP 식별값</th><th>관리</th></tr></thead>
+          <tbody id="entries"></tbody>
+        </table>
+        <p id="empty-list" hidden>조건에 맞는 기록이 없습니다.</p>
+      </div>
+      <div class="foot"><span>한국 시각 · 10건씩 · <span id="refresh-note"></span></span>
+        <nav aria-label="페이지 이동"><button id="prev-page">이전</button><span id="page-label"></span><button id="next-page">다음</button></nav>
+      </div>
+    </div>
+    </div>
+    <div id="report" hidden>
+      <div class="bar">
+        <div><h2 id="report-title">상세 통계</h2><small>한국 시각 · 게임 시작일 기준</small></div>
+        <form id="period-form">
+          <select id="period" aria-label="통계 기간"><option value="today">오늘</option><option value="all">전체</option><option value="date">날짜 지정</option></select>
+          <input type="date" id="report-date" aria-label="조회 날짜" required hidden disabled>
+          <button type="submit">조회</button>
+        </form>
+      </div>
+      <p id="report-note" role="status" hidden></p>
+      <div id="report-body" hidden>
+        <div class="metrics" id="metrics"></div>
+        <div class="report-grid">
+          <article><h2>시간대별 참여</h2><small>시작 기록이 있는 시간대만 표시합니다.</small><div class="bars" id="hour-bars"></div></article>
+          <article><h2>날짜별 참여</h2><small>시작 기록이 있는 날짜를 최신순으로 표시합니다.</small><div class="bars" id="day-bars"></div></article>
+          <article class="rounds"><h2>라운드별 탈락</h2><small>탈락률은 해당 라운드에 도달한 완료 게임을 기준으로 계산합니다.</small>
+            <table aria-label="라운드별 탈락 통계">
+              <thead><tr><th>라운드</th><th>도달</th><th>오답</th><th>시간 초과</th><th>탈락 합계</th><th>탈락률</th></tr></thead>
+              <tbody id="round-data"></tbody>
+            </table>
+          </article>
+          <article class="rounds"><h2>문제 유형별 탈락</h2><small>유형이 기록된 완료 게임 기준 · 탈락률은 탈락 횟수를 출제 횟수로 나눈 값입니다.</small>
+            <table aria-label="문제 유형별 탈락 통계">
+              <thead><tr><th>문제 유형</th><th>출제</th><th>오답</th><th>시간 초과</th><th>탈락 합계</th><th>탈락률</th></tr></thead>
+              <tbody id="type-data"></tbody>
+            </table>
+            <small id="no-type-data" hidden>이 기간에 문제 유형을 기록한 결과가 없습니다.</small>
+          </article>
+          <article id="play-stats-container"><h2>참여와 결과</h2><small>오답과 시간 초과 비율은 탈락한 게임을 기준으로 계산합니다.</small><div id="play-stats"></div></article>
+          <article><h2>참가 코드</h2><small>선택 기간에 발급한 코드의 현재 상태입니다.</small><div id="code-stats"></div></article>
+        </div>
+      </div>
+    </div>
+  </div>
+  <canvas id="fireworks" hidden aria-hidden="true"></canvas>
+  <main>
+    <section id="intro" aria-labelledby="intro-title">
+      <div>
+        <img id="intro-logo" src="/images/topokids-v1.webp?v=2" width="900" height="636" alt="토포키즈">
+        <h1 id="intro-title">캐릭터 찾기!</h1>
+      </div>
+      <button type="button" class="action key" id="start">
+        <span><span id="start-label">게임 시작하기</span>
+          <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 3v9H3m6-6-6 6 6 6"/>
+          </svg>
+        </span>
+      </button>
+      <div id="cast">
+        <p class="rule">
+          <svg viewBox="0 0 44 48" aria-hidden="true" fill="none" stroke="#173f3a" stroke-width="2.4" stroke-linecap="round">
+            <path d="M22 5v5m12 4 4-5M6 9l4 5"/>
+            <rect x="16" y="1.5" width="12" height="5" rx="2" fill="#ffca39"/>
+            <circle cx="22" cy="27" r="18.5" fill="#ff9277"/>
+            <circle cx="22" cy="27" r="14" fill="white"/>
+            <path d="M22 16v11l7 4"/>
+            <circle cx="22" cy="27" r="2.4" fill="#173f3a" stroke="none"/>
+          </svg>
+          <span>힌트를 보고 <strong id="round-rule"></strong> 안에 선택!
+            <small>순서 문제는 차례대로 모두 눌러요!</small>
+          </span>
+        </p>
+        <p id="cast-rule" hidden>문제에는 아래 그림만 나와요</p>
+        <div id="friends" hidden></div>
+        <div id="art-notice" hidden>
+          <p id="art-status" role="status"></p>
+          <button id="retry-art" type="button">그림 다시 불러오기</button>
+        </div>
+      </div>
+      <a id="lobby" href="/" aria-label="게임 선택으로 돌아가기" title="게임 선택">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg>
+      </a>
+      <button type="button" id="qr-open" aria-label="게임 선택 QR 열기" aria-haspopup="dialog">QR</button>
+    </section>
+    <section id="meet" aria-label="토포키즈 친구 소개" hidden>
+      <p id="meet-step"></p>
+      <div id="meet-friend">
+        <div id="portrait"></div>
+        <p id="meet-name" aria-live="polite"></p>
+        <p id="meet-tip">문제에는 <strong>여기서 본 그림</strong>만 나와요.</p>
+      </div>
+      <div id="ready-panel" hidden>
+        <button id="strip-toggle" type="button" aria-label="일시 정지" aria-controls="friend-strip"></button>
+        <div id="friend-strip"></div>
+        <h2 tabindex="-1" id="ready-title">준비됐나요?</h2>
+        <p>준비가 됐으면 아래 버튼을 눌러 게임을 시작하세요.</p>
+      </div>
+      <div id="meet-nav">
+        <button type="button" class="action key" id="meet-prev"><span>이전</span></button>
+        <button type="button" class="action key" id="meet-next"><span>다음</span></button>
+        <button type="button" class="action key" id="ready" hidden><span>준비 완료</span></button>
+      </div>
+    </section>
+    <section id="round-preview" aria-labelledby="preview-title" hidden>
+      <p id="preview-round"></p>
+      <h2 id="preview-title" tabindex="-1"></h2>
+      <div id="round-guide" hidden>
+        <p id="instructions"></p>
+        <p id="round-tip"><span id="repeat-rule"></span> <span><strong id="answer-rule"></strong> <span id="answer-action"></span></span></p>
+        <p id="round-timing">
+          <span>힌트 보기 <strong id="hint-duration"></strong></span>
+          <span>정답 선택 <strong id="choice-duration"></strong></span>
+        </p>
+        <button type="button" class="action key" id="begin-round">
+          <span>문제 시작
+            <svg aria-hidden="true" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10h17m-7-7 7 7-7 7"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+      <div id="round-hint" hidden>
+        <div id="preview-art" class="art"></div>
+        <p><strong id="preview-countdown"></strong>초 후 보기 공개</p>
+      </div>
+    </section>
+    <section id="game" aria-labelledby="round-title" hidden>
+      <div class="round-header">
+        <h2 id="round-title" tabindex="-1" aria-live="polite"></h2>
+        <span id="seconds" aria-hidden="true"></span>
+      </div>
+      <progress id="timer" aria-label="라운드 남은 시간"></progress>
+      <div id="sequence-progress" aria-label="입력 순서" hidden></div>
+      <div id="cards"></div>
+    </section>
+    <section id="result" aria-labelledby="result-title" hidden>
+      <div class="banner">
+        <img id="result-logo" width="331" height="349" alt="다섯 캐릭터가 모인 로고">
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="round-summary" role="status" hidden></p>
+      </div>
+      <dl>
+        <div><dt>총 소요 시간</dt><dd id="elapsed"></dd></div>
+        <div id="standing-row" hidden><dt>참고 순위</dt><dd role="status">
+          <span id="percentile"></span>
+          <span><span id="clear-total"></span>명 중 <strong id="clear-rank"></strong></span>
+        </dd></div>
+        <div id="visit-row" hidden><dt id="visit-label">결과 저장</dt><dd><span id="save-state" role="status"></span>
+          <button type="button" id="retry-save" hidden>다시 저장</button>
+          <button type="button" id="restart" hidden>다시 시작</button></dd></div>
+        <div><dt>종료 사유</dt><dd id="reason"></dd></div>
+        <div id="cleared-at-row" hidden><dt>통과 시각</dt><dd><time id="cleared-at"></time></dd></div>
+      </dl>
+      <div id="review" hidden>
+        <header>
+          <h3>이번에 진행했던 문제</h3>
+          <p id="review-question"></p>
+        </header>
+        <figure>
+          <figcaption>문제 힌트</figcaption>
+          <div id="review-hint" class="art"></div>
+        </figure>
+        <figure>
+          <figcaption>내 선택</figcaption>
+          <div id="review-choice" class="art"></div>
+        </figure>
+      </div>
+      <div id="result-links">
+      <a class="back" href="/">게임 선택</a>
+      <a id="instagram" target="_blank" rel="noopener noreferrer" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="5"/>
+          <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+        </svg>
+        인스타그램 방문하기
+      </a>
+      </div>
+    </section>
+    <p id="message" role="status" hidden></p>
+    <noscript>게임을 시작하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+  </main>
+  <dialog id="recovery-dialog" aria-labelledby="recovery-heading">
+    <form id="recovery-form" method="post">
+      <h2 id="recovery-heading">관리자 비밀번호 초기화</h2>
+      <p>D1에서 확인한 일회용 복구 키를 입력하세요. 변경하면 모든 관리자 기기에서 다시 로그인해야 합니다.</p>
+      <label for="recovery-key">복구 키</label>
+      <input id="recovery-key" type="password" autocomplete="off" required>
+      <label for="new-password">새 비밀번호 5자</label>
+      <input id="new-password" type="password" autocomplete="new-password" required>
+      <label for="repeat-password">새 비밀번호 확인</label>
+      <input id="repeat-password" type="password" autocomplete="new-password" required>
+      <p id="recovery-note" role="alert"></p>
+      <div><button id="cancel-recovery" type="button">취소</button><button type="submit">변경하기</button></div>
+    </form>
+  </dialog>
+  <dialog id="pass-dialog" aria-labelledby="pass-heading">
+    <h2 id="pass-heading">참가 코드</h2>
+    <canvas id="pass-qr" role="img" aria-label="참가 코드 자동 입력 QR" hidden></canvas>
+    <strong id="pass-number"></strong>
+    <p id="pass-note"></p>
+    <button id="pass-close" type="button" autofocus>닫기</button>
+  </dialog>
+  <dialog id="code-dialog" aria-labelledby="code-heading">
+    <form id="code-form">
+      <h2 id="code-heading">참가 코드 입력</h2>
+      <p>발급 후 <strong>5분 안에</strong> 숫자 4자리를 입력하세요.</p>
+      <input id="entry-code" type="text" aria-label="참가 코드 4자리" inputmode="numeric" maxlength="4" autocomplete="off" autofocus placeholder="0000">
+      <small>입장하면 코드가 사용됩니다.<br>새로고침해도 제한 시간은 계속 흐릅니다.</small>
+      <p id="entry-error" role="status"></p>
+      <div><button type="button" id="cancel-code">취소</button><button type="submit" id="confirm-code">게임 시작</button></div>
+    </form>
+  </dialog>
+  <dialog id="qr-dialog" aria-labelledby="qr-title">
+    <div>
+      <h2 id="qr-title">게임 선택 QR</h2>
+      <button type="button" id="qr-close" aria-label="닫기" autofocus>×</button>
+      <img id="game-qr" width="980" height="980" alt="토포키즈 게임 선택 화면 접속 QR 코드">
+      <p>휴대폰 카메라로 QR을 스캔하세요.</p>
+    </div>
+  </dialog>
+  <script>
+    const GAME_CONFIG = {
+      // 미리보기와 일반 정적 서버는 운영 기록에 포함하지 않는다.
+      recordVisits: !!document.documentElement.dataset.access || ['https://game.topokids.workers.dev', 'http://localhost:8787',
+        'http://127.0.0.1:8787'].includes(location.origin),
+      instagramId: 'topokki_08',
+      paradeSeconds: 12,
+      previewSeconds: 3,
+      roundSeconds: 5,
+      feedbackMs: 450,
+      roundCardCounts: [9, 12, 15, 20, 25],
+      roundVarieties: [3, 4, 5, 5, 5],
+      questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture'],
+      sequenceLengths: [2, 3, 3, 4, 5],
+      // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
+      hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
+      useImages: 'auto',
+      // 각 캐릭터의 바깥 윤곽이 포함되는 세 위치 [가로, 세로]
+      characters: {
+        '쵸리': [[0.26, 0.16], [0.33, 0.82], [0.82, 0.58]],
+        '꾸리': [[0.30, 0.16], [0.83, 0.39], [0.21, 0.60]],
+        '방울이': [[0.34, 0.52], [0.25, 0.16], [0.84, 0.36]],
+        '그리미': [[0.19, 0.29], [0.76, 0.16], [0.80, 0.61]],
+        '두루뭉': [[0.62, 0.14], [0.25, 0.39], [0.67, 0.78]]
+      }
+    };
+
+    const TYPE_LABELS = {
+      picture: '그림 찾기', findByName: '이름 보고 찾기', chooseName: '이름 맞히기', pieces: '조각 찾기',
+      sequence: '순서 기억하기', missingName: '빠진 이름 찾기', missingPicture: '빠진 얼굴 찾기', text: '글자 찾기'
+    };
+    const STORAGE_KEY = 'illustration-fair-game-result-v1';
+    const VISIT_KEY = STORAGE_KEY + '-visit';
+    const DIRECT_KEY = VISIT_KEY + '-direct';
+    const RUN_KEY = STORAGE_KEY + '-run-v1';
+    // URL 조각은 서버에 전달되지 않는다. 입장 버튼을 누르기 전까지는 코드를 예약하지 않는다.
+    let scannedCode;
+    function readScan() {
+      scannedCode = GAME_CONFIG.recordVisits && location.hash.match(/^#code=(\d{4})$/)?.[1];
+      get('start-label').textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
+    }
+    function clearScan() {
+      if (!scannedCode) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      readScan();
+    }
+    const RESET_TAP_COUNT = 10;
+    const RESET_WINDOW_MS = 10_000;
+    const ROUND_MS = GAME_CONFIG.roundSeconds * 1000;
+    const END_REASONS = { clear: '모든 라운드 통과', wrong: '오답 선택', timeout: '제한 시간 초과' };
+    const timeFormat = new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+    const get = (id) => document.getElementById(id);
+    const qrDialog = get('qr-dialog');
+    // HTML에 먼저 등장한 로고는 스크립트 실행 전에 이미 실패했을 수 있다.
+    for (const img of document.images) {
+      const retry = () => {
+        img.onerror = null;
+        setTimeout(() => { img.src += '&retry=1'; }, 300);
+      };
+      img.onerror = retry;
+      if (img.hasAttribute('src') && img.complete && !img.naturalWidth) retry();
+    }
+    function loadResultLogo() {
+      const logo = get('result-logo');
+      if (!logo.hasAttribute('src')) logo.src = '/images/logo.webp?v=1';
+    }
+    get('qr-open').addEventListener('click', () => qrDialog.showModal());
+    get('qr-close').addEventListener('click', () => qrDialog.close());
+    qrDialog.addEventListener('click', event => {
+      if (event.target === qrDialog) qrDialog.close();
+    });
+
+    const intro = get('intro');
+    const roundPreview = get('round-preview');
+    const roundGuide = get('round-guide');
+    const roundHint = get('round-hint');
+    const game = get('game');
+    const result = get('result');
+    const start = get('start');
+    const cards = get('cards');
+    const timer = get('timer');
+    let roundIndex = 0;
+    let roundStartedAt;
+    let elapsedMs = 0;
+    let deadline;
+    let frame;
+    const characters = [];
+    let question;
+    let targets;
+    let types;
+    let roundEndsAt;
+    let resetTaps = 0;
+    let resetDeadline = 0;
+
+    function showMessage(text) {
+      const message = get('message');
+      message.textContent = text;
+      message.hidden = !text;
+    }
+
+    function readResult() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY));
+    }
+
+    function saveResult(value) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    }
+
+    // 입장 요청보다 먼저 잠그고, 결과가 저장되거나 탭을 떠나면 반환한다.
+    const turnKey = STORAGE_KEY + '-active';
+    let releaseTurn;
+    let claiming = false;
+    async function claimTurn() {
+      if (claiming || releaseTurn) return false;
+      claiming = true;
+      try {
+        if (navigator.locks) {
+          await new Promise((resolve, reject) => {
+            navigator.locks.request(turnKey, { ifAvailable: true }, lock => {
+              if (!lock) return resolve();
+              return new Promise(release => {
+                releaseTurn = release;
+                resolve();
+              });
+            }).catch(reject);
+          });
+        } else {
+          // Web Locks를 지원하지 않는 브라우저에서는 닫힌 탭의 표시가 만료되게 한다.
+          const token = Math.random().toString(36);
+          const owner = () => JSON.parse(localStorage.getItem(turnKey) || 'null');
+          const renew = () => localStorage.setItem(turnKey, JSON.stringify({ token, until: Date.now() + 45000 }));
+          if (!(owner()?.until > Date.now())) {
+            renew();
+            await new Promise(resolve => setTimeout(resolve, 80));
+            if (owner()?.token === token) {
+              const timer = setInterval(() => { if (owner()?.token === token) renew(); }, 10000);
+              releaseTurn = () => {
+                clearInterval(timer);
+                if (owner()?.token === token) localStorage.removeItem(turnKey);
+              };
+            }
+          }
+        }
+        if (releaseTurn) return true;
+        const text = '다른 탭에서 게임이 진행 중이에요. 그 탭에서 계속해 주세요.';
+        if (codeDialog.open) get('entry-error').textContent = text;
+        else showMessage(text);
+      } catch {
+        showMessage('게임 참여 상태를 확인하지 못했어요. 브라우저의 저장 설정을 확인해 주세요.');
+      } finally {
+        claiming = false;
+      }
+      return false;
+    }
+    function endTurn() {
+      const release = releaseTurn;
+      releaseTurn = null;
+      release?.();
+    }
+    window.addEventListener('pagehide', endTurn);
+    window.addEventListener('pageshow', event => {
+      if (event.persisted && location.pathname !== '/admin') location.reload();
+    });
+
+    let visitKey;
+    let visitCode;
+    let displayedResult;
+    let submitting = false;
+    const codeDialog = get('code-dialog');
+
+    async function postData(path, data) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(path, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data), signal: controller.signal, keepalive: true, redirect: 'error'
+        });
+        if (!response.ok) return { error: response.status };
+        return await response.json();
+      } catch {
+        return { error: 503 };
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    function openCode() {
+      get('entry-error').textContent = '';
+      get('entry-code').value = '';
+      codeDialog.showModal();
+    }
+
+    async function checkEntry() {
+      if (!await claimTurn()) return;
+      start.disabled = true;
+      const label = get('start-label');
+      const ready = label.textContent;
+      label.textContent = '입장 확인 중…';
+      showMessage('');
+      try {
+        const previous = readResult();
+        if (previous) return showResult(previous, true);
+        // 응답이 끊겼을 때 같은 탭의 재시도에만 동일한 번호를 사용한다.
+        const key = sessionStorage.getItem(DIRECT_KEY) || crypto.randomUUID();
+        sessionStorage.setItem(DIRECT_KEY, key);
+        const answer = await postData('/api/start', { key, direct: true });
+        if (readResult()) return;
+        if (answer.error === 428) {
+          sessionStorage.removeItem(DIRECT_KEY);
+          openCode();
+        } else if (Number.isSafeInteger(answer.visitNo) && answer.visitNo > 0) {
+          sessionStorage.removeItem(DIRECT_KEY);
+          sessionStorage.removeItem(VISIT_KEY);
+          visitKey = key;
+          visitCode = answer.code;
+          play();
+        } else {
+          showMessage(answer.error === 423 ? '지금은 신규 입장을 받지 않아요.'
+            : answer.error === 403 ? '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.'
+            : answer.error === 507 ? '남은 참가 코드가 없어요. 운영자에게 문의해 주세요.'
+            : answer.error === 429 ? '5분 후 다시 시도해 주세요.' : '입장을 확인하지 못했어요. 다시 시도해 주세요.');
+        }
+      } catch {
+        showMessage('브라우저의 사이트 저장 설정을 확인해 주세요.');
+      } finally {
+        if (!intro.hidden || !result.hidden) endTurn();
+        label.textContent = ready;
+        start.disabled = false;
+      }
+    }
+
+    codeDialog.addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
+    get('cancel-code').onclick = () => codeDialog.close();
+    function useScan() {
+      get('entry-code').value = scannedCode;
+      get('code-form').requestSubmit();
+    }
+    get('code-form').onsubmit = async event => {
+      event.preventDefault();
+      if (submitting || intro.hidden) return;
+      const code = get('entry-code').value.trim();
+      const error = get('entry-error');
+      if (!/^[0-9]{4}$/.test(code)) {
+        error.textContent = '숫자 4자리를 입력해 주세요.';
+        return;
+      }
+      const viaQR = !codeDialog.open;
+      if (!await claimTurn()) return;
+      if (viaQR) {
+        start.disabled = true;
+        showMessage('참가 코드를 확인하고 있어요.');
+      }
+      submitting = true;
+      get('entry-code').readOnly = true;
+      get('confirm-code').disabled = get('cancel-code').disabled = true;
+      error.textContent = '참가 코드를 확인하고 있어요.';
+      try {
+        const saved = readResult();
+        if (saved) return showResult(saved, true);
+        const pending = JSON.parse(sessionStorage.getItem(VISIT_KEY) || 'null');
+        const key = pending?.code === code ? pending.key : crypto.randomUUID();
+        sessionStorage.setItem(VISIT_KEY, JSON.stringify({ key, code }));
+        const answer = await postData('/api/start', { key, code });
+        if (!Number.isSafeInteger(answer.visitNo) || answer.visitNo < 1) {
+          if (viaQR) {
+            if ([400, 409, 410].includes(answer.error)) clearScan();
+            showMessage('');
+            codeDialog.showModal();
+          }
+          error.textContent = ({
+            403: '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.',
+            409: '이미 사용했거나 올바르지 않은 코드예요.',
+            410: '참가 코드가 만료됐어요. 운영자에게 새 코드를 요청하세요.',
+            423: '지금은 신규 입장을 받지 않아요.',
+            429: '입력 오류가 많아요. 5분 후 다시 시도해 주세요.'
+          })[answer.error] || '확인하지 못했어요. 같은 코드로 다시 시도해 주세요.';
+          return;
+        }
+        sessionStorage.removeItem(VISIT_KEY);
+        clearScan();
+        codeDialog.close();
+        visitKey = key;
+        visitCode = code;
+        play();
+      } catch {
+        error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
+        if (viaQR) showMessage(error.textContent);
+      } finally {
+        if (!intro.hidden || !result.hidden) endTurn();
+        if (viaQR) start.disabled = false;
+        submitting = false;
+        get('entry-code').readOnly = false;
+        get('confirm-code').disabled = get('cancel-code').disabled = false;
+      }
+    };
+
+    const retryDelays = [3, 5, 10];
+    let readyAt;
+    let readySync;
+    const readyAge = at => at ? Math.max(0, Math.floor((Date.now() - at) / 1000)) : undefined;
+    async function recordReady() {
+      const sync = readySync;
+      if (!sync || sync.sending) return;
+      clearTimeout(sync.timer);
+      sync.sending = true;
+      const response = await postData('/api/ready', { key: visitKey, readyAge: readyAge(readyAt), round: roundIndex + 1 });
+      if (readySync !== sync) return;
+      sync.sending = false;
+      if (!response.error || response.error < 500) {
+        readySync = null;
+        return;
+      }
+      const delay = retryDelays[sync.attempt++];
+      if (delay) sync.timer = setTimeout(recordReady, delay * 1000);
+    }
+    window.addEventListener('online', recordReady);
+    let resultSync;
+    function stopSync() {
+      clearTimeout(readySync?.timer);
+      readySync = null;
+      clearTimeout(resultSync?.timer);
+      resultSync = null;
+      get('retry-save').hidden = true;
+    }
+    function resultSeconds(ms) {
+      return (Math.round(Math.round(ms) / 10) / 100).toFixed(2) + '초';
+    }
+
+    function showStanding(value) {
+      const excluded = value.reason === 'clear' && value.visitNo && value.types?.includes('text');
+      const { rank, total } = value.standing ?? {};
+      const valid = value.reason === 'clear' && Number.isSafeInteger(rank) && Number.isSafeInteger(total)
+        && rank >= 1 && rank <= total;
+      get('standing-row').hidden = !valid && !excluded;
+      get('clear-total').parentElement.hidden = !!excluded;
+      if (excluded) {
+        get('percentile').hidden = false;
+        get('percentile').textContent = '글자 문제 포함 · 순위 제외';
+        return;
+      }
+      if (!valid) return;
+      get('clear-total').textContent = total.toLocaleString('ko-KR');
+      get('clear-rank').textContent = rank.toLocaleString('ko-KR') + '등';
+      const percent = Math.round(1000 * rank / total) / 10;
+      get('percentile').hidden = total === 1;
+      get('percentile').textContent = percent ? '상위 ' + percent + '%' : '상위 0.1% 미만';
+    }
+
+    function showResultStatus(value) {
+      const summary = get('round-summary');
+      summary.hidden = value.reason !== 'clear' || !value.visitKey || !GAME_CONFIG.recordVisits;
+      summary.textContent = value.rejected ? '운영자에게 문의해 주세요.'
+        : value.visitNo ? '상품을 받아가세요!' : '기록을 확인하고 있어요.';
+      get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey || (value.reason === 'clear' && !!value.visitNo);
+      get('visit-label').textContent = !value.visitNo ? '결과 저장'
+        : value.visitCode ? '코드 ' + value.visitCode : '참여 ' + value.visitNo + '번';
+      get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '완료' : '';
+      showStanding(value);
+    }
+
+    function completeSync(value) {
+      stopSync();
+      showResultStatus(value);
+      watchSession();
+      try {
+        const saved = readResult();
+        if (saved?.visitKey === value.visitKey && !saved.visitNo && !saved.rejected) saveResult(value);
+      } catch {
+        showMessage('저장 상태를 이 브라우저에 보관할 수 없습니다.');
+      }
+    }
+
+    async function recordResult() {
+      const sync = resultSync;
+      if (!sync || sync.sending || displayedResult !== sync.value) return;
+      clearTimeout(sync.timer);
+      sync.sending = true;
+      const value = sync.value;
+      get('retry-save').hidden = true;
+      const status = get('save-state');
+      status.textContent = sync.attempt ? '다시 저장 중…' : '저장 중…';
+      const { visitKey: key, reason, round, elapsedMs } = value;
+      const { visitNo, standing, error } = await postData('/api/result', {
+        key, reason, round, elapsedMs: Math.round(elapsedMs), types: value.types, readyAge: readyAge(value.readyAt)
+      });
+      if (resultSync !== sync) return;
+      sync.sending = false;
+      if (!Number.isSafeInteger(visitNo) || visitNo <= 0) {
+        if (error === 409) {
+          value.rejected = true;
+          completeSync(value);
+          return;
+        }
+        if (error >= 400 && error < 500 && error !== 408 && error !== 429) {
+          stopSync();
+          status.textContent = '운영자에게 문의';
+          return;
+        }
+        const delay = retryDelays[sync.attempt++];
+        if (delay) {
+          status.textContent = delay + '초 후 자동 재시도';
+          sync.timer = setTimeout(recordResult, delay * 1000);
+        } else {
+          status.textContent = '저장 미확인';
+          get('retry-save').hidden = false;
+        }
+        return;
+      }
+      value.visitNo = visitNo;
+      value.standing = standing;
+      completeSync(value);
+    }
+    get('retry-save').onclick = recordResult;
+    window.addEventListener('online', recordResult);
+
+    const restart = get('restart');
+    let sessionTimer;
+    let sessionWatch;
+    function watchSession(immediate = false) {
+      clearTimeout(sessionTimer);
+      sessionWatch = null;
+      const value = displayedResult;
+      const key = value ? value.visitKey : visitKey;
+      if (!GAME_CONFIG.recordVisits || !key || document.hidden || (value && !value.visitNo)) return;
+      const watch = {};
+      sessionWatch = watch;
+      const failed = value && value.reason !== 'clear';
+      const since = Date.now();
+      async function check() {
+        if (sessionWatch !== watch || document.hidden) return;
+        const { allowed } = await postData('/api/session', { key, nextKey: value?.nextKey });
+        if (sessionWatch !== watch || document.hidden) return;
+        if (failed && typeof allowed === 'boolean' && !restart.disabled) {
+          restart.hidden = !allowed;
+          get('save-state').hidden = allowed;
+        }
+        schedule();
+      }
+      function schedule() {
+        const age = Date.now() - since;
+        // 결과를 켜 둔 채 떠나도 계속 요청하지 않는다. 복귀·새로고침 시 즉시 확인한다.
+        const delay = failed && age < 60000 ? 5000 : 25000;
+        if (value && age + delay > 300000) return;
+        sessionTimer = setTimeout(check, delay);
+      }
+      if (immediate) check();
+      else schedule();
+    }
+    function resumeSession() {
+      if (displayedResult || releaseTurn) watchSession(true);
+    }
+    document.addEventListener('visibilitychange', resumeSession);
+    window.addEventListener('online', resumeSession);
+
+    restart.onclick = async () => {
+      const value = displayedResult;
+      if (restart.hidden || !value?.visitNo || value.reason === 'clear' || !await claimTurn()) return;
+      restart.disabled = true;
+      try {
+        if (readResult()?.visitKey !== value.visitKey) return location.reload();
+        // 새 판의 응답을 놓쳐도 같은 키로 다시 확인할 수 있게 먼저 저장한다.
+        value.nextKey ??= crypto.randomUUID();
+        saveResult(value);
+        if (!characters.length) await prepareArtwork();
+        const answer = await postData('/api/start', { key: value.nextKey, restartFrom: value.visitKey });
+        if (displayedResult !== value || readResult()?.visitKey !== value.visitKey) return location.reload();
+        if (!answer.visitNo) {
+          if (answer.error === 409) {
+            restart.hidden = true;
+            get('save-state').hidden = false;
+          }
+          showMessage(answer.error === 409 ? '재시작 허용이 끝났어요. 운영자에게 문의해 주세요.'
+            : [403, 423, 429, 507].includes(answer.error) ? '지금은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
+            : '연결을 확인한 뒤 다시 시도해 주세요.');
+          return;
+        }
+        visitKey = value.nextKey;
+        visitCode = answer.code;
+        clearScan();
+        localStorage.removeItem(STORAGE_KEY);
+        play();
+      } catch {
+        showMessage('재시작할 수 없어요. 브라우저의 저장 설정을 확인해 주세요.');
+      } finally {
+        restart.disabled = false;
+        if (!result.hidden) endTurn();
+      }
+    };
+
+    async function loadCharacter([name, centers], retry = false) {
+      const url = `/images/${encodeURIComponent(name)}/character.webp?v=2`;
+      // 첫 준비의 대기 예산 6초를 나눠 쓰고, 사용자가 다시 누르면 6초를 온전히 쓴다.
+      const limits = retry ? [6000] : [3300, 2400];
+      for (const [attempt, limit] of limits.entries()) {
+        if (attempt) await new Promise(resolve => setTimeout(resolve, 300));
+        const image = new Image();
+        image.alt = '캐릭터';
+        image.src = url + (retry || attempt ? '&retry=' + Date.now() : '');
+        const timeout = setTimeout(() => image.removeAttribute('src'), limit);
+        try {
+          await image.decode();
+        } catch {
+          continue;
+        } finally {
+          clearTimeout(timeout);
+        }
+        try {
+          return { character: { name, centers, image }, sample: pixels(image) };
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    async function prepareArtwork(retry = false) {
+      if (GAME_CONFIG.useImages === false || start.disabled) return;
+
+      const startLabel = get('start-label');
+      start.disabled = get('retry-art').disabled = true;
+      startLabel.textContent = '그림을 불러오는 중…';
+      get('art-status').textContent = '그림을 다시 불러오고 있어요.';
+      const entries = Object.entries(GAME_CONFIG.characters);
+      const loaded = await Promise.all(entries.map(entry => {
+        const character = findFriend(entry[0]);
+        return character ? { character, sample: pixels(character.image) } : loadCharacter(entry, retry);
+      }));
+      characters.length = 0;
+      const samples = [];
+      for (const entry of loaded) {
+        if (!entry) continue;
+        const { character, sample } = entry;
+        // 폴더명이 달라도 실제 그림이 같으면 한 번만 출제한다.
+        if (samples.some(other => samePixels(other, sample))) continue;
+        samples.push(sample);
+        characters.push(character);
+      }
+
+      const incomplete = characters.length < entries.length;
+      get('art-notice').hidden = !incomplete;
+      get('cast-rule').hidden = get('friends').hidden = incomplete;
+      if (incomplete) {
+        get('art-status').textContent = '그림 ' + characters.length + '/' + entries.length +
+          '장 준비됨 · 지금 시작하면 글자 문제가 포함돼 순위에서 제외돼요.';
+      } else {
+        get('friends').replaceChildren(...characters.map(({ name, image }) => {
+          const friend = document.createElement('div');
+          const portrait = drawPortrait(image, 72 * portraitScale);
+          portrait.setAttribute('aria-hidden', 'true');
+          friend.append(portrait, name);
+          return friend;
+        }));
+      }
+      startLabel.textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
+      start.disabled = get('retry-art').disabled = false;
+    }
+    get('retry-art').onclick = () => prepareArtwork(true);
+
+    const portraitScale = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+    function drawPortrait(image, size = 144 * portraitScale) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * scale;
+      const h = image.naturalHeight * scale;
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+      return canvas;
+    }
+
+    function pixels(image) {
+      const canvas = drawPortrait(image, 128);
+      return new Uint32Array(canvas.getContext('2d').getImageData(0, 0, 128, 128).data.buffer);
+    }
+
+    function samePixels(a, b) {
+      return a.every((value, i) => value === b[i]);
+    }
+
+    function shuffle(items) {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      return items;
+    }
+
+    // 터치에서는 :active가 손을 뗀 뒤에만 적용되는 브라우저도 있다.
+    document.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || !event.isPrimary) return;
+      const key = event.target.closest('button:enabled');
+      if (!key) return;
+      key.setPointerCapture(event.pointerId);
+      key.classList.add('pressed');
+      key.addEventListener('lostpointercapture', () => key.classList.remove('pressed'), { once: true });
+    });
+
+    function makeDeck({ type, target, answerPoints }, count) {
+      if (type === 'sequence') return shuffle([...characters]).map(choice => ({ choice }));
+      const others = type === 'text' ? ['오답'] : characters.filter(c => c !== target);
+      const varieties = type === 'missingName' || type === 'missingPicture' ? 5
+        : Math.min(count, GAME_CONFIG.roundVarieties[roundIndex] ?? characters.length);
+      // 나누어떨어지지 않을 때 추가 한 장을 받을 캐릭터도 무작위로 정한다.
+      const pool = shuffle([target, ...shuffle(others).slice(0, varieties - 1)]);
+      let points;
+      if (type === 'pieces') {
+        // 정답과 오답 모두 같은 수의 부위를 섞고 힌트로 보여 준 부위는 제외한다.
+        points = pool.map(c => shuffle([...(c === target ? answerPoints : c.centers)]));
+        const limit = Math.min(2, ...points.map(list => list.length));
+        points = points.map(list => list.slice(0, limit));
+      }
+      return shuffle(Array.from({ length: count }, (_, i) => {
+        const index = i % pool.length;
+        const parts = points?.[index];
+        const point = parts && parts[Math.floor(i / pool.length) % parts.length];
+        return { choice: pool[index], point };
+      }));
+    }
+
+    function makeCard({ choice, point }, position, size) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'card';
+      button.addEventListener('click', event => selectCard(event.detail === 0, button, choice));
+      if (question.type === 'chooseName' || question.type === 'missingName') {
+        button.classList.add('word');
+        const label = document.createElement('span');
+        label.textContent = choice.name;
+        button.append(label);
+        return button;
+      }
+      const art = document.createElement('span');
+      art.className = 'art';
+      if (question.type === 'text') {
+        const label = document.createElement('span');
+        label.textContent = choice;
+        art.append(label);
+      } else {
+        button.setAttribute('aria-label', `보기 ${position + 1}`);
+        if (question.type === 'pieces') {
+          art.append(crop(choice.image, point, Math.min(240, size)));
+        } else {
+          art.append(drawPortrait(choice.image, size));
+        }
+      }
+      button.append(art);
+      return button;
+    }
+
+    function updateTimer(remaining) {
+      timer.value = remaining;
+      get('seconds').textContent = (Math.ceil(remaining / 10) / 100).toFixed(2) + '초';
+    }
+
+    function tick(now) {
+      const remaining = Math.min(deadline - now, roundEndsAt - Date.now());
+      if (remaining <= 0) {
+        finish('timeout', deadline);
+        return;
+      }
+      updateTimer(remaining);
+      frame = requestAnimationFrame(tick);
+    }
+
+    function pick(items) {
+      return items[Math.floor(Math.random() * items.length)];
+    }
+
+    function cropBounds(image, [x, y]) {
+      const { naturalWidth: width, naturalHeight: height } = image;
+      const fraction = GAME_CONFIG.hintSizes[roundIndex] ?? 0.25;
+      const size = Math.round(Math.min(width, height) * (types[roundIndex] === 'pieces' ? Math.min(.35, fraction) : fraction));
+      const left = Math.max(0, Math.min(width - size, Math.round(width * x - size / 2)));
+      const top = Math.max(0, Math.min(height - size, Math.round(height * y - size / 2)));
+      return { left, top, size };
+    }
+
+    function crop(image, point, pixels = 240) {
+      const { left, top, size } = cropBounds(image, point);
+      const hint = document.createElement('canvas');
+      hint.width = hint.height = pixels;
+      hint.setAttribute('role', 'img');
+      hint.setAttribute('aria-label', '캐릭터의 일부');
+      hint.getContext('2d').drawImage(image, left, top, size, size, 0, 0, hint.width, hint.height);
+      return hint;
+    }
+
+    function randomTypes(rounds) {
+      const available = GAME_CONFIG.questionTypes.filter(type => {
+        if (type === 'missingName' || type === 'missingPicture') return characters.length === 5;
+        if (type === 'sequence') return characters.length >= 3 && characters.length <= 5;
+        return true;
+      });
+      if (!available.length) return Array(rounds).fill('picture');
+      const plan = [];
+      while (plan.length < rounds) plan.push(...shuffle([...available]));
+      return plan.slice(0, rounds);
+    }
+
+    function makeSequence(first) {
+      const order = [first];
+      const length = Math.min(GAME_CONFIG.sequenceLengths[roundIndex], characters.length * 2);
+      while (order.length < length) {
+        const candidates = characters.filter(friend => friend !== order.at(-1) &&
+          order.filter(item => item === friend).length < 2);
+        order.push(pick(candidates));
+      }
+      return order;
+    }
+
+    function sequenceHint(members) {
+      const list = document.createElement('ol');
+      members.forEach((friend, index) => {
+        const item = document.createElement('li');
+        const number = document.createElement('strong');
+        number.textContent = index + 1;
+        const portrait = drawPortrait(friend.image);
+        portrait.setAttribute('role', 'img');
+        portrait.setAttribute('aria-label', friend.name);
+        item.append(number, portrait);
+        list.append(item);
+      });
+      return list;
+    }
+
+    function groupHint(members, namesOnly) {
+      if (namesOnly) return members.map(friend => friend.name);
+      const sheet = document.createElement('canvas');
+      sheet.width = sheet.height = 480;
+      const ctx = sheet.getContext('2d');
+      ctx.fillStyle = '#f1ebff';
+      ctx.fillRect(0, 0, 480, 480);
+      members.forEach((friend, i) => {
+        ctx.drawImage(drawPortrait(friend.image, 234), (i % 2) * 246, Math.floor(i / 2) * 246);
+      });
+      sheet.setAttribute('role', 'img');
+      sheet.setAttribute('aria-label', '네 친구의 얼굴');
+      return sheet;
+    }
+
+    function makeQuestion(target, original) {
+      const hintPoint = original?.hintPoint;
+      if (!target) {
+        return { type: 'text', target: '정답', prompt: '힌트와 같은 글자를 선택하세요.', hint: '정답' };
+      }
+      const type = types[roundIndex];
+      const restored = original?.members?.map(findFriend);
+      if (type === 'sequence' && characters.length >= 3 && characters.length <= 5) {
+        const members = restored?.every(Boolean) ? restored : makeSequence(target);
+        return { target, type, members, prompt: '캐릭터 ' + members.length + '명을 순서대로 눌러요.', hint: sequenceHint(members) };
+      }
+      if ((type === 'missingName' || type === 'missingPicture') && characters.length === 5) {
+        const members = restored?.every(Boolean) ? restored : shuffle(characters.filter(c => c !== target));
+        const namesOnly = type === 'missingPicture';
+        return { target, type, members, hint: groupHint(members, namesOnly), prompt: namesOnly
+          ? '토포키즈 다섯 친구 중 이름이 나오지 않은 친구의 얼굴을 골라요.'
+          : '토포키즈 다섯 친구 중 그림에 없는 친구의 이름을 골라요.' };
+      }
+      if (type === 'findByName') {
+        return { target, type, prompt: '이름을 보고 알맞은 캐릭터를 선택하세요.', hint: target.name };
+      }
+      if (type === 'chooseName') {
+        const hint = drawPortrait(target.image);
+        hint.setAttribute('role', 'img');
+        hint.setAttribute('aria-label', '캐릭터');
+        return { target, type, prompt: '그림을 보고 캐릭터의 이름을 선택하세요.', hint };
+      }
+      if (type === 'pieces' && characters.every(c => c.centers.length)) {
+        // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
+        for (const point of hintPoint ? [hintPoint] : shuffle([...target.centers])) {
+          const hintArea = cropBounds(target.image, point);
+          const answerPoints = target.centers.filter(other => {
+            const area = cropBounds(target.image, other);
+            return Math.abs(area.left - hintArea.left) >= area.size ||
+              Math.abs(area.top - hintArea.top) >= area.size;
+          });
+          if (answerPoints.length) {
+            return { target, type, hint: crop(target.image, point), hintPoint: point, answerPoints,
+              prompt: '같은 캐릭터의 다른 조각을 선택하세요.' };
+          }
+        }
+      }
+      const point = hintPoint ?? pick(target.centers) ?? [0.5, 0.5];
+      return { target, type: 'picture', hint: crop(target.image, point), hintPoint: point,
+        prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
+    }
+
+    let layout;
+    function checkpoint(phase, until, friendIndex) {
+      // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
+      const snapshot = { visitKey, visitCode, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
+        targets: targets.map(c => c?.name ?? null) };
+      try {
+        sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
+      } catch {
+        showMessage('이 탭에서는 진행 상황을 저장할 수 없어요. 새로고침하지 마세요.');
+      }
+    }
+
+    const findFriend = name => characters.find(c => c.name === name);
+    function showRoundTip({ type, members }) {
+      const sequence = type === 'sequence';
+      const twoFriends = sequence && members.length === 2;
+      const rules = {
+        pieces: '같은 친구의 조각이 여러 개 나오면',
+        chooseName: '같은 이름이 여러 개 나오면',
+        missingName: '같은 이름이 여러 개 나오면',
+        text: '같은 글자가 여러 개 나오면',
+        sequence: twoFriends ? '두 친구를' : '같은 친구가 두 번 나오면'
+      };
+      get('repeat-rule').textContent = rules[type] ?? '같은 친구가 여러 번 나오면';
+      get('answer-rule').textContent = sequence ? (twoFriends ? '한 번씩' : '두 번 모두') : '그중 하나만';
+      get('answer-action').textContent = sequence ? '눌러요.' : '골라요.';
+    }
+
+    function prepareRound(moveFocus, saved) {
+      // 알림이 지연돼도 힌트와 선택 시간에 영향을 주지 않는다.
+      if (visitKey && GAME_CONFIG.recordVisits) {
+        clearTimeout(readySync?.timer);
+        readySync = { attempt: 0 };
+        recordReady();
+      }
+      const original = saved?.layout;
+      question = makeQuestion(targets[roundIndex], original);
+      types[roundIndex] = question.type;
+      question.label = TYPE_LABELS[question.type];
+      const sequence = question.type === 'sequence';
+      const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
+      get('preview-round').textContent = '라운드 ' + progress + (visitCode ? ' · 코드 ' + visitCode : '');
+      get('round-title').textContent = progress + ' · ' + question.label;
+      get('preview-art').replaceChildren();
+      game.hidden = true;
+      // 설명 단계에서 모든 보기를 그려 두고 힌트가 끝나면 함께 공개한다.
+      const count = sequence ? characters.length : GAME_CONFIG.roundCardCounts[roundIndex];
+      const columns = sequence || count === 15 ? 3 : Math.round(Math.sqrt(count));
+      cards.classList.toggle('sequence', sequence);
+      cards.classList.toggle('dense', columns >= 4);
+      get('sequence-progress').hidden = !sequence;
+      cards.style.setProperty('--columns', columns);
+      cards.style.setProperty('--rows', Math.ceil(count / columns));
+      const deck = original?.deck.length === count && original.type === question.type &&
+        original.deck.every(c => question.type === 'text' || findFriend(c.name))
+        ? original.deck.map(({ name, point }) => ({ choice: findFriend(name) ?? name, point }))
+        : makeDeck(question, count);
+      layout = { type: question.type, hintPoint: question.hintPoint, members: question.members?.map(c => c.name),
+        entered: sequence && original?.type === 'sequence' ? original.entered : 0,
+        deck: deck.map(({ choice, point }) => ({ name: choice.name ?? choice, point })) };
+      // 공개 전에 그리므로 숨은 카드의 레이아웃을 강제로 계산하지 않는다.
+      // 최대 480px인 게임판에서 열 간격과 카드 안쪽 여백 약 14px을 뺀다.
+      const cell = Math.ceil(Math.min(innerWidth, 480) / columns) - 14;
+      const side = Math.max(128, Math.min(144, cell) * portraitScale);
+      cards.replaceChildren(...deck.map((item, i) => makeCard(item, i, side)));
+      roundPreview.hidden = false;
+      roundHint.hidden = true;
+      roundGuide.hidden = false;
+      get('preview-title').textContent = question.label;
+      get('instructions').textContent = question.prompt;
+      showRoundTip(question);
+      if (saved?.phase === 'hint') return showRoundPreview(moveFocus, saved.until);
+      if (saved?.phase === 'cards') return showRound(moveFocus, saved.until);
+      checkpoint('guide');
+      if (moveFocus) get('preview-title').focus();
+    }
+
+    get('begin-round').addEventListener('click', event => {
+      if (!roundPreview.hidden && !roundGuide.hidden) showRoundPreview(event.detail === 0);
+    });
+
+    function showRoundPreview(moveFocus, until = Date.now() + GAME_CONFIG.previewSeconds * 1000) {
+      const left = Math.min(GAME_CONFIG.previewSeconds * 1000, until - Date.now());
+      if (left <= 0) return showRound(moveFocus, until + ROUND_MS);
+      checkpoint('hint', until);
+      roundGuide.hidden = true;
+      roundHint.hidden = false;
+      get('preview-title').textContent = question.prompt;
+      const art = get('preview-art');
+      const names = question.type === 'missingPicture';
+      art.classList.toggle('name', question.type === 'findByName');
+      art.classList.toggle('group', names || question.type === 'missingName');
+      art.classList.toggle('names', names);
+      if (names) art.replaceChildren(...question.hint.map(name => {
+        const tag = document.createElement('span');
+        tag.textContent = name;
+        return tag;
+      }));
+      else art.replaceChildren(question.hint);
+      const countdown = get('preview-countdown');
+      countdown.textContent = String(Math.ceil(left / 1000));
+      if (moveFocus) get('preview-title').focus();
+
+      const previewDeadline = performance.now() + left;
+      function tickPreview(now) {
+        const remaining = Math.min(previewDeadline - now, until - Date.now());
+        if (remaining <= 0) {
+          showRound(moveFocus, until + ROUND_MS);
+          return;
+        }
+        const seconds = String(Math.ceil(remaining / 1000));
+        if (countdown.textContent !== seconds) countdown.textContent = seconds;
+        frame = requestAnimationFrame(tickPreview);
+      }
+      frame = requestAnimationFrame(tickPreview);
+      prepareReviewHint(question);
+    }
+
+    function renderSequence() {
+      const box = get('sequence-progress');
+      box.replaceChildren(...question.members.map((friend, index) => {
+        const slot = document.createElement('span');
+        if (index < layout.entered) {
+          slot.className = 'done';
+          slot.append(drawPortrait(friend.image, 96));
+          slot.setAttribute('aria-label', (index + 1) + '번째 정답');
+        } else {
+          slot.textContent = index + 1;
+          if (index === layout.entered) slot.className = 'next';
+        }
+        return slot;
+      }));
+    }
+
+    function showRound(moveFocus, until = Date.now() + ROUND_MS) {
+      cards.inert = false;
+      roundEndsAt = until;
+      if (question.type === 'sequence') renderSequence();
+      const left = Math.min(ROUND_MS, until - Date.now());
+      if (left > 0) checkpoint('cards', until);
+      updateTimer(Math.max(0, left));
+      roundPreview.hidden = true;
+      game.hidden = false;
+      deadline = performance.now() + left;
+      roundStartedAt = deadline - ROUND_MS;
+      if (left <= 0) return finish('timeout', deadline);
+      frame = requestAnimationFrame(tick);
+      if (moveFocus) get('round-title').focus();
+    }
+
+    function afterFeedback(next) {
+      const until = performance.now() + GAME_CONFIG.feedbackMs;
+      function wait(now) {
+        if (now >= until) next();
+        else frame = requestAnimationFrame(wait);
+      }
+      frame = requestAnimationFrame(wait);
+    }
+
+    // 복원용 그림은 결과 화면의 최대 표시 크기(100 CSS px)의 두 배까지만 보관한다.
+    function reviewCanvas(canvas) {
+      if (canvas.width <= 200) return canvas;
+      const copy = document.createElement('canvas');
+      copy.width = copy.height = 200;
+      copy.getContext('2d').drawImage(canvas, 0, 0, 200, 200);
+      return copy;
+    }
+
+    function prepareReviewHint(current) {
+      if (!(current.hint instanceof HTMLCanvasElement)) return;
+      // 힌트를 보여 주는 동안 인코딩한다. 복원 직후 바로 답을 눌러도 저장은 동기적으로 끝낸다.
+      reviewCanvas(current.hint).toBlob(blob => {
+        if (!blob || current !== question) return;
+        const reader = new FileReader();
+        reader.onload = () => { current.reviewImage = reader.result; };
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function selectCard(moveFocus, button, choice) {
+      if (game.hidden || cards.inert || !cards.contains(button)) return;
+      const now = Math.max(performance.now(), deadline - (roundEndsAt - Date.now()));
+      if (now >= deadline) {
+        finish('timeout', deadline);
+        return;
+      }
+      const sequence = question.type === 'sequence';
+      const expected = sequence ? question.members[layout.entered] : question.target;
+      if (choice !== expected) {
+        const drawing = !sequence && button.querySelector('canvas');
+        finish('wrong', now, { name: choice.name ?? choice,
+          image: drawing ? reviewCanvas(drawing).toDataURL() : undefined });
+        return;
+      }
+      if (sequence) {
+        layout.entered++;
+        renderSequence();
+        if (layout.entered < question.members.length) {
+          checkpoint('cards', roundEndsAt);
+          navigator.vibrate?.(15);
+          return;
+        }
+      }
+      cancelAnimationFrame(frame);
+      cards.inert = true;
+      button.classList.add('correct');
+      updateTimer(deadline - now);
+      get('round-title').textContent = '정답입니다!';
+      navigator.vibrate?.(30);
+      if (roundIndex + 1 === GAME_CONFIG.roundCardCounts.length) {
+        finish('clear', now);
+        return;
+      }
+      elapsedMs += now - roundStartedAt;
+      roundIndex++;
+      layout = undefined;
+      checkpoint('guide');
+      afterFeedback(() => prepareRound(moveFocus));
+    }
+
+    function finish(reason, now, selected) {
+      const outcome = { reason, round: roundIndex + 1, elapsedMs: elapsedMs + now - roundStartedAt,
+        types: types.slice(0, roundIndex + 1) };
+      if (visitKey) {
+        outcome.visitKey = visitKey;
+        outcome.visitCode = visitCode;
+        outcome.readyAt = readyAt;
+      }
+      if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
+      else {
+        // 무작위로 뽑은 힌트와 선택한 조각을 그대로 복원한다.
+        const sequence = question.type === 'sequence';
+        const hint = sequence ? { path: layout.members }
+          : question.type === 'missingPicture' ? { names: layout.members }
+          : typeof question.hint === 'string' ? { name: question.hint }
+          : { image: question.reviewImage ?? reviewCanvas(question.hint).toDataURL() };
+        if (sequence) {
+          const path = layout.members.slice(0, layout.entered);
+          if (selected) path.push(selected.name);
+          selected = path.length ? { path } : undefined;
+        }
+        outcome.mistake = { prompt: question.prompt, hint, selected };
+      }
+      try {
+        const previous = readResult();
+        if (previous && previous.visitKey === visitKey) {
+          showResult(previous, true);
+          return;
+        }
+        saveResult(outcome);
+        sessionStorage.removeItem(RUN_KEY);
+      } catch {
+        showMessage('결과를 저장할 수 없습니다. 새로고침하면 이 결과가 사라질 수 있습니다.');
+      }
+      // 마지막 정답은 표시 도중 새로고침해도 복원되도록 먼저 저장한다.
+      if (reason === 'clear') afterFeedback(() => showResult(outcome, true, true));
+      else showResult(outcome, true, true);
+    }
+
+    let fireworkFrame;
+    function celebrate() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const canvas = get('fireworks');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const width = innerWidth;
+      const height = innerHeight;
+      const scale = Math.min(devicePixelRatio, 2);
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      ctx.scale(scale, scale);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      canvas.hidden = false;
+      const colors = ['#ffd441', '#42f5da', '#ff649d', '#ae92ff', '#76baff'];
+      const margin = Math.max(32, result.getBoundingClientRect().top);
+      const radius = Math.min(width * .25, margin * .85, 175);
+      const bursts = [.2, .8, .12, .5, .9, .31, .72].map((x, i) => ({
+        x: width * x, y: i === 2 || i === 4 ? height - margin * .6 : margin * (i === 3 ? .3 : .52),
+        delay: i * 370, color: colors[i % colors.length],
+        sparks: Array.from({ length: 48 }, (_, k) => {
+          const angle = Math.PI * 2 * k / 48;
+          const speed = radius * (.35 + Math.random() * .7);
+          return { dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, life: .7 + Math.random() * .5 };
+        })
+      }));
+      const startTime = performance.now();
+      function draw(now) {
+        ctx.clearRect(0, 0, width, height);
+        let active = false;
+        for (const burst of bursts) {
+          const t = (now - startTime - burst.delay) / 1000;
+          if (t > 1.2) continue;
+          active = true;
+          if (t < 0) continue;
+          burst.sparks.forEach(({ dx, dy, life }, i) => {
+            if (t >= life) return;
+            const distance = 1 - Math.exp(-3 * t);
+            const tail = 1 - Math.exp(-3 * Math.max(0, t - .055));
+            const gravity = radius * .52 * t * t;
+            ctx.globalAlpha = 1 - (t / life) ** 2;
+            ctx.strokeStyle = i % 4 ? burst.color : '#fff5c0';
+            ctx.lineWidth = i % 3 ? 2 : 3.5;
+            ctx.beginPath();
+            ctx.moveTo(burst.x + dx * tail, burst.y + dy * tail + gravity);
+            ctx.lineTo(burst.x + dx * distance, burst.y + dy * distance + gravity + 1);
+            ctx.stroke();
+          });
+        }
+        if (active) fireworkFrame = requestAnimationFrame(draw);
+        else canvas.hidden = true;
+      }
+      fireworkFrame = requestAnimationFrame(draw);
+    }
+
+    function showReviewItem(id, item, fallback) {
+      const box = get(id);
+      box.textContent = item?.name || fallback;
+      box.classList.toggle('path', !!(item?.path || item?.names));
+      if (item?.path || item?.names) {
+        box.replaceChildren(...(item.path ?? item.names).map((name, i) => {
+          const tag = document.createElement('span');
+          tag.textContent = (item.path ? (i + 1) + '.' : '') + name;
+          return tag;
+        }));
+        return;
+      }
+      if (typeof item?.image !== 'string' || !item.image.startsWith('data:image/png;base64,')) return;
+      const img = new Image();
+      img.alt = item.name || '제시된 그림';
+      img.src = item.image;
+      box.replaceChildren(img);
+    }
+
+    function showReview(value) {
+      const review = get('review');
+      // 이전 기록에는 원래 조각이 없어 탈락한 라운드의 유형과 선택만 사용한다.
+      const previous = value.attempts?.[value.round - 1];
+      const mistake = value.mistake ?? (previous && {
+        prompt: previous.label,
+        selected: { name: previous.selected }
+      });
+      review.hidden = value.reason === 'clear' || !mistake;
+      if (review.hidden) return;
+      get('review-question').textContent = mistake.prompt;
+      showReviewItem('review-hint', mistake.hint, '힌트 기록 없음');
+      showReviewItem('review-choice', mistake.selected, '선택 없음');
+    }
+
+    function showResult(value, moveFocus = false, fresh = false) {
+      loadResultLogo();
+      endTurn();
+      get('meet').hidden = true;
+      try { sessionStorage.removeItem(RUN_KEY); } catch {}
+      codeDialog.close();
+      qrDialog.close();
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(fireworkFrame);
+      get('fireworks').hidden = true;
+      intro.hidden = true;
+      roundPreview.hidden = true;
+      game.hidden = true;
+      cards.replaceChildren();
+      get('preview-art').replaceChildren();
+      get('sequence-progress').replaceChildren();
+      question = layout = undefined;
+      const title = get('result-title');
+      const won = value.reason === 'clear';
+      clearScan();
+      document.body.dataset.outcome = won ? 'clear' : 'miss';
+      result.classList.toggle('fresh', fresh);
+      title.textContent = won ? '모든 문제를 맞췄어요!' : `${value.round}라운드 탈락`;
+      get('elapsed').textContent = resultSeconds(value.elapsedMs);
+      stopSync();
+      displayedResult = value;
+      restart.hidden = true;
+      get('save-state').hidden = false;
+      showResultStatus(value);
+      watchSession(!fresh);
+      if (value.visitKey && !value.visitNo && !value.rejected && GAME_CONFIG.recordVisits) {
+        resultSync = { value, attempt: 0 };
+        recordResult();
+      }
+      get('reason').textContent = END_REASONS[value.reason];
+      showReview(value);
+      const clearedAtRow = get('cleared-at-row');
+      clearedAtRow.hidden = value.reason !== 'clear' || !value.clearedAt;
+      if (!clearedAtRow.hidden) {
+        const clearedAt = get('cleared-at');
+        clearedAt.dateTime = value.clearedAt;
+        clearedAt.textContent = timeFormat.format(new Date(value.clearedAt));
+      }
+      result.hidden = false;
+      if (won && fresh) celebrate();
+      resetTaps = 0;
+      if (moveFocus) title.focus();
+    }
+
+    start.addEventListener('click', () => {
+      if (intro.hidden) return;
+      try {
+        const previous = readResult();
+        if (previous) {
+          showResult(previous, true);
+          return;
+        }
+      } catch {
+        start.disabled = true;
+        showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
+        return;
+      }
+      if (scannedCode) useScan();
+      else if (GAME_CONFIG.recordVisits) checkEntry();
+      else claimTurn().then(ok => { if (ok) play(); });
+    });
+
+    const strip = get('friend-strip');
+    function showParade() {
+      if (strip.childElementCount) return;
+      const group = document.createElement('div');
+      group.className = 'friend-group';
+      for (const friend of characters) {
+        const item = document.createElement('div');
+        const image = friend.image.cloneNode();
+        image.alt = '';
+        item.append(image, friend.name);
+        group.append(item);
+      }
+      // 두 묶음을 같은 거리만큼 옮겨 한 바퀴가 끝나는 지점을 이어 붙인다.
+      const copy = group.cloneNode(true);
+      copy.setAttribute('aria-hidden', 'true');
+      strip.style.setProperty('--parade-time', GAME_CONFIG.paradeSeconds + 's');
+      strip.append(group, copy);
+    }
+    get('strip-toggle').onclick = event => {
+      const paused = strip.classList.toggle('paused');
+      event.currentTarget.setAttribute('aria-label', paused ? '재생' : '일시 정지');
+    };
+
+    let friendIndex;
+    function introduce(index) {
+      friendIndex = index;
+      const ready = index === characters.length;
+      get('meet').hidden = false;
+      get('meet-friend').hidden = ready;
+      get('meet-prev').hidden = get('meet-next').hidden = ready;
+      get('ready-panel').hidden = get('ready').hidden = !ready;
+      get('meet-prev').disabled = index === 0;
+      get('meet-step').textContent = ready ? '토포키즈 친구들'
+        : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
+      if (visitCode) get('meet-step').textContent += ' · 코드 ' + visitCode;
+      if (ready) {
+        showParade();
+        get('ready-title').focus();
+      } else {
+        const friend = characters[index];
+        friend.portrait ??= drawPortrait(friend.image, 256 * portraitScale);
+        get('portrait').replaceChildren(friend.portrait);
+        get('meet-name').textContent = friend.name;
+        if (!index) get('meet-next').focus();
+      }
+      checkpoint(ready ? 'ready' : 'meet', undefined, index);
+    }
+    get('meet-prev').onclick = () => introduce(friendIndex - 1);
+    get('meet-next').onclick = () => introduce(friendIndex + 1);
+    function enterRounds(saved) {
+      get('meet').hidden = true;
+      get('portrait').replaceChildren();
+      for (const friend of characters) friend.portrait = null;
+      readyAt ??= Date.now();
+      prepareRound(!saved, saved);
+    }
+    get('ready').onclick = () => enterRounds();
+
+    function play(saved) {
+      loadResultLogo();
+      stopSync();
+      readyAt = saved?.readyAt;
+      roundIndex = saved?.roundIndex ?? 0;
+      elapsedMs = saved?.elapsedMs ?? 0;
+      layout = undefined;
+      displayedResult = null;
+      if (saved) {
+        visitKey = saved.visitKey;
+        visitCode = saved.visitCode;
+      }
+      watchSession(!!saved);
+      result.hidden = true;
+      delete document.body.dataset.outcome;
+      showMessage('');
+      intro.hidden = true;
+      if (saved) {
+        // 이전 버전의 진행 기록에는 고정 순서만 있었다.
+        types = saved.types ?? ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'];
+        targets = characters.length >= 2 ? saved.targets.map(findFriend) : saved.targets.map(() => null);
+        if (!['ready', 'meet'].includes(saved.phase)) return enterRounds(saved);
+      } else {
+        const rounds = GAME_CONFIG.roundCardCounts.length;
+        types = randomTypes(rounds);
+        const pool = characters.length >= 2 ? [...characters] : [];
+        while (pool.length < rounds) pool.push(null);
+        targets = shuffle(pool).slice(0, rounds);
+      }
+      if (characters.length < 2) enterRounds();
+      else introduce(saved?.phase === 'ready' ? characters.length : (saved?.friendIndex ?? 0) % characters.length);
+    }
+
+    get('result-title').addEventListener('click', () => {
+      if (result.hidden) return;
+      const now = performance.now();
+      if (resetTaps === 0 || now > resetDeadline) {
+        resetTaps = 0;
+        resetDeadline = now + RESET_WINDOW_MS;
+      }
+      if (++resetTaps < RESET_TAP_COUNT) return;
+
+      resetTaps = 0;
+      try {
+        clearScan();
+        sessionStorage.removeItem(RUN_KEY);
+        sessionStorage.removeItem(VISIT_KEY);
+        sessionStorage.removeItem(DIRECT_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        showMessage('참여 기록을 초기화할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
+        return;
+      }
+      location.reload();
+    });
+
+    window.addEventListener('storage', (event) => {
+      if (event.key !== STORAGE_KEY || location.pathname === '/admin') return;
+      if (releaseTurn || claiming) return;
+      if (event.newValue) {
+        const saved = JSON.parse(event.newValue);
+        if (!displayedResult || saved.visitKey !== displayedResult.visitKey) return;
+        showResult(saved);
+        showMessage('');
+      } else if (!result.hidden) {
+        location.reload();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      if (!game.hidden && !cards.inert && (performance.now() >= deadline || Date.now() >= roundEndsAt)) {
+        cancelAnimationFrame(frame);
+        finish('timeout', deadline);
+      }
+    });
+
+    get('round-rule').textContent = GAME_CONFIG.roundSeconds + '초';
+    get('hint-duration').textContent = GAME_CONFIG.previewSeconds + '초';
+    get('choice-duration').textContent = GAME_CONFIG.roundSeconds + '초';
+    const instagram = get('instagram');
+    instagram.hidden = !GAME_CONFIG.instagramId;
+    instagram.href = 'https://www.instagram.com/' + encodeURIComponent(GAME_CONFIG.instagramId.replace(/^@/, '')) + '/';
+    timer.max = ROUND_MS;
+
+    // 참가 URL 전용 QR 버전 3-L. 바이트 모드 한 블록, 마스크 0, 사방 4칸 여백.
+    function drawPassQR(canvas, url) {
+      const bytes = new TextEncoder().encode(url);
+      if (bytes.length > 53) return false;
+      const data = [0x40 | bytes.length >> 4];
+      let carry = bytes.length << 4;
+      for (const byte of bytes) {
+        data.push((carry & 255) | byte >> 4);
+        carry = byte << 4;
+      }
+      data.push(carry & 255);
+      for (let pad = 0; data.length < 55; pad++) data.push(pad % 2 ? 0x11 : 0xec);
+
+      // GF(256)에서 생성 다항식으로 나눈 나머지 15바이트를 붙인다.
+      function multiply(a, b) {
+        let out = 0;
+        while (b) {
+          if (b & 1) out ^= a;
+          b >>= 1;
+          a = (a << 1) ^ (a & 128 ? 0x11d : 0);
+        }
+        return out;
+      }
+      let generator = [1];
+      for (let root = 1; generator.length <= 15; root = multiply(root, 2)) {
+        const next = [...generator, 0];
+        generator.forEach((n, i) => next[i + 1] ^= multiply(n, root));
+        generator = next;
+      }
+      const check = Array(15).fill(0);
+      for (const byte of data) {
+        const factor = byte ^ check.shift();
+        check.push(0);
+        for (let i = 0; i < 15; i++) check[i] ^= multiply(generator[i + 1], factor);
+      }
+      data.push(...check);
+
+      const grid = Array.from({ length: 29 }, () => Array(29));
+      for (let i = 0; i < 29; i++) grid[i][6] = grid[6][i] = i % 2 === 0;
+      for (const [x, y] of [[3, 3], [25, 3], [3, 25], [22, 22]]) {
+        const radius = x === 22 ? 2 : 4;
+        for (let r = -radius; r <= radius; r++) for (let c = -radius; c <= radius; c++) {
+          const d = Math.max(Math.abs(r), Math.abs(c));
+          if (grid[y + r] && x + c >= 0 && x + c < 29)
+            grid[y + r][x + c] = radius === 2 ? d !== 1 : d !== 2 && d !== 4;
+        }
+      }
+      for (let i = 0; i < 15; i++) {
+        const bit = (0x77c4 >> i) & 1;
+        grid[i < 6 ? i : i < 8 ? i + 1 : 14 + i][8] = bit;
+        grid[8][i < 8 ? 28 - i : i === 8 ? 7 : 14 - i] = bit;
+      }
+      grid[21][8] = true;
+      let pos = 0, up = true;
+      for (let right = 28; right > 0; right -= 2) {
+        if (right === 6) right--;
+        for (let i = 0; i < 29; i++) {
+          const y = up ? 28 - i : i;
+          for (const x of [right, right - 1]) {
+            if (grid[y][x] !== undefined) continue;
+            const bit = (data[pos >> 3] >> (7 - pos % 8)) & 1;
+            grid[y][x] = bit ^ ((x + y) % 2 === 0);
+            pos++;
+          }
+        }
+        up = !up;
+      }
+      const size = 20;
+      canvas.width = canvas.height = 37 * size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'black';
+      grid.forEach((row, y) => row.forEach((dark, x) => {
+        if (dark) ctx.fillRect((x + 4) * size, (y + 4) * size, size, size);
+      }));
+      return true;
+    }
+
+    function adminPage() {
+      document.title = '토포키즈 부스 관리';
+      document.documentElement.classList.add('managing');
+      document.querySelector('main').hidden = true;
+      const login = get('admin-login');
+      const password = get('admin-password');
+      const desk = get('admin');
+      const state = { game: 'character', page: 1, query: '', filter: 'all' };
+      const gameNames = { character: '캐릭터 찾기', runner: '별빛 달리기' };
+      const running = () => state.game === 'runner';
+      function showAccess(game, enabled) {
+        const control = get(game + '-access');
+        control.disabled = typeof enabled !== 'boolean';
+        if (control.disabled) control.removeAttribute('aria-checked');
+        else control.setAttribute('aria-checked', String(enabled));
+        control.textContent = gameNames[game] + (control.disabled ? ' 미확인' : enabled ? ' ON' : ' OFF');
+        control.onclick = () => {
+          const question = enabled ? ' 신규 입장을 닫을까요? 진행 중인 판은 유지됩니다.' : ' 신규 입장을 열까요?';
+          if (confirm(gameNames[game] + question))
+            change({ action: 'access', game, enabled: !enabled, confirmed: true });
+        };
+      }
+      for (const [type, label] of Object.entries(TYPE_LABELS)) {
+        get('lost-filter').append(new Option('탈락 · ' + label, 'lost:' + type));
+      }
+      const labels = { unused: '미사용', expired: '만료', preparing: '준비 중', pending: '진행 중', closed: '중단', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
+      const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
+      const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
+        day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      const stamp = s => s ? kst.format(new Date(s.replace(' ', 'T') + 'Z')).slice(5) : '—';
+      function playTimes(row) {
+        const start = row.started_at ? stamp(row.started_at) : '-';
+        const end = row.finished_at ? stamp(row.finished_at) : '-';
+        const sameDay = row.finished_at && start.slice(0, 5) === end.slice(0, 5);
+        return start + ' / ' + (sameDay ? end.slice(-8) : end);
+      }
+      let serial = 0;
+      const refreshSeconds = get('refresh-seconds');
+      const refreshKey = 'booth-refresh-seconds';
+      try {
+        const saved = localStorage.getItem(refreshKey);
+        if ([...refreshSeconds.options].some(option => option.value === saved)) refreshSeconds.value = saved;
+      } catch {}
+      let refreshTimer;
+      let totalsDue = 0;
+      let busy = false;
+      let pendingIssue;
+
+      let auth;
+      const setupKey = get('setup-key');
+      const confirmPassword = get('confirm-password');
+      const passwordLength = 5;
+      const recovery = get('recovery-dialog');
+      const recoveryForm = get('recovery-form');
+      const recoveryNote = get('recovery-note');
+      for (const logo of document.querySelectorAll('.admin-logo')) {
+        let taps = [];
+        logo.onclick = () => {
+          if (busy || recovery.open || logo.closest('[hidden]')) return;
+          const now = performance.now();
+          taps = taps.filter(time => now - time <= 10000);
+          taps.push(now);
+          if (taps.length < 20) return;
+          taps = [];
+          recoveryNote.textContent = '';
+          recovery.showModal();
+        };
+        logo.onkeydown = event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (!event.repeat) logo.click();
+          }
+        };
+      }
+      get('cancel-recovery').onclick = () => recovery.close();
+      recovery.oncancel = event => { if (busy) event.preventDefault(); };
+      recovery.onclose = () => recoveryForm.reset();
+      recoveryForm.onsubmit = async event => {
+        event.preventDefault();
+        if (busy || !recovery.open) return;
+        const value = get('new-password').value;
+        const recoveryKey = get('recovery-key').value.trim();
+        if (!value.trim() || Array.from(value).length !== passwordLength) {
+          recoveryNote.textContent = '새 비밀번호는 공백만 사용하지 않고 5자로 입력하세요.';
+          return;
+        }
+        if (value !== get('repeat-password').value) {
+          recoveryNote.textContent = '새 비밀번호가 일치하지 않습니다.';
+          return;
+        }
+        busy = recoveryForm.inert = true;
+        recoveryNote.textContent = '복구 키를 확인하고 있습니다.';
+        try {
+          const salt = crypto.randomUUID().replaceAll('-', '');
+          const proof = await passwordProof(value, salt);
+          const response = await postData('/admin', { action: 'recover', recoveryKey, salt, proof });
+          if (response.error) {
+            recoveryNote.textContent = [400, 403].includes(response.error)
+              ? 'D1에서 현재 복구 키와 최초 등록 여부를 확인하세요.'
+              : '변경 여부를 확인하지 못했습니다. 연결과 D1 설정을 확인하세요.';
+            return;
+          }
+          recovery.close();
+          alert('비밀번호가 변경됐습니다. 새 비밀번호로 로그인하세요.');
+          location.reload();
+        } catch {
+          recoveryNote.textContent = '보안 연결과 브라우저 설정을 확인하세요.';
+        } finally {
+          busy = recoveryForm.inert = false;
+          get('recovery-key').value = '';
+        }
+      };
+      async function showLogin(message = '', blocked = false) {
+        get('pass-dialog').close();
+        if (!desk.hidden) {
+          desk.hidden = true;
+          location.reload();
+          return;
+        }
+        if (!auth && !blocked) auth = await postData('/admin', { action: 'auth' });
+        blocked = blocked || auth?.error === 403;
+        const ready = !blocked && !!auth?.salt;
+        const setup = ready && auth.setup;
+        get('login-title').textContent = blocked ? '관리자 접근 차단' : setup ? '관리자 비밀번호 설정' : '부스 관리자 로그인';
+        get('login-fields').hidden = get('login-submit').hidden = !ready;
+        for (const field of [setupKey, confirmPassword]) {
+          field.labels[0].hidden = field.hidden = !setup;
+          field.required = setup;
+        }
+        password.autocomplete = setup ? 'new-password' : 'current-password';
+        password.placeholder = setup ? passwordLength + '자를 입력하세요' : '';
+        get('login-submit').textContent = setup ? '설정하고 로그인' : '로그인';
+        login.hidden = false;
+        get('login-note').textContent = blocked ? '인증에 5회 실패해 이 IP의 관리자 접근이 차단됐습니다.'
+          : ready ? message : '연결과 D1 설정을 확인한 후 새로고침하세요.';
+        if (ready) (setup ? setupKey : password).focus();
+      }
+      async function passwordProof(value, salt) {
+        // 무료 Worker의 CPU 사용량을 줄이기 위해 브라우저에서 키를 유도한다.
+        const bytes = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', bytes.encode(value), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({
+          name: 'PBKDF2', hash: 'SHA-256', salt: bytes.encode(salt), iterations: 600000
+        }, key, 256);
+        return Array.from(new Uint8Array(bits), n => n.toString(16).padStart(2, '0')).join('');
+      }
+      login.onsubmit = async event => {
+        event.preventDefault();
+        if (busy || !auth?.salt || get('login-fields').hidden) return;
+        if (auth.setup && (!password.value.trim() || Array.from(password.value).length !== passwordLength)) {
+          get('login-note').textContent = '비밀번호는 정확히 ' + passwordLength + '자로 입력하세요. 공백만 사용할 수는 없습니다.';
+          return;
+        }
+        if (auth.setup && password.value !== confirmPassword.value) {
+          get('login-note').textContent = '두 비밀번호가 일치하지 않습니다.';
+          return;
+        }
+        busy = true;
+        get('login-submit').disabled = get('login-fields').inert = true;
+        get('login-note').textContent = '';
+        let response;
+        try {
+          const proof = await passwordProof(password.value, auth.salt);
+          response = await postData('/admin', auth.setup
+            ? { action: 'setup', proof, setupKey: setupKey.value.trim() }
+            : { action: 'login', proof });
+        } catch {
+          get('login-note').textContent = '보안 연결과 브라우저 설정을 확인하세요.';
+          return;
+        } finally {
+          setupKey.value = password.value = confirmPassword.value = '';
+          get('login-submit').disabled = get('login-fields').inert = false;
+          busy = false;
+        }
+        if (response.error) {
+          const message = response.error === 401
+            ? (auth.setup ? '최초 설정 키가 일치하지 않습니다.' : '비밀번호가 일치하지 않습니다.')
+            : '설정 상태가 바뀌었거나 연결이 끊겼습니다. 다시 시도하세요.';
+          if (response.error !== 401) auth = null;
+          await showLogin(message, response.error === 403);
+          return;
+        }
+        auth = null;
+        await refresh();
+      };
+      get('logout').onclick = () => change({ action: 'logout' });
+      window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+      function el(tag, text, cls) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      }
+      function button(label, action, cls) {
+        const node = el('button', label, cls);
+        node.onclick = action;
+        return node;
+      }
+      function note(text = '') {
+        get('admin-note').textContent = text;
+        get('admin-note').hidden = !text;
+      }
+      function failure(error) {
+        if (error === 507) return '남은 4자리 코드가 발급 수량보다 적습니다. 발급 수량을 줄여 주세요.';
+        if (error === 412) return '기존 DB의 참가 코드 열을 최신 구조로 이전한 뒤 다시 시도하세요.';
+        if (error === 403) return '관리자 권한을 확인한 뒤 다시 로그인하세요.';
+        if (error === 409) return '이미 처리됐거나 상태가 바뀌었습니다. 내역을 다시 확인하세요.';
+        return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
+      }
+      const passDialog = get('pass-dialog');
+      get('pass-close').onclick = () => passDialog.close();
+      passDialog.onclick = event => { if (event.target === passDialog) passDialog.close(); };
+      function passButtons(code) {
+        const box = el('div', undefined, 'pass-buttons');
+        function present(qr) {
+          const canvas = get('pass-qr');
+          canvas.hidden = !qr || !drawPassQR(canvas, location.origin + (running() ? '/runner/' : '/find/') + '#code=' + code);
+          get('pass-number').textContent = code;
+          get('pass-heading').textContent = gameNames[state.game] + (canvas.hidden ? ' 참가 코드' : ' 입장 QR');
+          get('pass-note').textContent = running() ? '달리기 시작을 누르고 참가 코드를 확인하세요.'
+            : canvas.hidden ? '게임 시작하기를 누르고 숫자 4자리를 입력하세요.'
+            : '스캔 후 게임 시작하기를 누르세요.';
+          passDialog.showModal();
+        }
+        box.append(button('QR', () => present(true)), button('크게', () => present(false)));
+        for (const b of box.children) {
+          b.setAttribute('aria-label', code + ' ' + b.textContent + ' 보기');
+          b.setAttribute('aria-haspopup', 'dialog');
+        }
+        return box;
+      }
+      const directEntry = get('direct-entry');
+      const entryKind = get('entry-kind');
+      const modeName = () => entryKind.selectedOptions[0].textContent;
+      entryKind.onchange = () => { directEntry.textContent = modeName() + ' OFF'; };
+      const duration = get('direct-minutes');
+      let modeEnd;
+      let countdowns = [];
+      directEntry.onclick = () => {
+        const enabled = directEntry.getAttribute('aria-checked') !== 'true';
+        const minutes = enabled ? Number(duration.value) : 0;
+        const limit = minutes ? minutes + '분 뒤 자동으로 종료됩니다.' : '직접 끌 때까지 유지됩니다.';
+        const autoCode = enabled && entryKind.value === 'auto';
+        const warning = autoCode ? '시작할 때마다 4자리 코드가 발급되고 즉시 사용됩니다. ' : '';
+        if (enabled && !confirm('게임 주소를 아는 누구나 코드 입력 없이 시작할 수 있습니다. ' + warning + limit + ' 켤까요?')) return;
+        change({ action: 'directEntry', enabled, autoCode, confirmed: enabled, minutes });
+      };
+      function remaining(seconds) {
+        const digits = n => String(n).padStart(2, '0');
+        return digits(Math.floor(seconds / 60)) + ':' + digits(seconds % 60);
+      }
+      function tickClocks() {
+        const now = performance.now();
+        for (const { node, end, code, cell } of countdowns) {
+          const left = Math.ceil((end - now) / 1000);
+          node.textContent = left > 0 ? '남은 시간 ' + remaining(left) : '만료';
+          node.classList.toggle('urgent', left < 60);
+          if (left <= 0) {
+            cell.querySelector('.pass-buttons')?.remove();
+            const badge = cell.parentElement.querySelector('.tag.unused');
+            if (badge) {
+              badge.textContent = labels.expired;
+              badge.className = 'tag expired';
+            }
+            if (get('ticket').textContent === code) {
+              get('ticket').textContent = '만료';
+              get('ticket-buttons').replaceChildren();
+            }
+            if (passDialog.open && get('pass-number').textContent === code) passDialog.close();
+          }
+        }
+        if (modeEnd && !directEntry.disabled) {
+          const left = Math.ceil((modeEnd - now) / 1000);
+          if (left <= 0) renderMode({ directEntry: false });
+          else get('mode-time').textContent = '자동 종료까지 ' + remaining(left);
+        }
+      }
+      function renderMode({ directEntry: enabled, autoCode, directUntil, clock }) {
+        modeEnd = directUntil ? performance.now() + (directUntil - clock) * 1000 : null;
+        get('mode-time').hidden = !modeEnd;
+        duration.hidden = duration.labels[0].hidden = enabled;
+        if (enabled) entryKind.value = autoCode ? 'auto' : 'direct';
+        entryKind.hidden = entryKind.labels[0].hidden = enabled;
+        directEntry.disabled = false;
+        directEntry.setAttribute('aria-checked', String(enabled));
+        directEntry.textContent = modeName() + (enabled ? ' ON' : ' OFF');
+        get('entry-mode').classList.toggle('enabled', enabled);
+        get('mode-note').textContent = !enabled ? '게임을 시작하려면 참가 코드가 필요합니다.'
+          : (autoCode ? '4자리 자동 발급' : '코드 없이 입장') + ' · ' + (directUntil
+            ? kst.format(new Date(directUntil * 1000)).slice(-8) + ' 자동 종료' : '직접 끌 때까지 유지');
+        if (modeEnd) tickClocks();
+      }
+      function renderTotals(data) {
+        const s = data.stats;
+        get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
+        const totals = running() ? [['전체 발급', s.total], ['미사용', s.unused], ['입장', s.admitted],
+          ['만료', s.total - s.unused - s.admitted]] :
+          [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
+          ['클리어', s.cleared], ['탈락', s.lost], ['지급 완료', s.paid]];
+        get('totals').replaceChildren(...totals.map(([label, value]) => {
+          const box = el('div');
+          box.append(el('span', label), el('b', value.toLocaleString('ko-KR')));
+          return box;
+        }), el('small', '누적 통계 · ' + kst.format(new Date(data.clock * 1000)).slice(-8) + ' 기준'));
+        totalsDue = performance.now() + 120000;
+      }
+
+      function render(data) {
+        countdowns = [];
+        for (const game of Object.keys(gameNames)) showAccess(game, data.access[game]);
+        renderMode(data);
+        if (!data.access.character) get('mode-note').textContent = '신규 입장 중지 · 다시 열면 아래 입장 설정이 적용됩니다.';
+        if (data.stats) renderTotals(data);
+        const alerts = data.alerts;
+        get('warnings').hidden = !alerts.length;
+        get('warning-label').textContent = '반복 접속 및 차단 IP ' + alerts.length + '개 · 확인하기';
+        get('warning-list').replaceChildren(...alerts.map(item => {
+          const box = el('div');
+          const info = el('div');
+          info.append(el('b', (item.blocked ? '차단 중 · ' : '') + item.network.slice(0, 10)),
+            el('small', `접속 ${item.visits}회 · 입장 시도 ${item.attempts}회 · 실패 ${item.failed}회 · ${kst.format(new Date(item.last_seen * 1000)).slice(5)}`));
+          const label = item.blocked ? '차단 해제' : '차단';
+          box.append(info, button(label, () => {
+            if (confirm(`IP ${item.network.slice(0, 10)}의 신규 참여를 ${label}할까요? 같은 와이파이의 다른 참가자에게도 적용됩니다.`))
+              change({ action: 'block', network: item.network, blocked: !item.blocked });
+          }, item.blocked ? '' : 'danger'));
+          return box;
+        }));
+
+        const unused = state.filter === 'unused';
+        get('unused-hint').hidden = !unused;
+        get('ledger-title').textContent = gameNames[state.game] + ' · ' + (unused ? '미사용 코드' : state.filter === 'expired' ? '만료 코드' : '참여 내역');
+        get('ledger-table').classList.toggle('unused-only', unused);
+        const offset = (state.page - 1) * data.pageSize;
+        const total = data.total ?? (data.hasMore ? null : offset + data.rows.length);
+        get('matches').textContent = total === null ? (offset + 1) + '–' + (offset + data.rows.length) + '번째'
+          : total.toLocaleString('ko-KR') + '건';
+        get('empty-list').textContent = unused && !state.query ? '남은 미사용 코드가 없습니다.' : '조건에 맞는 기록이 없습니다.';
+        get('empty-list').hidden = !!data.rows.length;
+        const ticket = get('ticket');
+        const usable = code => data.rows.some(row => row.code === code && row.result === 'unused');
+        if (passDialog.open && !usable(get('pass-number').textContent)) passDialog.close();
+        if (/^\d{4}$/.test(ticket.textContent) && !usable(ticket.textContent)) {
+          get('issue-title').textContent = '참가 코드';
+          ticket.textContent = '― ― ―';
+          get('ticket-buttons').replaceChildren();
+        }
+        get('entries').replaceChildren(...data.rows.map(row => {
+          const tr = el('tr');
+          const n = row.visit_no;
+          const status = row.result === 'admitted' ? '입장 완료' : labels[row.result];
+          function addCell(text) {
+            const td = el('td', text);
+            td.dataset.label = cellLabels[tr.cells.length];
+            tr.append(td);
+            return td;
+          }
+          addCell(n);
+          const code = addCell(row.code ?? '코드 없이');
+          if (row.automatic) code.append(el('small', '자동 발급'));
+          if (row.restarted_from) code.append(el('small', row.restarted_from + '번 재시작'));
+          if (row.seconds_left != null && row.code?.length === 4) {
+            const line = el('div', row.code, 'pass-line');
+            line.append(passButtons(row.code));
+            code.replaceChildren(line);
+          }
+          const issued = addCell(row.code ? stamp(row.issued_at) : '—');
+          if (row.expires_at) issued.append(el('small', stamp(row.expires_at).slice(-8) + ' 만료'));
+          if (row.seconds_left != null) {
+            const node = el('small', '', 'countdown');
+            issued.append(node);
+            countdowns.push({ node, code: row.code, cell: code, end: performance.now() + row.seconds_left * 1000 });
+          }
+          addCell(running() ? stamp(row.visited_at) : playTimes(row));
+          addCell(row.elapsed_ms === null ? '—' : resultSeconds(row.elapsed_ms));
+          const result = addCell();
+          const round = row.result === 'pending' ? row.live_round : row.round_no;
+          const resultLabel = round && row.result !== 'clear' ? round + 'R ' + status : status;
+          result.append(el('span', resultLabel, 'tag ' + row.result));
+          if (['wrong', 'timeout'].includes(row.result)) {
+            result.append(el('small', TYPE_LABELS[row.failed_type] ?? '유형 기록 없음'));
+          }
+          if (row.last_seen) {
+            const time = kst.format(new Date(row.last_seen * 1000));
+            result.append(el('small', row.active ? '최근 응답 ' + time.slice(-8) : '마지막 ' + time.slice(5),
+              row.active ? 'recent' : ''));
+          }
+          addCell(row.network?.slice(0, 10) || '—');
+          const action = addCell();
+          if (row.prize_at) action.append('지급 완료', el('small', stamp(row.prize_at)));
+          else if (row.result === 'clear') {
+            action.append(button('상품 지급', () => {
+              if (confirm(n + '번에 상품을 지급하고 완료 처리할까요?')) change({ action: 'prize', no: n });
+            }, 'primary'));
+          } else if (['wrong', 'timeout'].includes(row.result)) {
+            if (row.next_visit) action.textContent = row.next_visit + '번으로 연결됨';
+            else if (row.restart_until) {
+              action.append('재시작 허용 중', el('small', kst.format(new Date(row.restart_until * 1000)).slice(-8) + '까지'));
+            } else action.append(button('재시작 허용', () => {
+              const who = row.code ? n + '번 (코드 ' + row.code + ')' : n + '번';
+              if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? 새 코드가 사용됩니다.'))
+                change({ action: 'allowRestart', no: n, confirmed: true });
+            }, 'primary'));
+          } else {
+            action.className = 'no-prize';
+            action.textContent = '—';
+          }
+          return tr;
+        }));
+        tickClocks();
+        const pages = total === null ? null : Math.max(1, Math.ceil(total / data.pageSize));
+        get('page-label').textContent = pages === null ? state.page + '쪽' : state.page + ' / ' + pages;
+        get('prev-page').disabled = state.page === 1;
+        get('next-page').disabled = pages !== null && state.page >= pages;
+        get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
+      }
+
+      const report = get('report');
+      const period = get('period');
+      const reportDate = get('report-date');
+      const countText = n => n.toLocaleString('ko-KR') + '건';
+      const rate = (n, total) => total ? (100 * n / total).toFixed(1) + '%' : '—';
+      const fraction = (n, total) => countText(n) + ' · ' + rate(n, total);
+      const seconds = ms => ms === null ? '—' : (ms / 1000).toFixed(2) + '초';
+      function measures(id, values) {
+        get(id).replaceChildren(...values.map(([label, value]) => {
+          const row = el('div', undefined, 'measure');
+          row.append(el('span', label), el('b', value));
+          return row;
+        }));
+      }
+      function track(n, total) {
+        const bar = el('div', undefined, 'track');
+        const fill = el('i');
+        fill.style.width = (total ? 100 * n / total : 0) + '%';
+        bar.append(fill);
+        return bar;
+      }
+      function bars(id, rows) {
+        const max = rows.reduce((m, row) => Math.max(m, row.n), 0);
+        const container = get(id);
+        container.replaceChildren(...rows.map(item => {
+          const row = el('div', undefined, 'bar-row');
+          row.append(el('span', item.day ?? item.hour + '시'), track(item.n, max), el('b', countText(item.n)));
+          return row;
+        }));
+        if (!rows.length) container.append(el('small', '해당 기간에 시작한 게임이 없습니다.'));
+      }
+      function renderLossTable(id, rows) {
+        const body = get(id);
+        const labels = [...body.closest('table').querySelectorAll('th')].map(node => node.textContent);
+        body.replaceChildren(...rows.map(({ label, shown, wrong, timeout }) => {
+          const total = wrong + timeout;
+          const tr = el('tr');
+          [label, shown, wrong, timeout, total, rate(total, shown)].forEach((value, col) => {
+            const cell = el('td', value);
+            cell.dataset.label = labels[col];
+            tr.append(cell);
+          });
+          tr.lastChild.append(track(total, shown));
+          return tr;
+        }));
+      }
+      function renderReport({ day, plays: p, codes: c, rounds, dates, hours, types = [] }) {
+        get('report-title').textContent = gameNames[state.game] + ' · ' + (day === 'all' ? '전체 기간' : day) + ' 통계';
+        const lost = p.wrong + p.timeout;
+        get('metrics').replaceChildren(...(running() ? [
+          ['입장', countText(p.started), '개인 기록은 참가 기기에만 저장']
+        ] : [
+          ['게임 시작', countText(p.started), '진행 중 ' + countText(p.pending)],
+          ['클리어율', rate(p.cleared, p.finished), '클리어 ' + countText(p.cleared)],
+          ['탈락률', rate(lost, p.finished), '탈락 ' + countText(lost)],
+          ['평균 클리어 시간', seconds(p.average), '최단 ' + seconds(p.fastest) + ' · 최장 ' + seconds(p.slowest)]
+        ]).map(([label, value, help]) => {
+          const tile = el('div');
+          tile.append(el('span', label), el('b', value), el('small', help));
+          return tile;
+        }));
+        bars('hour-bars', hours);
+        bars('day-bars', dates);
+        let reached = p.finished;
+        renderLossTable('round-data', GAME_CONFIG.roundCardCounts.map((_, i) => {
+          const { wrong, timeout } = rounds.find(r => r.round === i + 1) ?? { wrong: 0, timeout: 0 };
+          const shown = reached;
+          reached -= wrong + timeout;
+          return { label: i + 1 + 'R', shown, wrong, timeout };
+        }));
+        get('no-type-data').hidden = types.length > 0;
+        renderLossTable('type-data', types.map(row => ({ ...row, label: TYPE_LABELS[row.type] })));
+        measures('play-stats', [
+          ['참여 완료', countText(p.finished)], ['상품 미지급', countText(p.due)],
+          ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)],
+          ['코드 없이 입장', countText(p.direct)]
+        ]);
+        measures('code-stats', [
+          ['전체 발급', countText(c.issued)], ['사용', fraction(c.used, c.issued)],
+          ['미사용', fraction(c.issued - c.used - c.expired, c.issued)], ['만료', fraction(c.expired, c.issued)]
+        ]);
+        get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
+      }
+      async function refreshReport() {
+        const id = ++serial;
+        const day = period.value === 'date' ? reportDate.value : period.value;
+        const message = get('report-note');
+        get('report-body').hidden = true;
+        message.hidden = false;
+        message.textContent = day ? '통계를 불러오는 중입니다.' : '조회할 날짜를 선택하세요.';
+        if (!day) return;
+        const data = await postData('/admin', { action: 'statistics', game: state.game, day });
+        if (id !== serial) return;
+        if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
+        if (data.error || !data.plays) {
+          message.textContent = failure(data.error);
+          return;
+        }
+        if (!reportDate.value) reportDate.value = data.today;
+        renderReport(data);
+        message.hidden = true;
+        get('report-body').hidden = false;
+      }
+      function selectTab(showReport) {
+        if (busy || get('management').hidden === showReport) return;
+        clearTimeout(refreshTimer);
+        get('refresh-setting').hidden = showReport;
+        get('access').hidden = showReport;
+        get('access-note').hidden = showReport;
+        get('management').hidden = showReport;
+        report.hidden = !showReport;
+        get('manage-tab').setAttribute('aria-pressed', String(!showReport));
+        get('report-tab').setAttribute('aria-pressed', String(showReport));
+        refresh();
+      }
+      get('report-tab').onclick = () => selectTab(true);
+      get('manage-tab').onclick = () => selectTab(false);
+      period.onchange = () => {
+        reportDate.disabled = reportDate.hidden = period.value !== 'date';
+        refreshReport();
+      };
+      reportDate.onchange = refreshReport;
+      get('period-form').onsubmit = event => { event.preventDefault(); refreshReport(); };
+
+      async function refresh(automatic = false) {
+        if (busy) return;
+        clearTimeout(refreshTimer);
+        if (!report.hidden) return refreshReport();
+        const id = ++serial;
+        const rowsOnly = automatic && performance.now() < totalsDue;
+        const data = await postData('/admin', { action: 'list', ...state, rowsOnly });
+        if (id !== serial) return;
+        if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
+        if (data.error || (!data.stats && !(rowsOnly && typeof data.hasMore === 'boolean'))) {
+          if (desk.hidden) return showLogin('연결과 D1 설정을 확인하세요.');
+          for (const game of Object.keys(gameNames)) showAccess(game);
+          note(failure(data.error));
+          scheduleRefresh();
+          return;
+        }
+        if (!data.rows.length && state.page > 1) {
+          if (data.total === undefined) return refresh();
+          state.page = Math.max(1, Math.ceil(data.total / data.pageSize));
+          return refresh();
+        }
+        if (!pendingIssue) note();
+        render(data);
+        login.hidden = true;
+        desk.hidden = false;
+        scheduleRefresh();
+      }
+      async function change(body) {
+        if (busy) return;
+        busy = true;
+        ++serial;
+        get('admin').inert = true;
+        const response = await postData('/admin', { game: state.game, ...body });
+        get('admin').inert = false;
+        busy = false;
+        if (response.error === 401 || response.error === 403 || (body.action === 'logout' && !response.error)) return showLogin();
+        if (response.error) {
+          if (body.action === 'access') showAccess(body.game);
+          if (body.action === 'directEntry' && response.error >= 500) {
+            get('mode-time').hidden = true;
+            directEntry.disabled = true;
+            directEntry.textContent = '상태 미확인';
+            get('mode-note').textContent = '입장 설정 변경 여부를 확인할 수 없습니다. 새로고침하세요.';
+            return;
+          }
+          if (body.action === 'logout') {
+            note('로그아웃을 확인하지 못했습니다. 연결을 확인하고 다시 로그아웃하세요.');
+            return;
+          }
+          const uncertain = body.action === 'issue' && response.error >= 500 && response.error !== 507;
+          if (body.action === 'issue' && !uncertain) pendingIssue = null;
+          note(uncertain ? '발급 응답이 없습니다. 같은 발급 버튼을 다시 누르면 중복 없이 확인합니다.' : failure(response.error));
+          return;
+        }
+        if (body.action === 'directEntry') renderMode(response);
+        if (body.action === 'access') {
+          if (response.game !== body.game || response.enabled !== body.enabled) {
+            showAccess(body.game);
+            note('신규 입장 변경을 확인할 수 없습니다. 새로고침하세요.');
+            return;
+          }
+          showAccess(response.game, response.enabled);
+        }
+        if (body.action === 'issue') {
+          pendingIssue = null;
+          const batch = Array.isArray(response.tickets);
+          get('ticket').classList.toggle('batch', batch);
+          get('ticket').textContent = batch ? response.tickets.length + '개 발급' : response.code;
+          get('ticket-buttons').replaceChildren(...(batch ? [] : [passButtons(response.code)]));
+          get('issue-title').textContent = batch ? '최근 일괄 발급'
+            : response.visit_no + '번 · 참가 코드';
+          get('issue-count').value = '1';
+          state.page = 1;
+          state.query = get('query').value = '';
+          state.filter = get('filter').value = batch || state.filter === 'unused' ? 'unused' : 'all';
+          window.scrollTo(0, 0);
+        }
+        await refresh();
+      }
+      function issue(count) {
+        if (busy) return;
+        if (pendingIssue?.count !== count) {
+          if (pendingIssue && !confirm('이전 발급 결과가 확인되지 않았습니다. 새 발급을 진행할까요?')) return;
+          if (count > 1 && !confirm('참가 코드 ' + count + '개를 발급할까요? 모두 5분 후에 만료됩니다.')) return;
+          pendingIssue = { action: 'issue', count, key: crypto.randomUUID() };
+        }
+        change(pendingIssue);
+      }
+      function search() {
+        state.page = 1;
+        state.query = get('query').value.trim();
+        state.filter = get('filter').value;
+        refresh();
+      }
+      get('issue-form').onsubmit = event => {
+        event.preventDefault();
+        issue(get('issue-count').valueAsNumber);
+      };
+      get('reload-data').onclick = () => refresh();
+      get('find-form').onsubmit = event => { event.preventDefault(); search(); };
+      get('find-form').onreset = () => setTimeout(search, 0);
+      get('filter').onchange = search;
+      get('manage-game').onchange = event => {
+        if (pendingIssue && !confirm('이전 발급 응답이 없습니다. 전환하면 발급 내역을 직접 확인해야 합니다. 전환할까요?')) {
+          event.target.value = state.game;
+          return;
+        }
+        state.game = event.target.value;
+        desk.classList.toggle('runner', running());
+        passDialog.close();
+        totalsDue = 0;
+        pendingIssue = null;
+        countdowns = [];
+        note();
+        get('issue-code').textContent = gameNames[state.game] + ' 발급';
+        get('issue-title').textContent = '참가 코드';
+        get('ticket').textContent = '― ― ―';
+        for (const id of ['ticket-buttons','totals','entries','matches','page-label','ledger-title']) get(id).replaceChildren();
+        get('empty-list').hidden = get('unused-hint').hidden = true;
+        get('prev-page').disabled = get('next-page').disabled = true;
+        const heading = running() ? '입장 시각' : '시작 시간 / 종료 시간';
+        get('ledger-table').querySelectorAll('th')[3].textContent = cellLabels[3] = heading;
+        get('lost-filter').hidden = running();
+        for (const option of get('filter').options) {
+          option.hidden = option.disabled = running() && !['all','unused','expired','pending'].includes(option.value);
+          if (option.value === 'pending') option.text = running() ? '입장 완료' : '진행 중';
+        }
+        get('filter').value = 'all';
+        get('query').value = '';
+        search();
+      };
+      get('prev-page').onclick = () => { state.page--; refresh(); };
+      get('next-page').onclick = () => { state.page++; refresh(); };
+      const viewingManagement = () => !document.hidden && !desk.hidden && !recovery.open && report.hidden;
+      function scheduleRefresh() {
+        clearTimeout(refreshTimer);
+        const delay = Number(refreshSeconds.value) * 1000;
+        get('refresh-note').textContent = delay ? refreshSeconds.selectedOptions[0].text + '마다 갱신' : '수동 갱신';
+        if (!delay || !report.hidden || desk.hidden) return;
+        const now = performance.now();
+        const expiry = countdowns.filter(item => item.end > now).map(item => item.end - now + 100);
+        refreshTimer = setTimeout(() => {
+          if (viewingManagement() && !busy) refresh(true);
+          else scheduleRefresh();
+        }, Math.min(delay, ...expiry));
+      }
+      refreshSeconds.onchange = () => {
+        try { localStorage.setItem(refreshKey, refreshSeconds.value); } catch {}
+        scheduleRefresh();
+      };
+      setInterval(() => { if (viewingManagement()) tickClocks(); }, 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (!viewingManagement()) return;
+        tickClocks();
+        if (Number(refreshSeconds.value)) refresh();
+      });
+      refresh();
+    }
+
+    async function loadGame() {
+      readScan();
+      window.addEventListener('hashchange', () => {
+        if (submitting || (intro.hidden && result.hidden)) return;
+        readScan();
+        if (scannedCode) codeDialog.close();
+        if (displayedResult) clearScan();
+      });
+      let saved;
+      try {
+        const previous = readResult();
+        if (previous) showResult(previous);
+        else saved = JSON.parse(sessionStorage.getItem(RUN_KEY) || 'null');
+      } catch {
+        start.disabled = true;
+        showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
+      }
+      if (saved && saved.targets?.length === GAME_CONFIG.roundCardCounts.length &&
+          Number.isInteger(saved.roundIndex) && saved.roundIndex >= 0 && saved.roundIndex < saved.targets.length &&
+          (!GAME_CONFIG.recordVisits || saved.visitKey)) {
+        if (!await claimTurn()) {
+          start.disabled = true;
+          return;
+        }
+        await prepareArtwork();
+        if (!displayedResult) {
+          clearScan();
+          play(saved);
+        }
+        return;
+      }
+      const access = document.documentElement.dataset.access;
+      if (!intro.hidden && access && access !== 'open') {
+        start.disabled = true;
+        showMessage(access === 'closed' ? '지금은 신규 입장을 받지 않아요. 다시 열리면 새로고침하세요.'
+          : '입장 상태를 확인하지 못했어요. 잠시 후 새로고침하세요.');
+        return;
+      }
+      if (!intro.hidden && GAME_CONFIG.recordVisits && !start.disabled) {
+        postData('/api/visit', {});
+      }
+      if (!intro.hidden) {
+        get('game-qr').src = '/images/game-qr.png?v=1';
+        prepareArtwork();
+      }
+    }
+
+    if (location.pathname === '/admin') adminPage();
+    else loadGame();
+  </script>
+</body>
+</html>

@@ -119,6 +119,12 @@
       font-size: clamp(15px, 4.55vw, 21px); font-weight: 900;
     }
     .run-bar > * { padding-inline: 8px; }
+    #lobby { width:44px; flex:none; color:white; }
+    @media (max-width:420px) {
+      #run-menu { gap:4px; left:2%; right:2%; }
+      #run-menu > * { padding-inline:4px; }
+      #run-menu #run-best { gap:3px; }
+    }
     #sound { width:44px; height:var(--height,44px); padding:0; font-size:19px; }
     #runner.result #run-title { font-size:min(11vw,8dvh,64px); }
     #run-best { min-width:0; font-size:clamp(12px,3vw,16px); }
@@ -316,6 +322,9 @@
   <main id="runner" aria-label="다섯 친구의 별빛 달리기">
     <canvas id="track" aria-label="달려오는 양은 뛰어넘고 날아오는 양은 아래로 지나가세요"></canvas>
     <div class="run-bar" id="run-menu">
+      <a id="lobby" href="/" aria-label="게임 선택으로 돌아가기" title="게임 선택" hidden>
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg>
+      </a>
       <button id="run-help" aria-haspopup="dialog">방법 · 설정</button>
       <button id="sound" aria-label="효과음"></button>
       <button id="run-best" aria-haspopup="dialog" title="개인 기록 TOP 5"></button>
@@ -2132,6 +2141,7 @@ function openRunner() {
     else get('run-menu').insertBefore(sound,get('run-best'));
     root.classList.toggle('paused', next === 'paused');
     get('run-menu').hidden = get('run-copy').hidden = playing;
+    get('lobby').hidden=next==='paused' || !globalThis.location?.pathname?.startsWith('/runner/');
     get('run-goal').textContent = '무한 릴레이 · 200m마다 교대';
     restart.hidden = next!=='paused';
     get('run-goal').hidden = !restart.hidden;
@@ -2423,7 +2433,7 @@ function openRunner() {
     else if (!event.detail) race.jump();
   };
   document.addEventListener('keydown', event => {
-    if (gate.open || get('rules').open || ranks.open || event.target.closest('select,summary') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (gate.open || get('rules').open || ranks.open || event.target.closest('select,summary,a') || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.code === 'Escape') return pauseRace();
     if (!['Space', 'ArrowUp', 'Enter'].includes(event.code)) return;
     if (event.target.closest('button') && event.target !== action) return;
