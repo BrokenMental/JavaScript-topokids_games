@@ -987,7 +987,11 @@
       #admin .refresh-tools { grid-column: 1 / -1; justify-content: space-between; gap: 5px; }
       #admin .refresh-tools :is(button,select) { padding-inline: 7px; }
       #admin .desk { grid-template-columns: 1fr; margin: 14px 0; gap: 10px; }
-      .issue-panel { padding: 16px; }
+      .issue-panel { display: grid; padding: 16px; justify-content: stretch; }
+      .issue-panel .pass-line { gap: 16px; }
+      #issue-form label { justify-content: space-between; }
+      #entry-mode .duration { display: grid; grid-template-columns: auto 1fr; width: 100%; }
+      #direct-entry { grid-column: 1 / -1; }
       #admin #ticket { font-size: 1.6rem; }
       #admin .ledger .bar, #admin .foot { padding: 14px; }
       #admin #find-form { display: grid; grid-template-columns: 1fr auto auto; width: 100%; gap: 6px; }
@@ -1013,12 +1017,6 @@
       #access { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); width:100%; }
       #access strong { grid-column: 1 / -1; }
       #admin #access button { padding-inline: 4px; }
-      #admin #issue-code { padding-inline: 6px; font-size: .85rem; }
-      #issue-form label { white-space: nowrap; }
-      .issue-panel > div { width: 100%; }
-      .issue-panel .pass-line { gap: 16px; }
-      #issue-form { width: 100%; grid-template-columns: auto 1fr; }
-      #admin #issue-count { width: 58px; }
       #admin #find-form { grid-template-columns: 1fr 1fr; }
       #admin #filter { grid-column: 1 / -1; min-width: 0; }
     }
@@ -3130,7 +3128,7 @@
         directEntry.setAttribute('aria-checked', String(enabled));
         directEntry.textContent = modeName() + (enabled ? ' ON' : ' OFF');
         get('entry-mode').classList.toggle('enabled', enabled);
-        get('mode-note').textContent = !enabled ? '게임을 시작하려면 참가 코드가 필요합니다.'
+        get('mode-note').textContent = !enabled ? '게임 시작에 참가 코드가 필요합니다.'
           : (autoCode ? '4자리 자동 발급' : '코드 없이 입장') + ' · ' + (directUntil
             ? kst.format(new Date(directUntil * 1000)).slice(-8) + ' 자동 종료' : '직접 끌 때까지 유지');
         if (modeEnd) tickClocks();
