@@ -835,7 +835,8 @@
     #login-note, #recovery-note { margin: 0; font-size: .9rem; color: #9a1632; line-height: 1.5; }
     #login-note:empty, #recovery-note:empty { display: none; }
     #admin {
-      --green: #146556; --soft: #59716b; --edge: #dce6e2;
+      --find:#146556; --run:#653ba7; --accent:var(--find); --panel:#184e44; --tint:#e4efeb;
+      --soft: #59716b; --edge: #dce6e2;
       padding: 24px clamp(12px, 3vw, 36px) 40px; max-width: 1400px; margin: auto;
       font-size: .93rem; color: #173e37; font-variant-numeric: tabular-nums;
     }
@@ -855,19 +856,26 @@
     #admin input { min-width: 0; font-weight: 400; width: 230px; }
     #admin button:disabled { opacity: .5; cursor: default; }
     #admin button:hover:not(:disabled) { box-shadow: 0 0 0 2px #21927355; }
-    #admin .primary, #admin [type=submit] { background: var(--green); color: white; border-color: var(--green); }
+    #admin .primary, #admin [type=submit] { background: var(--accent); color: white; border-color: var(--accent); }
     #admin .danger { color: #9f2638; border-color: #edbdba; }
     #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--edge); border-radius: 14px; word-break: keep-all; }
-    #entry-mode.enabled { background: #fff6dc; border-color: #e5bd61; }
-    #admin #direct-entry[aria-checked=true] { background: #943412; border-color: #943412; color: white; }
+    #admin #entry-mode { border-left: 5px solid var(--accent); }
+    #admin #mode-game { color:var(--accent); font-weight:800; }
+    #entry-mode.enabled { background: var(--tint); border-color: var(--accent); }
+    #admin #direct-entry { color:var(--accent); border-color:var(--accent); }
+    #admin #direct-entry[aria-checked=true] { background:var(--accent); color:white; }
     #entry-mode .duration, #period-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     #admin .countdown { color: #12654c; font-size: .9rem; font-weight: 750; }
     #admin .countdown.urgent { color: #b12138; }
     #admin .recent { color: #12654c; font-weight: 700; }
     #admin .tabs { margin: 18px 0; padding-bottom: 8px; border-bottom: 1px solid #cfdfd9; }
     #admin .tabs button { border: none; background: transparent; color: var(--soft); }
-    #admin .tabs button[aria-pressed=true] { background: var(--green); color: white; }
-    #admin .games { margin: 16px 0; padding: 12px; border-radius: 14px; background: #e4efeb; }
+    #admin .tabs button[aria-pressed=true] { background: var(--accent); color: white; }
+    #admin.runner {
+      --accent:var(--run); --panel:#442977; --tint:#f0eaff;
+      --soft:#67597d; --edge:#e5dcf3; color:#382452;
+    }
+    #admin .games { margin: 16px 0; padding: 12px; border-radius: 14px; background: var(--tint); }
     #manage-game { display:grid; grid-template-columns:1fr 1fr; gap:6px; flex:1 1 260px; }
     #manage-game strong { grid-column:1/-1; color:var(--soft); font-size:.82rem; }
     #manage-game label {
@@ -875,18 +883,21 @@
       text-align:center; font-weight:750; cursor:pointer;
     }
     #admin #manage-game input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
-    #manage-game label:has(:checked) { background:var(--green); color:white; }
+    #manage-game label:first-of-type, #character-access { --tone:var(--find); }
+    #manage-game label:last-of-type, #runner-access { --tone:var(--run); }
+    #manage-game label { color:var(--tone); }
+    #manage-game label:has(:checked) { background:var(--tone); color:white; }
     #manage-game label:has(:focus-visible) { outline:3px solid #2466b8; outline-offset:2px; }
-    #admin .games [aria-checked=true] { color: white; background: var(--green); }
+    #admin .games [aria-checked=true] { color:white; background:var(--tone); }
     #admin .games [aria-checked=false] { color: #9f2638; }
     #access button[aria-checked]::after {
       content:""; margin-left:7px; width:29px; height:17px; border-radius:12px;
       background:radial-gradient(circle at 9px 50%,white 5px,transparent 6px),#aa5866;
     }
     #access button[aria-checked=true]::after {
-      background:radial-gradient(circle at 20px 50%,#135b49 5px,transparent 6px),#b4f1d4;
+      background:radial-gradient(circle at 20px 50%,var(--tone) 5px,transparent 6px),white;
     }
-    #admin.runner :is(#entry-mode,.rounds,#play-stats-container),
+    #admin.runner :is(#direct-count,.rounds,#play-stats-container),
     #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
     #admin #report-date { width: 155px; }
     #report .bar { margin-bottom: 16px; }
@@ -896,8 +907,8 @@
     #report article, #report .metrics > div {
       padding: 18px; border-radius: 16px; border: 1px solid var(--edge); background: white; min-width: 0;
     }
-    #report .metrics b { display: block; margin: 6px 0; font-size: 1.65rem; letter-spacing: -.04em; color: var(--green); }
-    #report .metrics > div:first-child { background: #184e44; color: white; }
+    #report .metrics b { display: block; margin: 6px 0; font-size: 1.65rem; letter-spacing: -.04em; color: var(--accent); }
+    #report .metrics > div:first-child { background: var(--panel); color: white; }
     #report .metrics > div:first-child b { color: #ffdc71; }
     #report .metrics > div:first-child small { color: #daf2ec; }
     #report small { word-break: keep-all; text-wrap: pretty; }
@@ -924,14 +935,14 @@
     .issue-panel, #totals, .ledger, #warnings { border-radius: 18px; background: white; border: 1px solid var(--edge); }
     .issue-panel {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 20px; background: #184e44; color: white; border: none;
+      padding: 20px; background: var(--panel); color: white; border: none;
     }
-    #admin #issue-title, #admin .issue-panel small { color: #c6ebe0; font-size: .9rem; }
+    #admin #issue-title, #admin .issue-panel small { color: var(--tint); font-size: .9rem; }
     .pass-line, .pass-buttons { display: inline-flex; align-items: center; vertical-align: middle; gap: 10px; }
     .pass-line { white-space: nowrap; }
     .pass-buttons { gap: 6px; }
     #ticket-buttons:empty { display: none; }
-    #admin .pass-buttons button { color: var(--green); min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; letter-spacing: normal; }
+    #admin .pass-buttons button { color: var(--accent); min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; letter-spacing: normal; }
     #ticket { font-size: 1.9rem; font-weight: 850; letter-spacing: .08em; }
     #ticket.batch { letter-spacing: -.04em; font-size: 1.5rem; }
     #issue-form { display: grid; gap: 8px; }
@@ -940,7 +951,7 @@
     #admin #issue-code { background: #ffdc71; color: #123e33; border: none; }
     #unused-hint { margin: 0; padding: 0 20px 14px; color: var(--soft); line-height: 1.55; font-size: .87rem; }
     #admin .unused-only :is(td,th):nth-child(n+4) { display: none; }
-    #admin .unused-only td:nth-child(2) { font-size: 1.3rem; letter-spacing: .08em; color: var(--green); }
+    #admin .unused-only td:nth-child(2) { font-size: 1.3rem; letter-spacing: .08em; color: var(--accent); }
     #totals { display: grid; grid-template-columns: repeat(5, 1fr); container-type: inline-size;
       align-items: center; padding: 16px 0; row-gap: 10px; white-space: nowrap; overflow-x: auto; }
     #totals div { text-align: center; border-right: 1px solid var(--edge); }
@@ -1155,7 +1166,7 @@
       <div id="totals" aria-label="참여 통계"></div>
     </div>
     <div id="entry-mode" class="bar">
-      <div><strong id="mode-note"></strong><small id="mode-time" hidden></small><small id="direct-count"></small></div>
+      <div><small id="mode-game"></small><strong id="mode-note"></strong><small id="mode-time" hidden></small><small id="direct-count"></small></div>
       <div class="duration">
         <label for="entry-kind">입장 방식</label>
         <select id="entry-kind">
@@ -3088,9 +3099,9 @@
         const enabled = directEntry.getAttribute('aria-checked') !== 'true';
         const minutes = enabled ? Number(duration.value) : 0;
         const limit = minutes ? minutes + '분 뒤 자동으로 종료됩니다.' : '직접 끌 때까지 유지됩니다.';
-        const autoCode = enabled && entryKind.value === 'auto';
+        const autoCode = enabled && (running() || entryKind.value === 'auto');
         const warning = autoCode ? '시작할 때마다 4자리 코드가 발급되고 즉시 사용됩니다. ' : '';
-        if (enabled && !confirm('게임 주소를 아는 누구나 코드 입력 없이 시작할 수 있습니다. ' + warning + limit + ' 켤까요?')) return;
+        if (enabled && !confirm(gameNames[state.game] + '에서 누구나 코드 입력 없이 시작할 수 있습니다. ' + warning + limit + ' 켤까요?')) return;
         change({ action: 'directEntry', enabled, autoCode, confirmed: enabled, minutes });
       };
       function remaining(seconds) {
@@ -3124,11 +3135,14 @@
         }
       }
       function renderMode({ directEntry: enabled, autoCode, directUntil, clock }) {
+        get('entry-mode').hidden = false;
+        get('mode-game').textContent = gameNames[state.game] + ' 입장 설정';
         modeEnd = directUntil ? performance.now() + (directUntil - clock) * 1000 : null;
         get('mode-time').hidden = !modeEnd;
         duration.hidden = duration.labels[0].hidden = enabled;
-        if (enabled) entryKind.value = autoCode ? 'auto' : 'direct';
-        entryKind.hidden = entryKind.labels[0].hidden = enabled;
+        if (running()) entryKind.value = 'auto';
+        else if (enabled) entryKind.value = autoCode ? 'auto' : 'direct';
+        entryKind.hidden = entryKind.labels[0].hidden = enabled || running();
         directEntry.disabled = false;
         directEntry.setAttribute('aria-checked', String(enabled));
         directEntry.textContent = modeName() + (enabled ? ' ON' : ' OFF');
@@ -3157,7 +3171,7 @@
         countdowns = [];
         for (const game of Object.keys(gameNames)) showAccess(game, data.access[game]);
         renderMode(data);
-        if (!data.access.character) get('mode-note').textContent = '신규 입장 중지 · 다시 열면 아래 입장 설정이 적용됩니다.';
+        if (!data.access[state.game]) get('mode-note').textContent = '신규 입장 중지 · 다시 열면 아래 입장 설정이 적용됩니다.';
         if (data.stats) renderTotals(data);
         const alerts = data.alerts;
         get('warnings').hidden = !alerts.length;
@@ -3497,6 +3511,11 @@
         }
         state.game = event.target.value;
         desk.classList.toggle('runner', running());
+        modeEnd = null;
+        directEntry.disabled = true;
+        get('entry-mode').hidden = true;
+        entryKind.value = 'auto';
+        duration.value = '0';
         passDialog.close();
         totalsDue = 0;
         pendingIssue = null;
@@ -3511,7 +3530,7 @@
         get('ledger-table').querySelectorAll('th')[3].textContent = cellLabels[3] = heading;
         get('lost-filter').hidden = running();
         for (const option of get('filter').options) {
-          option.hidden = option.disabled = running() && !['all','unused','expired','pending','lost'].includes(option.value);
+          option.hidden = option.disabled = running() && !['all','unused','expired','pending','lost','auto'].includes(option.value);
           if (option.value === 'pending') option.text = running() ? '입장 전체' : '진행 중';
         }
         get('filter').value = 'all';

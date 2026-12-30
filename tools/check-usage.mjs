@@ -26,17 +26,18 @@ await admin('setup', { setupKey: db.prepare('SELECT setup_key FROM admin_owner')
   proof: (uuid()+uuid()).replaceAll('-', '') });
 await admin('access', { game:'runner', enabled:true, confirmed:true });
 const games = ['character','runner'];
+const runnerAuto = process.argv.includes('--runner-auto');
+if (runnerAuto) await admin('directEntry',{game:'runner',enabled:true,autoCode:true,confirmed:true});
 async function play(game, {code}, i) {
   const ip = '192.0.2.' + (2 + i % 50);
   const post = (name, data, status) => call('/api/'+name,data,ip,status);
   const key = uuid();
   await call('/');
   await call(game==='runner'?'/runner/':'/find/');
-  if (game==='character') {
-    await post('visit',{});
-    await post('start',{key:uuid(),direct:true},428);
-  }
-  const body = {game,key,code};
+  if (game==='character') await post('visit',{});
+  const auto = game==='runner' && runnerAuto;
+  if (!auto) await post('start',{game,key:uuid(),direct:true},428);
+  const body = auto ? {game,key,direct:true} : {game,key,code};
   const {visitNo} = await post('start',body);
   if (i%10===0) assert.equal((await post('start',body)).visitNo,visitNo);
   if (game==='runner') {
@@ -64,6 +65,10 @@ async function play(game, {code}, i) {
 for (let batch=0;batch<10;batch++) {
   const players = [];
   for (const game of games) {
+    if (game==='runner' && runnerAuto) {
+      for (let i=0;i<50;i++) players.push(()=>play(game,{},batch*50+i));
+      continue;
+    }
     const tickets = [];
     for (let n=0;n<5;n++) {
       tickets.push(...(await admin('issue',{game,key:uuid(),count:10})).tickets);

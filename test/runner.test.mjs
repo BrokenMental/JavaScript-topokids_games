@@ -1281,3 +1281,59 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
   assert.equal(losses.length,2);
   assert.deepEqual(losses[0],losses[1]);
 });
+
+test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 달리기·재도전을 구분한다',async ()=>{
+  const page=runnerPage(new TestStorage(),'open');
+  const {env,get}=page, requests=[];
+  env.location.hash='';
+  env.fetch=async (path,options)=>{
+    const data=JSON.parse(options.body);
+    if (path==='/api/result') return Response.json({visitNo:1});
+    requests.push(data);
+    if(requests.length===1) throw Error('offline');
+    return Response.json({visitNo:requests.length,code:'0042'});
+  };
+  assert.equal(requests.length,0);
+  page.action();
+  page.action();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].direct,true);
+  assert.equal(requests[0].game,'runner');
+  assert.ok(get('entry').open);
+  await get('form').onsubmit({preventDefault(){}});
+  assert.deepEqual(requests[0],requests[1]);
+  assert.ok(!get('entry').open);
+  get('run-pause').onclick();
+  page.action();
+  env.frame(3200);
+  assert.equal(requests.length,2);
+  page.finish(10);
+  page.flush();
+  page.action();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests.length,3);
+  assert.notEqual(requests[0].key,requests[2].key);
+});
+
+test('자동 발급을 끄면 수동 입력으로 전환하고 개별 QR은 처음부터 해당 코드로 입장한다',async ()=>{
+  for(const hash of ['', '#code=0012']){
+    const page=runnerPage(new TestStorage(),'open');
+    const {env,get}=page, requests=[];
+    env.location.hash=hash;
+    env.fetch=async (path,options)=>{
+      const body=JSON.parse(options.body);
+      requests.push(body);
+      return body.direct?Response.json({},{status:428}):Response.json({visitNo:1});
+    };
+    page.action();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(get('entry').open);
+    assert.equal(requests.length,hash?0:1);
+    assert.equal(get('code').value,hash?'0012':'');
+    get('code').value='0012';
+    await get('form').onsubmit({preventDefault(){}});
+    assert.equal(requests.at(-1).code,'0012');
+    assert.ok(env.current);
+  }
+});

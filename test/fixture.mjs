@@ -20,6 +20,7 @@ export function fixture() {
   db.exec(sessions);
   db.exec(readFileSync(new URL('../migrations/0006_game_access.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0007_runner_loss.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0008_runner_auto_code.sql', import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {
       const q = db.prepare(sql);

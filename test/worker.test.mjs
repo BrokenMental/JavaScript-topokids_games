@@ -883,7 +883,7 @@ test('달리기 발급과 입장은 게임별로 분리하고 동시 제출과 �
   assert.equal((await start(code)).status,409);
   const other=await issue();
   assert.equal((await enter(other.code)).reason,'otherGame');
-  assert.equal((await send('/api/start',{game,direct:true,key:uuid()})).status,400);
+  assert.equal((await send('/api/start',{game,direct:true,key:uuid()})).status,428);
   assert.equal((await enter('abc')).status,400);
   db.prepare("UPDATE game_visits SET issued_at=datetime('now','-300 seconds') WHERE visit_no=?").run(old.visit_no);
   assert.equal((await enter(old.code)).status,410);
@@ -975,4 +975,88 @@ test('달리기 탈락은 입장한 판에 한 번만 기록하고 날짜·게�
   assert.deepEqual(report.codes,{issued:3,used:2,expired:0});
   assert.equal(report.plays.finished,1);
   assert.equal(report.plays.started,2);
+});
+
+test('달리기 자동 발급은 찾기와 독립적이고 게임 접속·만료·차단과 기존 코드 사용을 지킨다',async t=>{
+  const {admin,send,db}=await setup(t);
+  const game='runner', key=uuid(), auto={enabled:true,autoCode:true,confirmed:true};
+  const enter=(key=uuid(),game='runner')=>send('/api/start',{game,direct:true,key});
+  const list=()=>admin('list',{game,filter:'auto'});
+  assert.equal((await list()).autoCode,false);
+  assert.equal((await admin('directEntry',{...auto,game,confirmed:false})).status,400);
+  assert.equal((await admin('directEntry',{...auto,game,minutes:5})).status,400);
+  for(const minutes of [0,30,60,10]){
+    const mode=await admin('directEntry',{...auto,game,minutes});
+    assert.equal(mode.autoCode,true);
+    assert.equal(mode.directUntil,minutes?mode.clock+minutes*60:null);
+  }
+  db.exec(readFileSync(new URL('../migrations/0008_runner_auto_code.sql',import.meta.url),'utf8'));
+  assert.equal((await admin('list',{game,rowsOnly:true})).autoCode,true);
+  assert.equal((await enter()).status,423);
+  assert.equal((await list()).total,0);
+  await admin('access',{game,enabled:true,confirmed:true});
+  assert.equal((await enter(uuid(),'character')).status,428);
+  const manual=await admin('issue',{game,key:uuid()});
+  assert.equal((await send('/api/start',{game,key:uuid(),code:manual.code})).status,200);
+  assert.equal((await send('/api/start',{game,direct:true,code:manual.code,key:uuid()})).status,400);
+  const [a,b]=await Promise.all([enter(key),enter(key)]);
+  assert.equal(a.status,200);
+  assert.deepEqual(a,b);
+  assert.match(a.code,/^\d{4}$/);
+  assert.notEqual(a.code,manual.code);
+  const data=await list();
+  assert.equal(data.total,1);
+  assert.equal(data.stats.admitted,2);
+  assert.equal(data.stats.unused,0);
+  assert.equal(data.rows[0].automatic,1);
+  assert.equal(data.rows[0].result,'admitted');
+  assert.equal(data.rows[0].started_at,data.rows[0].visited_at);
+  assert.equal(data.rows[0].last_seen,null);
+  const network=data.rows[0].network;
+  await admin('block',{network,blocked:true});
+  assert.equal((await enter()).status,403);
+  await admin('block',{network,blocked:false});
+  await admin('directEntry',auto);
+  assert.equal((await enter(key,'character')).status,409);
+  const otherKey=uuid();
+  assert.equal((await enter(otherKey,'character')).status,200);
+  assert.equal((await enter(otherKey)).status,409);
+  db.exec("UPDATE runner_auto_code SET ends_at=unixepoch('now')");
+  assert.equal((await list()).autoCode,false);
+  assert.equal((await admin('list')).autoCode,true);
+  assert.equal((await enter()).status,428);
+  assert.deepEqual(await enter(key),a);
+  assert.equal((await send('/api/result',{game,key,reason:'lost'})).status,200);
+  assert.equal((await enter(key)).status,428);
+  await admin('directEntry',{...auto,game});
+  assert.equal((await enter(key)).status,409);
+  const retryKey=uuid();
+  assert.equal((await enter(retryKey)).status,200);
+  db.prepare("UPDATE game_visits SET visited_at=datetime('now','-120 seconds') WHERE visit_key=?").run(retryKey);
+  assert.equal((await enter(retryKey)).status,409);
+  assert.equal((await admin('directEntry',{game,enabled:false})).directEntry,false);
+  assert.equal((await admin('list')).autoCode,true);
+  const report=await admin('statistics',{game,day:'all'});
+  assert.equal(report.plays.started,3);
+  assert.equal(report.plays.finished,1);
+  assert.deepEqual(report.codes,{issued:3,used:3,expired:0});
+});
+
+test('달리기 자동 발급 직전에 자동 발급 또는 게임 접속이 꺼지면 코드를 만들지 않는다',async t=>{
+  const {admin,send,db,env}=await setup(t);
+  const game='runner', original=env.DB.prepare;
+  await admin('access',{game,enabled:true,confirmed:true});
+  for (const [change,status] of [['UPDATE runner_auto_code SET enabled=0',428],
+    ["UPDATE game_access SET enabled=0 WHERE game='runner'",423]]){
+    await admin('directEntry',{game,enabled:true,autoCode:true,confirmed:true});
+    env.DB.prepare=sql=>{
+      if(sql.includes('INSERT INTO game_visits(')){
+        db.exec(change);
+        env.DB.prepare=original;
+      }
+      return original(sql);
+    };
+    assert.equal((await send('/api/start',{game,direct:true,key:uuid()})).status,status);
+    assert.equal((await admin('list',{game})).stats.total,0);
+  }
 });

@@ -2329,61 +2329,84 @@ function openRunner() {
   }
   const gate=get('entry'), input=get('code'), feedback=get('feedback');
   const pendingKey=key+'-entry';
+  const enter=get('enter'), cancel=get('cancel');
   let attempt,visitKey;
+  function clearAttempt(){
+    attempt=null;
+    try { sessionStorage.removeItem(pendingKey); } catch {}
+  }
   function requestRace() {
     if (!access) return startRace();
     if (closed) return location.reload();
-    if (gate.open) return;
+    if (gate.open || enter.disabled) return;
     input.value=/^#code=(\d{4})$/.exec(location.hash)?.[1] || attempt?.code || '';
+    if (!input.value) {
+      if (mode==='paused' && !confirm('새 판을 시작하면 지금 달리던 판은 끝나요. 처음부터 달릴까요?')) return;
+      return submitEntry();
+    }
     feedback.textContent=mode==='paused'?'새 코드를 사용하면 지금 달리던 판은 끝나요.':'코드 한 개로 한 판을 달려요. 발급 후 5분 안에 입장하세요.';
     gate.showModal();
   }
   if (access) {
-    const enter=get('enter'), cancel=get('cancel');
     try { attempt=JSON.parse(sessionStorage.getItem(pendingKey)); } catch {}
     cancel.onclick=()=>gate.close();
     gate.oncancel=e=>{ if (enter.disabled) e.preventDefault(); };
-    gate.querySelector('form').onsubmit=async e=>{
+    gate.querySelector('form').onsubmit=e=>{
       e.preventDefault();
       if (enter.disabled) return;
       const code=input.value.trim();
-      if (!/^\d{4}$/.test(code)) {
+      if (!/^\d{4}$/.test(code) && (code || !attempt?.direct)) {
         feedback.textContent='숫자 4자리를 입력하세요.';
         return;
       }
-      unlock();
-      if (attempt?.code!==code) attempt={game:'runner',key:crypto.randomUUID(),code};
-      try { sessionStorage.setItem(pendingKey,JSON.stringify(attempt)); } catch {}
-      input.readOnly=enter.disabled=cancel.disabled=true;
-      feedback.textContent='참가 코드를 확인하고 있어요.';
-      const controller=new AbortController();
-      const timer=setTimeout(()=>controller.abort(),8000);
-      try {
-        const res=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify(attempt),signal:controller.signal,redirect:'error'});
-        const data=await res.json();
-        if (res.ok && data.visitNo>0) {
-          visitKey=attempt.key;
-          attempt=null;
-          try { sessionStorage.removeItem(pendingKey); } catch {}
-          try { if (location.hash) history.replaceState(null,'',location.pathname); } catch {}
-          gate.close();
-          mode='menu';
-          startRace();
-          if (document.hidden) pauseRace();
-          return;
-        }
-        feedback.textContent=({403:'이 네트워크에서는 참여할 수 없어요.',410:'만료된 코드예요. 새 코드를 요청하세요.',
-          423:'별빛 달리기 입장이 중지됐어요.',429:'5분 후 다시 시도하세요.'})[res.status] ||
-          ({invalid:'올바르지 않은 코드예요.',used:'이미 사용한 코드예요.',otherGame:'캐릭터 찾기용 코드예요.'})[data.reason] ||
-          '입장을 확인하지 못했어요. 같은 코드로 다시 시도하세요.';
-      } catch {
-        feedback.textContent='연결을 확인하고 같은 코드로 다시 시도하세요.';
-      } finally {
-        clearTimeout(timer);
-        input.readOnly=enter.disabled=cancel.disabled=false;
-      }
+      return submitEntry(code || undefined);
     };
+  }
+  async function submitEntry(code) {
+    unlock();
+    if (!attempt || attempt.code!==code) {
+      attempt={game:'runner',key:crypto.randomUUID(),...(code ? {code} : {direct:true})};
+    }
+    try { sessionStorage.setItem(pendingKey,JSON.stringify(attempt)); } catch {}
+    const original=label.textContent;
+    input.readOnly=enter.disabled=cancel.disabled=true;
+    feedback.textContent='참가 코드를 확인하고 있어요.';
+    if (!gate.open) {
+      root.inert=true;
+      label.textContent='입장 확인 중';
+    }
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),8000);
+    try {
+      const res=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(attempt),signal:controller.signal,redirect:'error'});
+      const data=await res.json();
+      if (res.ok && data.visitNo>0) {
+        visitKey=attempt.key;
+        clearAttempt();
+        try { if (location.hash) history.replaceState(null,'',location.pathname); } catch {}
+        root.inert=false;
+        gate.close();
+        mode='menu';
+        startRace();
+        if (document.hidden) pauseRace();
+        return;
+      }
+      if (res.status===428 || res.status===409 || res.status===410) clearAttempt();
+      feedback.textContent=({428:'발급 후 5분 안에 참가 코드를 입력하세요.',507:'남은 코드가 없어요. 운영자에게 문의하세요.',
+        403:'이 네트워크에서는 참여할 수 없어요.',410:'만료된 코드예요. 새 코드를 요청하세요.',
+        423:'별빛 달리기 입장이 중지됐어요.',429:'5분 후 다시 시도하세요.'})[res.status] ||
+        ({invalid:'올바르지 않은 코드예요.',used:'이미 사용한 코드예요.',otherGame:'캐릭터 찾기용 코드예요.'})[data.reason] ||
+        '입장을 확인하지 못했어요. 다시 시도하세요.';
+    } catch {
+      feedback.textContent='연결을 확인하고 다시 시도하세요.';
+    } finally {
+      clearTimeout(timer);
+      root.inert=false;
+      input.readOnly=enter.disabled=cancel.disabled=false;
+    }
+    label.textContent=original;
+    if (!gate.open) gate.showModal();
   }
   function startRace() {
     if (mode==='ending' || mode==='counting') return;
@@ -2450,7 +2473,7 @@ function openRunner() {
     else if (!event.detail) race.jump();
   };
   document.addEventListener('keydown', event => {
-    if (gate.open || get('rules').open || ranks.open || event.target.closest('select,summary,a') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (enter.disabled || gate.open || get('rules').open || ranks.open || event.target.closest('select,summary,a') || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.code === 'Escape') return pauseRace();
     if (!['Space', 'ArrowUp', 'Enter'].includes(event.code)) return;
     if (event.target.closest('button') && event.target !== action) return;
