@@ -39,7 +39,12 @@ async function play(game, {code}, i) {
   const body = {game,key,code};
   const {visitNo} = await post('start',body);
   if (i%10===0) assert.equal((await post('start',body)).visitNo,visitNo);
-  if (game==='runner') return;
+  if (game==='runner') {
+    const loss = {game,key,reason:'lost'};
+    await post('result',loss);
+    if (i%10===0) await post('result',loss);
+    return;
+  }
   for (let round=1;round<=5;round++) await post('ready',{key,round});
   const result = {key,round:5,reason:i%2?'clear':'wrong',elapsedMs:5000+i,
     types:['picture','chooseName','sequence','pieces','findByName']};
@@ -76,6 +81,7 @@ for (let i=0;i<480;i++) await admin('list',{game:games[Math.floor(i/4)%2],rowsOn
 for (let i=0;i<12;i++) {
   const report=await admin('statistics',{day:'all',game:games[i%2]});
   assert.equal(report.plays.started,500);
+  assert.equal(report.plays.finished,500);
   assert.equal(report.codes.used,500);
 }
 console.log({requests, tableChanges:changes()-before-simulatedUpdates,

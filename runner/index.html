@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#19275a">
   <link rel="icon" type="image/webp" href="images/쵸리/character.webp?v=2">
-  <title>다섯 친구의 별빛 달리기</title>
+  <title>별빛 달리기</title>
   <style>
     :root {
       font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
@@ -319,7 +319,7 @@
   </style>
 </head>
 <body>
-  <main id="runner" aria-label="다섯 친구의 별빛 달리기">
+  <main id="runner" aria-label="별빛 달리기">
     <canvas id="track" aria-label="달려오는 양은 뛰어넘고 날아오는 양은 아래로 지나가세요"></canvas>
     <div class="run-bar" id="run-menu">
       <a id="lobby" href="/" aria-label="게임 선택으로 돌아가기" title="게임 선택" hidden>
@@ -336,7 +336,7 @@
       <span id="shield-state" role="status"></span>
     </div>
     <div id="run-copy" aria-live="polite">
-      <p id="run-tag">다섯 친구의</p>
+      <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
       <p id="run-detail"></p>
     </div>
@@ -2176,7 +2176,7 @@ function openRunner() {
         sky: '날아오는 양에 부딪혔어요.\n낮은 별을 따라 아래로 지나가세요.'
       }[reason] || '장애물에 부딪혔어요.\n별을 따라 점프해 보세요.';
     } else {
-      tag.textContent = '다섯 친구의';
+      tag.textContent = '';
       title.innerHTML = originalTitle;
       detail.innerHTML = '화면을 눌러 점프! <strong>' + config.doubleAt + 'm부터 2단 점프</strong>\n별 ' +
         config.stars + '개를 모으면 커져서 무적 질주!';
@@ -2195,6 +2195,18 @@ function openRunner() {
     }
   }
 
+  async function reportLoss(key, retry=true) {
+    try {
+      const res=await fetch('/api/result',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({game:'runner',key,reason:'lost'}),keepalive:true,redirect:'error'});
+      if (res.ok && (await res.json()).visitNo>0) return;
+      if (res.status>=400 && res.status<500) return;
+    } catch {}
+    if (!retry) return;
+    const send=()=>reportLoss(key,false);
+    if (globalThis.navigator?.onLine===false) window.addEventListener('online',send,{once:true});
+    else setTimeout(send,2000);
+  }
   function finishRace() {
     const { reason,time,total,fevers,maxCombo }=race;
     const distance=Math.floor(race.distance);
@@ -2208,6 +2220,10 @@ function openRunner() {
     const result={reason,time,total,fevers,maxCombo,distance,best,record,gain};
     cue('hit');
     best=Math.max(best,records.save(result).best);
+    if (visitKey) {
+      reportLoss(visitKey);
+      visitKey=null;
+    }
     // 충돌 지점이나 결승선을 잠깐 보여 주고, 마지막 점프 입력으로 재시작되는 것을 막는다.
     mode = 'ending';
     root.classList.add('ending');
@@ -2313,7 +2329,7 @@ function openRunner() {
   }
   const gate=get('entry'), input=get('code'), feedback=get('feedback');
   const pendingKey=key+'-entry';
-  let attempt;
+  let attempt,visitKey;
   function requestRace() {
     if (!access) return startRace();
     if (closed) return location.reload();
@@ -2347,6 +2363,7 @@ function openRunner() {
           body:JSON.stringify(attempt),signal:controller.signal,redirect:'error'});
         const data=await res.json();
         if (res.ok && data.visitNo>0) {
+          visitKey=attempt.key;
           attempt=null;
           try { sessionStorage.removeItem(pendingKey); } catch {}
           try { if (location.hash) history.replaceState(null,'',location.pathname); } catch {}

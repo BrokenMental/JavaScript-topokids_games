@@ -1,8 +1,8 @@
 # 토포키즈 게임
 
-이 버전은 [게임 선택 화면](index.html)(`/`)에서 캐릭터 찾기(`/find/`)와 [별빛 달리기](docs/runner.md)(`/runner/`)를 같은 크기의 카드로 보여 줍니다. 두 게임을 한 [관리자 화면](docs/knowledge/booth-admin.md)(`/admin`)에서 관리합니다. **새 Worker 배포 전에 [0006 SQL](migrations/0006_game_access.sql)까지 준비하세요.** 처음에는 캐릭터 찾기만 열립니다. [통합 운영 기준](docs/game-operations-plan.md)과 [배포 상태](TODO.md#두-게임의-다음-작업)를 확인하세요.
+이 버전은 [게임 선택 화면](index.html)(`/`)에서 캐릭터 찾기(`/find/`)와 [별빛 달리기](docs/runner.md)(`/runner/`)를 같은 크기의 카드로 보여 줍니다. 두 게임을 한 [관리자 화면](docs/knowledge/booth-admin.md)(`/admin`)에서 관리합니다. **새 Worker 배포 전에 [0007 SQL](migrations/0007_runner_loss.sql)까지 준비하세요.** 처음에는 캐릭터 찾기만 열립니다. [통합 운영 기준](docs/game-operations-plan.md)과 [배포 상태](TODO.md#두-게임의-다음-작업)를 확인하세요.
 
-관리자는 **관리할 게임**에서 발급·내역·통계 대상을 고릅니다. **참여 관리 → 게임 접속**에서 게임별로 ON/OFF를 바꿉니다. OFF인 카드는 **선택 불가**로 표시되고 직접 주소와 개별 QR로도 새 판을 시작할 수 없습니다. 열어 둔 선택 화면은 **새로고침**으로 갱신합니다. OFF로 바꿔도 이미 입장한 판은 마칠 수 있습니다. 달리기는 5분 안에 게임 전용 4자리 코드를 입력하거나 개별 QR로 채운 뒤 **입장하고 달리기**를 누릅니다. 재도전에는 새 코드가 필요합니다. 주행 기록은 기기에만 보관합니다.
+관리자는 **관리할 게임** 탭에서 발급·내역·통계 대상을 고르고 **코드 발급**을 누릅니다. **참여 관리 → 게임 접속**에서 게임별로 ON/OFF를 바꿉니다. OFF인 카드는 **선택 불가**로 표시되고 직접 주소와 개별 QR로도 새 판을 시작할 수 없습니다. 열어 둔 선택 화면은 **새로고침**으로 갱신합니다. OFF로 바꿔도 이미 입장한 판은 마칠 수 있습니다. 달리기는 5분 안에 게임 전용 4자리 코드를 입력하거나 개별 QR로 채운 뒤 **입장하고 달리기**를 누릅니다. 재도전에는 새 코드가 필요합니다. 실제 충돌·추락으로 탈락하면 그 사실만 입장 기록에 추가합니다. 거리와 개인 순위는 기기에만 보관합니다.
 
 ## 캐릭터 찾기
 
@@ -134,7 +134,7 @@ location.reload();
 
 ## Cloudflare D1 참여 기록 준비
 
-**배포 전** [D1 준비](docs/knowledge/booth-admin.md#1-d1-준비)에서 `PRAGMA table_info(game_visits);`로 열을 확인합니다. 빈 DB라면 먼저 아래 1단계의 기본 테이블을 만드세요. `question_types`가 없으면 [0002 SQL](migrations/0002_question_types.sql)을, `started_at`이 없으면 [0003 SQL](migrations/0003_started_at.sql)을 각각 한 번만 실행하세요. 이어 [0004 SQL](migrations/0004_clear_standing.sql)에서 `clear_standing`이 없을 때만 첫 줄을 실행하고 두 번째 줄로 `clear_times` 인덱스를 준비하세요. 이전 결과는 그대로 유지되며 유형이 없는 게임은 유형별 통계에서 제외합니다. [0005 SQL](migrations/0005_live_sessions.sql)에서 `admission_settings.auto_code`와 `game_visits`의 `last_seen`, `live_round`, `restart_until` 중 없는 열만 추가하고 마지막 줄의 인덱스도 만드세요. 이어서 [0006 SQL](migrations/0006_game_access.sql)의 `game` 열을 없을 때만 추가하고 인덱스와 접근 설정 테이블 및 초기값을 준비합니다. 기존 기록은 캐릭터 찾기로 유지됩니다.
+**배포 전** [D1 준비](docs/knowledge/booth-admin.md#1-d1-준비)에서 `PRAGMA table_info(game_visits);`로 열을 확인합니다. 빈 DB라면 먼저 아래 1단계의 기본 테이블을 만드세요. `question_types`가 없으면 [0002 SQL](migrations/0002_question_types.sql)을, `started_at`이 없으면 [0003 SQL](migrations/0003_started_at.sql)을 각각 한 번만 실행하세요. 이어 [0004 SQL](migrations/0004_clear_standing.sql)에서 `clear_standing`이 없을 때만 첫 줄을 실행하고 두 번째 줄로 `clear_times` 인덱스를 준비하세요. 이전 결과는 그대로 유지되며 유형이 없는 게임은 유형별 통계에서 제외합니다. [0005 SQL](migrations/0005_live_sessions.sql)에서 `admission_settings.auto_code`와 `game_visits`의 `last_seen`, `live_round`, `restart_until` 중 없는 열만 추가하고 마지막 줄의 인덱스도 만드세요. 이어서 [0006 SQL](migrations/0006_game_access.sql)의 `game` 열을 없을 때만 추가하고 인덱스와 접근 설정 테이블 및 초기값을 준비합니다. 기존 기록은 캐릭터 찾기로 유지됩니다. 마지막으로 `runner_lost_at`이 없을 때만 [0007 SQL](migrations/0007_runner_loss.sql)을 실행하세요.
 
 캐릭터 찾기에서 서버가 입장을 승인하면 코드는 사용되고 [관리자 화면](docs/readme/admin.png)에 **준비 중**으로 표시됩니다. **준비 완료**를 눌러 첫 라운드 설명에 들어가면 **진행 중**으로 바뀝니다. 시작 시각과 게임 시작 건수는 이 시점부터 기록합니다. 소개 화면이 생략되는 글자 대체 모드도 첫 설명부터 기록합니다.
 
@@ -169,7 +169,7 @@ Workers Free 기준 계정의 다른 프로젝트와 일일 사용량을 공유�
 
 10개를 일괄 발급하면 한 번의 발급 요청에서 한 INSERT로 10행을 저장합니다. [D1 사용량](https://developers.cloudflare.com/d1/platform/pricing/)에는 인덱스 갱신도 포함됩니다. 화면 갱신은 별도 요청입니다. 만료 여부는 기존 발급 시각으로 계산하므로 만료 때 일괄 쓰기가 발생하지 않습니다.
 
-선택 화면과 각 게임은 HTML을 열 때마다 Worker 요청 1회와 접근 상태 조회 1회를 사용합니다. 새 개별 QR로 바로 들어가면 선택 화면을 건너뜁니다. 달리기는 정상 입장에 API 1회를 더 사용합니다. [1,000판 모의 행사](docs/game-operations-plan.md#무료-한도-추산)의 시나리오는 `node tools/check-usage.mjs`로 재현합니다.
+선택 화면과 각 게임은 HTML을 열 때마다 Worker 요청 1회와 접근 상태 조회 1회를 사용합니다. 새 개별 QR로 바로 들어가면 선택 화면을 건너뜁니다. 달리기는 정상 입장과 탈락에 API를 각각 1회 사용합니다. [1,000판 모의 행사](docs/game-operations-plan.md#무료-한도-추산)의 시나리오는 `node tools/check-usage.mjs`로 재현합니다.
 
 캐릭터 찾기를 첫 라운드에서 마치면 첫 화면, 입장 방식 확인, 코드 사용, 준비 완료, 결과 저장에 API를 5회 호출합니다. 개별 QR·자동 발급·코드 없는 입장은 4회입니다. 이후 라운드마다 진행 알림 1회가 추가됩니다. 화면이 보이면 보통 25초마다 세션을 확인하고, 탈락 직후 1분간은 5초 간격으로 승인 여부를 확인합니다. 결과 화면에서는 약 5분 후 자동 확인을 멈춥니다. 탭 복귀와 새로고침에서도 요청이 발생합니다. 마지막 응답 갱신과 인덱스 쓰기도 사용량에 포함해 계산하세요.
 

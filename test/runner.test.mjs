@@ -1245,13 +1245,39 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   assert.equal(env.current,race);
   assert.equal(requests.length,2);
   page.finish(52);
+  assert.deepEqual(requests[2],{game:'runner',key:requests[0].key,reason:'lost'});
   page.flush();
   page.action();
   await enter();
-  assert.notEqual(requests[2].key,requests[0].key);
+  assert.notEqual(requests[3].key,requests[0].key);
   assert.notEqual(env.current,race);
   const closed=runnerPage(new TestStorage(),'closed');
   closed.action();
   assert.equal(closed.env.current,undefined);
   assert.ok(closed.env.reloaded);
+});
+
+test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 같은 판만 재전송한다',async ()=>{
+  const page=runnerPage(new TestStorage(),'open');
+  const {env,events,get}=page, losses=[];
+  env.navigator={onLine:false};
+  env.fetch=async (url,options)=>{
+    if(url==='/api/start') return Response.json({visitNo:1});
+    assert.equal(url,'/api/result');
+    assert.equal(options.keepalive,true);
+    losses.push(JSON.parse(options.body));
+    if(losses.length===1) throw Error('offline');
+    return Response.json({visitNo:1});
+  };
+  page.action();
+  await get('form').onsubmit({preventDefault(){}});
+  page.finish(125);
+  page.flush();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get('run-title').textContent,'125 m');
+  assert.equal(losses.length,1);
+  env.navigator.onLine=true;
+  await events.online();
+  assert.equal(losses.length,2);
+  assert.deepEqual(losses[0],losses[1]);
 });

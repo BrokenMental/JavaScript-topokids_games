@@ -868,7 +868,15 @@
     #admin .tabs button { border: none; background: transparent; color: var(--soft); }
     #admin .tabs button[aria-pressed=true] { background: var(--green); color: white; }
     #admin .games { margin: 16px 0; padding: 12px; border-radius: 14px; background: #e4efeb; }
-    #admin .games label { font-weight: 750; }
+    #manage-game { display:grid; grid-template-columns:1fr 1fr; gap:6px; flex:1 1 260px; }
+    #manage-game strong { grid-column:1/-1; color:var(--soft); font-size:.82rem; }
+    #manage-game label {
+      position:relative; padding:12px 0; border-radius:10px; background:white;
+      text-align:center; font-weight:750; cursor:pointer;
+    }
+    #admin #manage-game input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+    #manage-game label:has(:checked) { background:var(--green); color:white; }
+    #manage-game label:has(:focus-visible) { outline:3px solid #2466b8; outline-offset:2px; }
     #admin .games [aria-checked=true] { color: white; background: var(--green); }
     #admin .games [aria-checked=false] { color: #9f2638; }
     #access button[aria-checked]::after {
@@ -933,15 +941,14 @@
     #unused-hint { margin: 0; padding: 0 20px 14px; color: var(--soft); line-height: 1.55; font-size: .87rem; }
     #admin .unused-only :is(td,th):nth-child(n+4) { display: none; }
     #admin .unused-only td:nth-child(2) { font-size: 1.3rem; letter-spacing: .08em; color: var(--green); }
-    #totals { display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 18px 0; gap: 12px 0; }
-    #totals div { padding-inline: 6px; text-align: center; border-right: 1px solid var(--edge); }
+    #totals { display: grid; grid-template-columns: repeat(5, 1fr); container-type: inline-size;
+      align-items: center; padding: 16px 0; row-gap: 10px; white-space: nowrap; overflow-x: auto; }
+    #totals div { text-align: center; border-right: 1px solid var(--edge); }
     #totals div:last-of-type { border-right: none; }
-    #totals span { color: var(--soft); font-size: .84rem; }
-    #totals b { display: block; font-size: 1.55rem; margin-top: 4px; }
+    #totals span { color: var(--soft); font-size: clamp(.72rem,4cqw,.86rem); }
+    #totals b { display: block; font-size: clamp(.92rem,5cqw,1.55rem); margin-top: 4px; }
     #totals small { grid-column: 1 / -1; text-align: center; color: var(--soft); }
-    #admin.runner #totals { grid-template-columns: repeat(4, 1fr); }
-    #admin.runner #totals div:nth-child(3) { border-right: 1px solid var(--edge); }
-    #admin.runner .metrics { grid-template-columns: 1fr; }
+    #admin.runner .metrics { grid-template-columns: 1fr 1fr; }
     #admin .admitted { color: #12654c; background: #d6f5e8; }
     #admin-note, #warnings { padding: 14px 20px; background: #fff6dc; margin-bottom: 16px; color: #754715; }
     #admin-note { background: #ffe7e7; color: #9a1632; border-radius: 12px; }
@@ -964,12 +971,8 @@
     #admin .pending { background: #fff5d3; color: #744b14; }
     #admin .expired { background: #f1ecf2; color: #72516e; }
     #admin .clear { background: #e0f0ff; color: #194d9a; }
-    #admin :is(.wrong,.timeout) { background: #ffe7e7; color: #9d2337; }
+    #admin :is(.wrong,.timeout,.lost) { background: #ffe7e7; color: #9d2337; }
     #empty-list { padding: 36px; text-align: center; color: var(--soft); }
-    @media (max-width: 1040px) {
-      #totals { grid-template-columns: repeat(3, 1fr); }
-      #totals div:nth-child(3n) { border: none; }
-    }
     @media (min-width: 761px) and (max-width: 1040px) {
       #ledger-table :is(th,td) { padding-inline: 5px; white-space: normal; word-break: keep-all; }
     }
@@ -1122,9 +1125,11 @@
         <button id="logout" type="button">로그아웃</button></div>
     </header>
     <div class="games bar">
-      <label>관리할 게임 <select id="manage-game">
-        <option value="character">캐릭터 찾기</option><option value="runner">별빛 달리기</option>
-      </select></label>
+      <div id="manage-game" role="radiogroup" aria-labelledby="game-label">
+        <strong id="game-label">관리할 게임</strong>
+        <label><input type="radio" name="game" value="character" autocomplete="off" checked>캐릭터 찾기</label>
+        <label><input type="radio" name="game" value="runner" autocomplete="off">별빛 달리기</label>
+      </div>
       <div id="access" class="bar-tools"><strong>게임 접속</strong>
         <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-access" role="switch" disabled>별빛 달리기</button>
@@ -1144,7 +1149,7 @@
           <small>발급 후 5분간 유효</small></div>
         <form id="issue-form">
           <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="10" required value="1" title="1~10개"></label>
-          <button id="issue-code" type="submit">캐릭터 찾기 발급</button>
+          <button id="issue-code" type="submit">코드 발급</button>
         </form>
       </div>
       <div id="totals" aria-label="참여 통계"></div>
@@ -2865,7 +2870,7 @@
       for (const [type, label] of Object.entries(TYPE_LABELS)) {
         get('lost-filter').append(new Option('탈락 · ' + label, 'lost:' + type));
       }
-      const labels = { unused: '미사용', expired: '만료', preparing: '준비 중', pending: '진행 중', closed: '중단', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
+      const labels = { lost: '탈락', unused: '미사용', expired: '만료', preparing: '준비 중', pending: '진행 중', closed: '중단', clear: '클리어', wrong: '오답', timeout: '시간 초과' };
       const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
         day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -3137,9 +3142,9 @@
         const s = data.stats;
         get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
         const totals = running() ? [['전체 발급', s.total], ['미사용', s.unused], ['입장', s.admitted],
-          ['만료', s.total - s.unused - s.admitted]] :
+          ['만료', s.total - s.unused - s.admitted], ['탈락', s.lost]] :
           [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
-          ['클리어', s.cleared], ['탈락', s.lost], ['지급 완료', s.paid]];
+          ['클리어', s.cleared], ['탈락', s.lost]];
         get('totals').replaceChildren(...totals.map(([label, value]) => {
           const box = el('div');
           box.append(el('span', label), el('b', value.toLocaleString('ko-KR')));
@@ -3308,7 +3313,8 @@
         get('report-title').textContent = gameNames[state.game] + ' · ' + (day === 'all' ? '전체 기간' : day) + ' 통계';
         const lost = p.wrong + p.timeout;
         get('metrics').replaceChildren(...(running() ? [
-          ['입장', countText(p.started), '개인 기록은 참가 기기에만 저장']
+          ['입장', countText(p.started), '참가 코드 사용'],
+          ['탈락', countText(p.finished), '충돌 또는 추락']
         ] : [
           ['게임 시작', countText(p.started), '진행 중 ' + countText(p.pending)],
           ['클리어율', rate(p.cleared, p.finished), '클리어 ' + countText(p.cleared)],
@@ -3486,7 +3492,7 @@
       get('filter').onchange = search;
       get('manage-game').onchange = event => {
         if (pendingIssue && !confirm('이전 발급 응답이 없습니다. 전환하면 발급 내역을 직접 확인해야 합니다. 전환할까요?')) {
-          event.target.value = state.game;
+          get('manage-game').querySelector('[value="'+state.game+'"]').checked = true;
           return;
         }
         state.game = event.target.value;
@@ -3496,7 +3502,6 @@
         pendingIssue = null;
         countdowns = [];
         note();
-        get('issue-code').textContent = gameNames[state.game] + ' 발급';
         get('issue-title').textContent = '참가 코드';
         get('ticket').textContent = '― ― ―';
         for (const id of ['ticket-buttons','totals','entries','matches','page-label','ledger-title']) get(id).replaceChildren();
@@ -3506,8 +3511,8 @@
         get('ledger-table').querySelectorAll('th')[3].textContent = cellLabels[3] = heading;
         get('lost-filter').hidden = running();
         for (const option of get('filter').options) {
-          option.hidden = option.disabled = running() && !['all','unused','expired','pending'].includes(option.value);
-          if (option.value === 'pending') option.text = running() ? '입장 완료' : '진행 중';
+          option.hidden = option.disabled = running() && !['all','unused','expired','pending','lost'].includes(option.value);
+          if (option.value === 'pending') option.text = running() ? '입장 전체' : '진행 중';
         }
         get('filter').value = 'all';
         get('query').value = '';

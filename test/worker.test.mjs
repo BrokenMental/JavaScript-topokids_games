@@ -26,6 +26,8 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
   db.exec("UPDATE game_access SET enabled=1 WHERE game='runner'");
   db.exec(sql.slice(sql.indexOf('CREATE INDEX')));
   assert.equal(db.prepare('SELECT sum(enabled) AS n FROM game_access').get().n,2);
+  db.exec(migration('0007_runner_loss'));
+  assert.equal(db.prepare('SELECT runner_lost_at FROM game_visits').get().runner_lost_at,null);
 });
 
 async function setup(t, authorized = true) {
@@ -930,4 +932,47 @@ test('상태 확인과 코드 사용 사이에 닫혀도 소진과 실패 누적
   assert.equal((await admin('list',{game})).stats.unused,1);
   await enable();
   assert.equal((await send('/api/start',body)).status,200);
+});
+
+test('달리기 탈락은 입장한 판에 한 번만 기록하고 날짜·게임·코드 상태를 구분한다',async t=>{
+  const {admin,db,send,issue,start}=await setup(t);
+  const game='runner', key=uuid();
+  const loss=k=>send('/api/result',{game,key:k,reason:'lost'});
+  const other=uuid();
+  await start((await issue()).code,other);
+  assert.equal((await loss(other)).status,409);
+  assert.equal((await loss(key)).status,409);
+  await admin('access',{game,enabled:true,confirmed:true});
+  const {tickets}=await admin('issue',{game,key:uuid(),count:3});
+  const body={game,key,code:tickets[0].code};
+  assert.equal((await send('/api/start',body)).status,200);
+  await send('/api/start',{game,key:uuid(),code:tickets[1].code});
+  assert.equal((await send('/api/result',{game,key,reason:'clear'})).status,400);
+  assert.equal((await send('/api/result',{game,key,reason:'lost',distance:1})).status,400);
+  assert.equal((await admin('list',{game})).stats.lost,0);
+  await admin('access',{game,enabled:false,confirmed:true});
+  const results=await Promise.all([loss(key),loss(key)]);
+  for (const r of results) {
+    assert.equal(r.status,200);
+    assert.equal(r.visitNo,tickets[0].visit_no);
+  }
+  const stamp=()=>db.prepare('SELECT runner_lost_at FROM game_visits WHERE visit_key=?').get(key).runner_lost_at;
+  assert.ok(stamp());
+  db.prepare("UPDATE game_visits SET visited_at='2026-12-01 16:00:00',started_at='2026-12-01 16:00:00',runner_lost_at='2026-12-02 16:00:00' WHERE visit_key=?").run(key);
+  assert.equal((await loss(key)).status,200);
+  assert.equal(stamp(),'2026-12-02 16:00:00');
+  await admin('access',{game,enabled:true,confirmed:true});
+  assert.equal((await send('/api/start',body)).status,409);
+  const {stats,rows}=await admin('list',{game,filter:'lost'});
+  assert.equal(stats.admitted,2);
+  assert.equal(stats.lost,1);
+  assert.equal(stats.unused,1);
+  assert.deepEqual(rows.map(r=>r.result),['lost']);
+  assert.equal((await admin('list')).stats.lost,0);
+  assert.equal((await admin('statistics',{game,day:'2026-12-02'})).plays.finished,1);
+  assert.equal((await admin('statistics',{game,day:'2026-12-03'})).plays.finished,0);
+  const report=await admin('statistics',{game,day:'all'});
+  assert.deepEqual(report.codes,{issued:3,used:2,expired:0});
+  assert.equal(report.plays.finished,1);
+  assert.equal(report.plays.started,2);
 });
