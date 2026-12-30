@@ -18,6 +18,7 @@ export function fixture() {
   db.exec(started);
   db.exec(standing);
   db.exec(sessions);
+  db.exec(readFileSync(new URL('../migrations/0006_game_access.sql', import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {
       const q = db.prepare(sql);

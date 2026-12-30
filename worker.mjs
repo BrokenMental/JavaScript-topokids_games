@@ -146,13 +146,14 @@ const cutoff = `datetime('now', '-${codeLifetime} seconds')`;
 const usableCode = `v.issue_key GLOB 'v4:*' AND v.issued_at > ${cutoff}`;
 const expiredCode = `v.result = 'unused' AND NOT (${usableCode})`;
 
+const openCharacter = "EXISTS (SELECT 1 FROM game_access WHERE game='character' AND enabled=1)";
 const admission = 'admission_status CROSS JOIN admission_settings';
 async function startDirect(db, key, network) {
   // 직전 상태 조회 후 운영자가 모드를 껐거나 IP를 차단했을 수도 있다.
   const row = await db.prepare(`
     INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result, last_seen)
     SELECT 'direct:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending', unixepoch('now')
-    FROM ${admission} WHERE enabled=1 AND auto_code=0
+    FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=0
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?2 AND blocked=1)
     ON CONFLICT DO NOTHING RETURNING visit_no
@@ -161,32 +162,40 @@ async function startDirect(db, key, network) {
   const same = await db.prepare(`SELECT visit_no FROM game_visits v
     WHERE visit_key=? AND code IS NULL AND result='pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of=v.visit_no)
-      AND EXISTS (SELECT 1 FROM ${admission} WHERE enabled=1 AND auto_code=0)
+      AND EXISTS (SELECT 1 FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=0)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=? AND blocked=1)`).bind(key, network).first();
   return same ? reply(200, { visitNo: same.visit_no }) : reply(428);
 }
 
 async function start(db, body, network) {
-  const { key } = body;
+  const { key, game } = body;
   // 기존 D1의 6자리 UNIQUE 제약을 유지한다. 예전 00xxxx 발급 건과도 충돌하지 않는다.
   const code = '00' + body.code;
   // 한 요청만 코드를 사용할 수 있다. 다른 브라우저와 경쟁해도 같은 행을 두 번 소비하지 않는다.
   const row = await db.prepare(`
-    UPDATE game_visits SET visit_key = ?, network = ?, visited_at = CURRENT_TIMESTAMP, result = 'pending',
-      last_seen = unixepoch('now')
-    WHERE code = ? AND issue_key GLOB 'v4:*' AND result = 'unused' AND issued_at > ${cutoff}
-      AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network = ? AND blocked = 1)
+    UPDATE game_visits SET visit_key = ?1, network = ?2, visited_at = CURRENT_TIMESTAMP, result = 'pending',
+      started_at = CASE WHEN game='runner' THEN CURRENT_TIMESTAMP END,
+      last_seen = CASE WHEN game='character' THEN unixepoch('now') END
+    WHERE code = ?3 AND game = ?4 AND EXISTS (SELECT 1 FROM game_access WHERE game=?4 AND enabled=1)
+      AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
+      AND issue_key GLOB 'v4:*' AND result = 'unused' AND issued_at > ${cutoff}
+      AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network = ?2 AND blocked = 1)
     RETURNING visit_no
-  `).bind(key, network, code, network).first();
+  `).bind(key, network, code, game).first();
   if (row) return reply(200, { visitNo: row.visit_no });
   // 응답 유실로 같은 요청을 다시 보낸 경우만 허용한다.
-  const same = await db.prepare(`SELECT visit_no, result, issued_at <= ${cutoff} AS expired FROM game_visits v
-    WHERE code = ? AND issue_key GLOB 'v4:*' AND (result = 'unused' OR (visit_key = ? AND result = 'pending'))
-    AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of = v.visit_no)`).bind(code, key).first();
-  if (same?.expired) return reply(410);
-  if (same?.result === 'pending') return reply(200, { visitNo: same.visit_no });
+  if (!(await db.prepare('SELECT enabled FROM game_access WHERE game=?').bind(game).first())?.enabled)
+    return reply(423);
+  const same = await db.prepare(`SELECT visit_no, game, result, issued_at <= ${cutoff} AS expired,
+      visit_key=?2 AND result='pending' AND (game='character' OR visited_at > datetime('now','-120 seconds'))
+      AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of=v.visit_no) AS retry
+    FROM game_visits v WHERE code=?1 AND issue_key GLOB 'v4:*'`).bind(code, key).first();
+  if (same?.game === game) {
+    if (same.retry && (game==='runner' || !same.expired)) return reply(200, { visitNo: same.visit_no });
+    if (same.expired && (same.result==='unused' || same.retry)) return reply(410);
+  }
   await db.prepare('UPDATE ip_activity SET failed = failed + 1 WHERE network = ?').bind(network).run();
-  return reply(409);
+  return reply(409, { reason: !same ? 'invalid' : same.game !== game ? 'otherGame' : 'used' });
 }
 
 // 입장 시각은 코드 사용 집계에 남긴다. 이전 버전의 완료 기록만 입장 시각으로 집계한다.
@@ -198,7 +207,7 @@ async function ready(db, { key, readyAge = 0, round = 1 }) {
   return db.prepare(`
     UPDATE game_visits SET started_at = coalesce(started_at, ${readyTime}),
       live_round = max(coalesce(live_round, 1), ?), last_seen = unixepoch('now')
-    WHERE visit_key = ? AND result = 'pending'
+    WHERE game='character' AND visit_key = ? AND result = 'pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = game_visits.visit_no)
     RETURNING visit_no
   `).bind(readyAge, round, key).first();
@@ -208,13 +217,13 @@ async function sessionStatus(db, { key, nextKey }) {
   // 승인 조회가 잦아도 마지막 응답은 20초마다 한 번만 기록한다.
   const [, status] = await db.batch([
     db.prepare(`UPDATE game_visits SET last_seen=unixepoch('now')
-      WHERE visit_key=? AND (last_seen IS NULL OR last_seen <= unixepoch('now')-20)
+      WHERE game='character' AND visit_key=? AND (last_seen IS NULL OR last_seen <= unixepoch('now')-20)
         AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.retry_of=game_visits.visit_no)`).bind(key),
     db.prepare(`SELECT v.result IN ('wrong','timeout') AND
       ((v.restart_until > unixepoch('now') AND c.visit_no IS NULL)
        OR (c.visit_key=? AND c.result='pending')) AS allowed
       FROM game_visits v LEFT JOIN game_visits c ON c.retry_of=v.visit_no
-      WHERE v.visit_key=?`).bind(nextKey ?? null, key)
+      WHERE v.game='character' AND v.visit_key=?`).bind(nextKey ?? null, key)
   ]);
   const row = status.results[0];
   return row ? reply(200, { allowed: row.allowed === 1 }) : reply(404);
@@ -248,14 +257,14 @@ async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
         FROM game_visits WHERE result = 'clear'
           AND (question_types IS NULL OR instr(question_types, '"text"') = 0)
       ) END
-    WHERE visit_key = ? AND result = 'pending'
+    WHERE game='character' AND visit_key = ? AND result = 'pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.retry_of = game_visits.visit_no)
     RETURNING visit_no, clear_standing
   `).bind(reason, round, elapsedMs, history, readyAge ?? null, Number(ranked), lowerMs, key).first();
   if (row) return row;
   return db.prepare(`
     SELECT visit_no, clear_standing FROM game_visits
-    WHERE visit_key = ? AND result = ? AND round_no = ? AND elapsed_ms = ? AND question_types IS ?
+    WHERE game='character' AND visit_key = ? AND result = ? AND round_no = ? AND elapsed_ms = ? AND question_types IS ?
   `).bind(key, reason, round, elapsedMs, history).first();
 }
 
@@ -281,9 +290,9 @@ async function startWithCode(db, { key, restartFrom }, network) {
   const issueKey = (restartFrom ? 'v4:restart:' : 'v4:auto:') + key;
   const eligible = restartFrom
     ? `SELECT visit_no AS parent FROM game_visits v WHERE visit_key=?
-       AND result IN ('wrong','timeout') AND restart_until > unixepoch('now')
+       AND ${openCharacter} AND game='character' AND result IN ('wrong','timeout') AND restart_until > unixepoch('now')
        AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.retry_of=v.visit_no)`
-    : `SELECT NULL AS parent FROM ${admission} WHERE enabled=1 AND auto_code=1`;
+    : `SELECT NULL AS parent FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=1`;
   const parent = restartFrom ? [restartFrom] : [];
   for (let i = 0; i < 4; i++) {
     const { sql, values } = candidatesFor(1, i);
@@ -309,7 +318,7 @@ async function startWithCode(db, { key, restartFrom }, network) {
   return reply(507);
 }
 
-async function issue(db, { key, count = 1, retryOf }) {
+async function issue(db, { key, count = 1, retryOf, game }) {
   // 구버전의 일반 발급은 null을 보낸다. 이전 참여를 지정한 요청은 새 발급으로 처리하지 않는다.
   if (typeof key !== 'string' || !keyPattern.test(key) || !positive(count) || count > 10 || retryOf != null) return reply(400);
 
@@ -319,19 +328,19 @@ async function issue(db, { key, count = 1, retryOf }) {
     // 한 문장 안에서 기존 코드와 겹치지 않는 후보가 충분할 때만 전부 발급한다.
     // 첫 행은 기존 단건 키, 나머지는 같은 UUID에 코드 접미사를 붙여 재전송을 구분한다.
     const issued = await db.prepare(`${sql}
-      INSERT INTO game_visits(code, issue_key)
-      SELECT code, CASE WHEN row_number() OVER () = 1 THEN ?3 ELSE ?3 || ':' || code END
+      INSERT INTO game_visits(game, code, issue_key)
+      SELECT ?4, code, CASE WHEN row_number() OVER () = 1 THEN ?3 ELSE ?3 || ':' || code END
       FROM available
       WHERE (SELECT count(*) FROM available) = ?2
         AND NOT EXISTS (SELECT 1 FROM game_visits WHERE issue_key = ?3)
       RETURNING visit_no, code
-    `).bind(values, count, key).all();
+    `).bind(values, count, key, game).all();
     let rows = issued.results;
     if (!rows.length) {
-      const previous = await db.prepare(`SELECT visit_no, code, retry_of FROM game_visits
+      const previous = await db.prepare(`SELECT visit_no, code, retry_of, game FROM game_visits
         WHERE issue_key GLOB ?`).bind(key + '*').all();
       rows = previous.results;
-      if (rows.length && (rows.length !== count || rows[0].retry_of !== null)) return reply(409);
+      if (rows.length && (rows.length !== count || rows[0].retry_of !== null || rows[0].game !== game)) return reply(409);
       if (!rows.length) continue;
     }
     const tickets = rows.map(({ visit_no, code }) => ({ visit_no, code: code.slice(-4) })).sort((a, b) => b.visit_no - a.visit_no);
@@ -342,7 +351,7 @@ async function issue(db, { key, count = 1, retryOf }) {
 
 const pageSize = 10;
 const recent = "v.last_seen > unixepoch('now') - 60 AND c.visit_no IS NULL";
-async function dashboard(db, { page = 1, query = '', filter = 'all', rowsOnly = false }) {
+async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsOnly = false }) {
   const filters = {
     all: '1', unused: `v.result = 'unused' AND ${usableCode}`,
     expired: expiredCode,
@@ -360,27 +369,31 @@ async function dashboard(db, { page = 1, query = '', filter = 'all', rowsOnly = 
   const displayCode = "CASE WHEN v.issue_key GLOB 'v4:*' THEN substr(v.code, 3) ELSE v.code END";
   // 과거에 교체되어 결과 제출이 막힌 판은 준비·진행 중으로 되돌리지 않는다.
   const selection = `FROM game_visits v LEFT JOIN game_visits c ON c.retry_of = v.visit_no
-    WHERE ${filters[filter]}${term ? ` AND (CAST(v.visit_no AS TEXT) = ? OR instr(${displayCode}, ?) > 0
+    WHERE v.game='${game}' AND ${filters[filter]}${term ? ` AND (CAST(v.visit_no AS TEXT) = ? OR instr(${displayCode}, ?) > 0
       OR instr(v.network, ?) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?) > 0)` : ''}`;
   const now = Math.floor(Date.now() / 1000);
-  const status = `(SELECT enabled FROM admission_status) AS direct_entry,
+  const status = `(SELECT enabled FROM game_access WHERE game='character') AS character_open,
+    (SELECT enabled FROM game_access WHERE game='runner') AS runner_open,
+    (SELECT enabled FROM admission_status) AS direct_entry,
     (SELECT auto_code FROM admission_settings) AS auto_code,
     (SELECT deadline FROM admission_status) AS deadline, unixepoch('now') AS clock`;
   // 목록만 자동 갱신할 때는 한 행 더 읽어 다음 페이지 유무를 확인한다.
   const statements = [
     db.prepare(rowsOnly ? `SELECT ${status}` : `SELECT count(*) AS total, count(v.finished_at) AS finished,
       count(*) - count(v.code) AS direct, ${status},
+      ${game === 'runner' ? 'count(v.visited_at) AS admitted,' : ''}
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE v.result IN ('wrong','timeout')) AS lost,
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
-      FROM game_visits v`),
+      FROM game_visits v WHERE game='${game}'`),
     db.prepare(`SELECT v.visit_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
         ${playStart} AS started_at, ${failedType} AS failed_type,
         v.last_seen, v.live_round, (${recent}) AS active, (${filters.auto}) AS automatic,
         CASE WHEN v.issue_key GLOB 'v4:restart:*' THEN v.retry_of END AS restarted_from,
         c.visit_no AS next_visit,
         CASE WHEN c.visit_no IS NULL AND v.restart_until > unixepoch('now') THEN v.restart_until END AS restart_until,
-        CASE WHEN ${filters.expired} THEN 'expired' WHEN ${filters.preparing} THEN 'preparing'
+        CASE WHEN v.game='runner' AND v.visited_at IS NOT NULL THEN 'admitted'
+          WHEN ${filters.expired} THEN 'expired' WHEN ${filters.preparing} THEN 'preparing'
           WHEN v.result='pending' AND c.visit_no IS NOT NULL THEN 'closed' ELSE v.result END AS result,
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
@@ -395,8 +408,8 @@ async function dashboard(db, { page = 1, query = '', filter = 'all', rowsOnly = 
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const { direct_entry, auto_code, direct, deadline, clock, ...stats } = totals.results[0];
-  const data = { directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
+  const { character_open, runner_open, direct_entry, auto_code, direct, deadline, clock, ...stats } = totals.results[0];
+  const data = { game, access: {character: !!character_open, runner: !!runner_open}, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
     rows: rows.results.slice(0, pageSize), alerts: alerts.results, pageSize };
   if (rowsOnly) return reply(200, { ...data, hasMore: rows.results.length > pageSize });
   return reply(200, { ...data, stats, directCount: direct,
@@ -404,7 +417,7 @@ async function dashboard(db, { page = 1, query = '', filter = 'all', rowsOnly = 
 }
 
 // 참여 날짜는 시작 시각, 코드 통계는 발급 시각이 기준이다. 둘 다 한국 시각으로 구분한다.
-async function statistics(db, { day = 'today' }) {
+async function statistics(db, { game, day = 'today' }) {
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   if (day === 'today') day = today;
   if (day !== 'all' && (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)
@@ -415,7 +428,7 @@ async function statistics(db, { day = 'today' }) {
     const scope = day === 'all' ? '' : `AND ${column} >= datetime(?1,'-9 hours')
       AND ${column} < datetime(?1,'+15 hours')`;
     const q = db.prepare(`SELECT ${fields} FROM game_visits v ${join}
-      WHERE ${codes ? 'code' : playStart} IS NOT NULL ${scope} ${suffix}`);
+      WHERE v.game='${game}' AND ${codes ? 'code' : playStart} IS NOT NULL ${scope} ${suffix}`);
     return day === 'all' ? q : q.bind(day);
   }
   const [plays, codes, rounds, dates, hours, types] = await db.batch([
@@ -423,7 +436,7 @@ async function statistics(db, { day = 'today' }) {
       count(*) FILTER (WHERE result='clear') AS cleared,
       count(*) FILTER (WHERE result='wrong') AS wrong,
       count(*) FILTER (WHERE result='timeout') AS timeout,
-      count(*) FILTER (WHERE result='pending' AND NOT EXISTS
+      count(*) FILTER (WHERE v.game='character' AND result='pending' AND NOT EXISTS
         (SELECT 1 FROM game_visits r WHERE r.retry_of=v.visit_no)) AS pending,
       count(*) FILTER (WHERE code IS NULL) AS direct,
       count(*) FILTER (WHERE result='clear' AND prize_at IS NULL) AS due,
@@ -443,18 +456,25 @@ async function statistics(db, { day = 'today' }) {
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='timeout') AS timeout`,
       'GROUP BY q.value ORDER BY shown DESC, q.value', false, 'JOIN json_each(v.question_types) q')
   ]);
-  return reply(200, { day, today, plays: plays.results[0], codes: codes.results[0],
+  return reply(200, { game, day, today, plays: plays.results[0], codes: codes.results[0],
     rounds: rounds.results, dates: dates.results, hours: hours.results, types: types.results });
 }
 
 async function admin(db, body) {
+  if (body.game === 'runner' && ['directEntry','allowRestart','prize'].includes(body.action)) return reply(400);
   switch (body.action) {
+    case 'access': {
+      if (typeof body.enabled !== 'boolean' || body.confirmed !== true) return reply(400);
+      const row = await db.prepare('UPDATE game_access SET enabled=? WHERE game=? RETURNING game,enabled')
+        .bind(Number(body.enabled), body.game).first();
+      return row ? reply(200, { game: row.game, enabled: !!row.enabled }) : reply(503);
+    }
     case 'list': return dashboard(db, body);
     case 'statistics': return statistics(db, body);
     case 'allowRestart': {
       if (!positive(body.no) || body.confirmed !== true) return reply(400);
       const row = await db.prepare(`UPDATE game_visits SET restart_until=unixepoch('now')+300
-        WHERE visit_no=? AND result IN ('wrong','timeout')
+        WHERE game='character' AND visit_no=? AND result IN ('wrong','timeout')
           AND coalesce(restart_until,0) <= unixepoch('now')
           AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.retry_of=game_visits.visit_no)
         RETURNING visit_no`).bind(body.no).first();
@@ -485,7 +505,7 @@ async function admin(db, body) {
     case 'prize': {
       if (!positive(body.no)) return reply(400);
       const row = await db.prepare(`UPDATE game_visits SET prize_at = CURRENT_TIMESTAMP
-        WHERE visit_no = ? AND result = 'clear' AND prize_at IS NULL RETURNING visit_no`).bind(body.no).first();
+        WHERE game='character' AND visit_no = ? AND result = 'clear' AND prize_at IS NULL RETURNING visit_no`).bind(body.no).first();
       return reply(row ? 200 : 409);
     }
     case 'block': {
@@ -499,9 +519,27 @@ async function admin(db, body) {
   }
 }
 
+async function gamePage(env, url, game) {
+  // 기존 판과 결과는 DB 장애나 신규 입장 중지 중에도 이 HTML에서 복원한다.
+  const html = await env.ASSETS.fetch(new URL(game === 'runner' ? '/runner/' : '/', url).href);
+  if (!html.ok) return html;
+  let access = 'unknown';
+  try {
+    const row = await env.DB.prepare('SELECT enabled FROM game_access WHERE game=?').bind(game).first();
+    if (row) access = row.enabled ? 'open' : 'closed';
+  } catch {}
+  return new Response((await html.text()).replace('<html lang="ko">', '<html lang="ko" data-access="' + access + '">'),
+    { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const route = url.pathname;
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    if (['/', '/index', '/index.html'].includes(route)) return gamePage(env, url, 'character');
+    if (route === '/runner') return Response.redirect(new URL('/runner/' + url.search, url), 308);
+    if (['/runner/', '/runner/index', '/runner/index.html'].includes(route)) return gamePage(env, url, 'runner');
+  }
   if (route === '/admin') {
     if (request.method === 'GET') {
       const html = await env.ASSETS.fetch(new URL('/', url).href);
@@ -519,7 +557,11 @@ async function handle(request, env) {
   if (Number(request.headers.get('Content-Length')) > 512) return reply(413);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400);
+  // 기존 캐릭터 클라이언트는 game을 보내지 않는다. 설정 변경에는 명시적인 대상이 필요하다.
+  if (body.game === undefined && body.action !== 'access') body.game = 'character';
+  if (!['character', 'runner'].includes(body.game)) return reply(400);
   if (route === '/admin') return handleAdmin(request, env, body);
+  if (body.game === 'runner' && (route !== '/api/start' || body.direct !== undefined || body.restartFrom !== undefined)) return reply(400);
   if (route !== '/api/visit' && (typeof body.key !== 'string' || !keyPattern.test(body.key))) return reply(400);
   if (body.readyAge !== undefined && (!Number.isSafeInteger(body.readyAge) || body.readyAge < 0)) return reply(400);
   if (route === '/api/ready') {
@@ -545,6 +587,8 @@ async function handle(request, env) {
   if (restart && (typeof body.restartFrom !== 'string' || !keyPattern.test(body.restartFrom)
     || body.restartFrom === body.key || body.code !== undefined || body.direct !== undefined)) return reply(400);
   if (attempt && !direct && !restart && (typeof body.code !== 'string' || !/^\d{4}$/.test(body.code))) return reply(400);
+  if (!(await env.DB.prepare('SELECT enabled FROM game_access WHERE game=?').bind(body.game).first())?.enabled)
+    return reply(423);
   let mode;
   if (direct) {
     // 자동 발급 직후 응답을 잃은 탭은 허용 시간이 지나도 이미 입장한 판을 찾을 수 있다.

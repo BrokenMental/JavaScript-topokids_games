@@ -858,6 +858,12 @@
     #admin .tabs { margin: 18px 0; padding-bottom: 8px; border-bottom: 1px solid #cfdfd9; }
     #admin .tabs button { border: none; background: transparent; color: var(--soft); }
     #admin .tabs button[aria-pressed=true] { background: var(--green); color: white; }
+    #admin .games { margin: 16px 0; padding: 12px; border-radius: 14px; background: #e4efeb; }
+    #admin .games label { font-weight: 750; }
+    #admin .games [aria-checked=true] { color: white; background: var(--green); }
+    #admin .games [aria-checked=false] { color: #9f2638; }
+    #admin.runner :is(#entry-mode,.rounds,#play-stats-container),
+    #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
     #admin #report-date { width: 155px; }
     #report .bar { margin-bottom: 16px; }
     #report h2 { font-size: 1.12rem; }
@@ -917,6 +923,10 @@
     #totals span { color: var(--soft); font-size: .84rem; }
     #totals b { display: block; font-size: 1.55rem; margin-top: 4px; }
     #totals small { grid-column: 1 / -1; text-align: center; color: var(--soft); }
+    #admin.runner #totals { grid-template-columns: repeat(4, 1fr); }
+    #admin.runner #totals div:nth-child(3) { border-right: 1px solid var(--edge); }
+    #admin.runner .metrics { grid-template-columns: 1fr; }
+    #admin .admitted { color: #12654c; background: #d6f5e8; }
     #admin-note, #warnings { padding: 14px 20px; background: #fff6dc; margin-bottom: 16px; color: #754715; }
     #admin-note { background: #ffe7e7; color: #9a1632; border-radius: 12px; }
     #warnings summary { cursor: pointer; font-weight: 750; }
@@ -984,6 +994,11 @@
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
     }
     @media (max-width: 440px) {
+      #access { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+      #access strong { grid-column: 1 / -1; }
+      #admin #access button { padding-inline: 4px; }
+      #admin #issue-code { padding-inline: 6px; font-size: .85rem; }
+      #issue-form label { white-space: nowrap; }
       .issue-panel > div { width: 100%; }
       .issue-panel .pass-line { gap: 16px; }
       #issue-form { width: 100%; grid-template-columns: auto 1fr; }
@@ -1092,6 +1107,15 @@
         <button id="reload-data">새로고침</button></div>
         <button id="logout" type="button">로그아웃</button></div>
     </header>
+    <div class="games bar">
+      <label>관리할 게임 <select id="manage-game">
+        <option value="character">캐릭터 찾기</option><option value="runner">별빛 달리기</option>
+      </select></label>
+      <div id="access" class="bar-tools"><strong>신규 입장</strong>
+        <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
+        <button id="runner-access" role="switch" disabled>별빛 달리기</button>
+      </div>
+    </div>
     <nav class="tabs" aria-label="관리자 메뉴">
       <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
       <button id="report-tab" aria-pressed="false" aria-controls="report">상세 통계</button>
@@ -1105,7 +1129,7 @@
           <small>발급 후 5분간 유효</small></div>
         <form id="issue-form">
           <label>발급 수량 <input id="issue-count" type="number" inputmode="numeric" min="1" max="10" required value="1" title="1~10개"></label>
-          <button id="issue-code" type="submit">＋ 코드 발급</button>
+          <button id="issue-code" type="submit">캐릭터 찾기 발급</button>
         </form>
       </div>
       <div id="totals" aria-label="참여 통계"></div>
@@ -1127,7 +1151,7 @@
     </div>
     <details id="warnings" hidden>
       <summary id="warning-label"></summary>
-      <p>5분 동안 접속 또는 입장 시도가 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
+      <p>두 게임 공통입니다. 5분 동안 접속 또는 입장 시도가 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
       <div id="warning-list"></div>
     </details>
     <div class="ledger">
@@ -1189,7 +1213,7 @@
             </table>
             <small id="no-type-data" hidden>이 기간에 문제 유형을 기록한 결과가 없습니다.</small>
           </article>
-          <article><h2>참여와 결과</h2><small>오답과 시간 초과 비율은 탈락한 게임을 기준으로 계산합니다.</small><div id="play-stats"></div></article>
+          <article id="play-stats-container"><h2>참여와 결과</h2><small>오답과 시간 초과 비율은 탈락한 게임을 기준으로 계산합니다.</small><div id="play-stats"></div></article>
           <article><h2>참가 코드</h2><small>선택 기간에 발급한 코드의 현재 상태입니다.</small><div id="code-stats"></div></article>
         </div>
       </div>
@@ -1368,7 +1392,7 @@
   <script>
     const GAME_CONFIG = {
       // 미리보기와 일반 정적 서버는 운영 기록에 포함하지 않는다.
-      recordVisits: ['https://game.topokids.workers.dev', 'http://localhost:8787',
+      recordVisits: !!document.documentElement.dataset.access || ['https://game.topokids.workers.dev', 'http://localhost:8787',
         'http://127.0.0.1:8787'].includes(location.origin),
       instagramId: 'topokki_08',
       paradeSeconds: 12,
@@ -1585,7 +1609,8 @@
           visitCode = answer.code;
           play();
         } else {
-          showMessage(answer.error === 403 ? '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.'
+          showMessage(answer.error === 423 ? '지금은 신규 입장을 받지 않아요.'
+            : answer.error === 403 ? '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.'
             : answer.error === 507 ? '남은 참가 코드가 없어요. 운영자에게 문의해 주세요.'
             : answer.error === 429 ? '5분 후 다시 시도해 주세요.' : '입장을 확인하지 못했어요. 다시 시도해 주세요.');
         }
@@ -1640,6 +1665,7 @@
             403: '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.',
             409: '이미 사용했거나 올바르지 않은 코드예요.',
             410: '참가 코드가 만료됐어요. 운영자에게 새 코드를 요청하세요.',
+            423: '지금은 신규 입장을 받지 않아요.',
             429: '입력 오류가 많아요. 5분 후 다시 시도해 주세요.'
           })[answer.error] || '확인하지 못했어요. 같은 코드로 다시 시도해 주세요.';
           return;
@@ -1838,7 +1864,7 @@
             get('save-state').hidden = false;
           }
           showMessage(answer.error === 409 ? '재시작 허용이 끝났어요. 운영자에게 문의해 주세요.'
-            : [403, 429, 507].includes(answer.error) ? '지금은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
+            : [403, 423, 429, 507].includes(answer.error) ? '지금은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
             : '연결을 확인한 뒤 다시 시도해 주세요.');
           return;
         }
@@ -2800,7 +2826,21 @@
       const login = get('admin-login');
       const password = get('admin-password');
       const desk = get('admin');
-      const state = { page: 1, query: '', filter: 'all' };
+      const state = { game: 'character', page: 1, query: '', filter: 'all' };
+      const gameNames = { character: '캐릭터 찾기', runner: '별빛 달리기' };
+      const running = () => state.game === 'runner';
+      function showAccess(game, enabled) {
+        const control = get(game + '-access');
+        control.disabled = typeof enabled !== 'boolean';
+        if (control.disabled) control.removeAttribute('aria-checked');
+        else control.setAttribute('aria-checked', String(enabled));
+        control.textContent = gameNames[game] + (control.disabled ? ' 미확인' : enabled ? ' ON' : ' OFF');
+        control.onclick = () => {
+          const question = enabled ? ' 신규 입장을 닫을까요? 진행 중인 판은 유지됩니다.' : ' 신규 입장을 열까요?';
+          if (confirm(gameNames[game] + question))
+            change({ action: 'access', game, enabled: !enabled, confirmed: true });
+        };
+      }
       for (const [type, label] of Object.entries(TYPE_LABELS)) {
         get('lost-filter').append(new Option('탈락 · ' + label, 'lost:' + type));
       }
@@ -2996,10 +3036,11 @@
         const box = el('div', undefined, 'pass-buttons');
         function present(qr) {
           const canvas = get('pass-qr');
-          canvas.hidden = !qr || !drawPassQR(canvas, location.origin + '/#code=' + code);
+          canvas.hidden = !qr || !drawPassQR(canvas, location.origin + (running() ? '/runner/' : '/') + '#code=' + code);
           get('pass-number').textContent = code;
-          get('pass-heading').textContent = canvas.hidden ? '참가 코드' : '게임 입장 QR';
-          get('pass-note').textContent = canvas.hidden ? '게임 시작하기를 누르고 숫자 4자리를 입력하세요.'
+          get('pass-heading').textContent = gameNames[state.game] + (canvas.hidden ? ' 참가 코드' : ' 입장 QR');
+          get('pass-note').textContent = running() ? '달리기 시작을 누르고 참가 코드를 확인하세요.'
+            : canvas.hidden ? '게임 시작하기를 누르고 숫자 4자리를 입력하세요.'
             : '스캔 후 게임 시작하기를 누르세요.';
           passDialog.showModal();
         }
@@ -3074,7 +3115,9 @@
       function renderTotals(data) {
         const s = data.stats;
         get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
-        const totals = [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
+        const totals = running() ? [['전체 발급', s.total], ['미사용', s.unused], ['입장', s.admitted],
+          ['만료', s.total - s.unused - s.admitted]] :
+          [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
           ['클리어', s.cleared], ['탈락', s.lost], ['지급 완료', s.paid]];
         get('totals').replaceChildren(...totals.map(([label, value]) => {
           const box = el('div');
@@ -3086,7 +3129,9 @@
 
       function render(data) {
         countdowns = [];
+        for (const game of Object.keys(gameNames)) showAccess(game, data.access[game]);
         renderMode(data);
+        if (!data.access.character) get('mode-note').textContent = '신규 입장 중지 · 다시 열면 아래 입장 설정이 적용됩니다.';
         if (data.stats) renderTotals(data);
         const alerts = data.alerts;
         get('warnings').hidden = !alerts.length;
@@ -3106,7 +3151,7 @@
 
         const unused = state.filter === 'unused';
         get('unused-hint').hidden = !unused;
-        get('ledger-title').textContent = unused ? '미사용 코드' : state.filter === 'expired' ? '만료 코드' : '참여 내역';
+        get('ledger-title').textContent = gameNames[state.game] + ' · ' + (unused ? '미사용 코드' : state.filter === 'expired' ? '만료 코드' : '참여 내역');
         get('ledger-table').classList.toggle('unused-only', unused);
         const offset = (state.page - 1) * data.pageSize;
         const total = data.total ?? (data.hasMore ? null : offset + data.rows.length);
@@ -3125,7 +3170,7 @@
         get('entries').replaceChildren(...data.rows.map(row => {
           const tr = el('tr');
           const n = row.visit_no;
-          const status = labels[row.result];
+          const status = row.result === 'admitted' ? '입장 완료' : labels[row.result];
           function addCell(text) {
             const td = el('td', text);
             td.dataset.label = cellLabels[tr.cells.length];
@@ -3148,7 +3193,7 @@
             issued.append(node);
             countdowns.push({ node, code: row.code, cell: code, end: performance.now() + row.seconds_left * 1000 });
           }
-          addCell(playTimes(row));
+          addCell(running() ? stamp(row.visited_at) : playTimes(row));
           addCell(row.elapsed_ms === null ? '—' : resultSeconds(row.elapsed_ms));
           const result = addCell();
           const round = row.result === 'pending' ? row.live_round : row.round_no;
@@ -3239,14 +3284,16 @@
         }));
       }
       function renderReport({ day, plays: p, codes: c, rounds, dates, hours, types = [] }) {
-        get('report-title').textContent = (day === 'all' ? '전체 기간' : day) + ' 통계';
+        get('report-title').textContent = gameNames[state.game] + ' · ' + (day === 'all' ? '전체 기간' : day) + ' 통계';
         const lost = p.wrong + p.timeout;
-        get('metrics').replaceChildren(...[
+        get('metrics').replaceChildren(...(running() ? [
+          ['입장', countText(p.started), '개인 기록은 참가 기기에만 저장']
+        ] : [
           ['게임 시작', countText(p.started), '진행 중 ' + countText(p.pending)],
           ['클리어율', rate(p.cleared, p.finished), '클리어 ' + countText(p.cleared)],
           ['탈락률', rate(lost, p.finished), '탈락 ' + countText(lost)],
           ['평균 클리어 시간', seconds(p.average), '최단 ' + seconds(p.fastest) + ' · 최장 ' + seconds(p.slowest)]
-        ].map(([label, value, help]) => {
+        ]).map(([label, value, help]) => {
           const tile = el('div');
           tile.append(el('span', label), el('b', value), el('small', help));
           return tile;
@@ -3281,7 +3328,7 @@
         message.hidden = false;
         message.textContent = day ? '통계를 불러오는 중입니다.' : '조회할 날짜를 선택하세요.';
         if (!day) return;
-        const data = await postData('/admin', { action: 'statistics', day });
+        const data = await postData('/admin', { action: 'statistics', game: state.game, day });
         if (id !== serial) return;
         if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
         if (data.error || !data.plays) {
@@ -3297,6 +3344,7 @@
         if (busy || get('management').hidden === showReport) return;
         clearTimeout(refreshTimer);
         get('refresh-setting').hidden = showReport;
+        get('access').hidden = showReport;
         get('management').hidden = showReport;
         report.hidden = !showReport;
         get('manage-tab').setAttribute('aria-pressed', String(!showReport));
@@ -3323,6 +3371,7 @@
         if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
         if (data.error || (!data.stats && !(rowsOnly && typeof data.hasMore === 'boolean'))) {
           if (desk.hidden) return showLogin('연결과 D1 설정을 확인하세요.');
+          for (const game of Object.keys(gameNames)) showAccess(game);
           note(failure(data.error));
           scheduleRefresh();
           return;
@@ -3343,11 +3392,12 @@
         busy = true;
         ++serial;
         get('admin').inert = true;
-        const response = await postData('/admin', body);
+        const response = await postData('/admin', { game: state.game, ...body });
         get('admin').inert = false;
         busy = false;
         if (response.error === 401 || response.error === 403 || (body.action === 'logout' && !response.error)) return showLogin();
         if (response.error) {
+          if (body.action === 'access') showAccess(body.game);
           if (body.action === 'directEntry' && response.error >= 500) {
             get('mode-time').hidden = true;
             directEntry.disabled = true;
@@ -3365,6 +3415,14 @@
           return;
         }
         if (body.action === 'directEntry') renderMode(response);
+        if (body.action === 'access') {
+          if (response.game !== body.game || response.enabled !== body.enabled) {
+            showAccess(body.game);
+            note('신규 입장 변경을 확인할 수 없습니다. 새로고침하세요.');
+            return;
+          }
+          showAccess(response.game, response.enabled);
+        }
         if (body.action === 'issue') {
           pendingIssue = null;
           const batch = Array.isArray(response.tickets);
@@ -3404,6 +3462,35 @@
       get('find-form').onsubmit = event => { event.preventDefault(); search(); };
       get('find-form').onreset = () => setTimeout(search, 0);
       get('filter').onchange = search;
+      get('manage-game').onchange = event => {
+        if (pendingIssue && !confirm('이전 발급 응답이 없습니다. 전환하면 발급 내역을 직접 확인해야 합니다. 전환할까요?')) {
+          event.target.value = state.game;
+          return;
+        }
+        state.game = event.target.value;
+        desk.classList.toggle('runner', running());
+        passDialog.close();
+        totalsDue = 0;
+        pendingIssue = null;
+        countdowns = [];
+        note();
+        get('issue-code').textContent = gameNames[state.game] + ' 발급';
+        get('issue-title').textContent = '참가 코드';
+        get('ticket').textContent = '― ― ―';
+        for (const id of ['ticket-buttons','totals','entries','matches','page-label','ledger-title']) get(id).replaceChildren();
+        get('empty-list').hidden = get('unused-hint').hidden = true;
+        get('prev-page').disabled = get('next-page').disabled = true;
+        const heading = running() ? '입장 시각' : '시작 시간 / 종료 시간';
+        get('ledger-table').querySelectorAll('th')[3].textContent = cellLabels[3] = heading;
+        get('lost-filter').hidden = running();
+        for (const option of get('filter').options) {
+          option.hidden = option.disabled = running() && !['all','unused','expired','pending'].includes(option.value);
+          if (option.value === 'pending') option.text = running() ? '입장 완료' : '진행 중';
+        }
+        get('filter').value = 'all';
+        get('query').value = '';
+        search();
+      };
       get('prev-page').onclick = () => { state.page--; refresh(); };
       get('next-page').onclick = () => { state.page++; refresh(); };
       const viewingManagement = () => !document.hidden && !desk.hidden && !recovery.open && report.hidden;
@@ -3461,6 +3548,13 @@
           clearScan();
           play(saved);
         }
+        return;
+      }
+      const access = document.documentElement.dataset.access;
+      if (!intro.hidden && access && access !== 'open') {
+        start.disabled = true;
+        showMessage(access === 'closed' ? '지금은 신규 입장을 받지 않아요. 다시 열리면 새로고침하세요.'
+          : '입장 상태를 확인하지 못했어요. 잠시 후 새로고침하세요.');
         return;
       }
       if (!intro.hidden && GAME_CONFIG.recordVisits && !start.disabled) {

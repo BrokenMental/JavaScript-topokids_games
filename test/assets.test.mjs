@@ -23,10 +23,21 @@ test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만�
 
 test('두 게임의 장기 캐시 규칙은 정적 그림에만 적용된다', () => {
   for (const path of ['_headers', 'runner/_headers']) {
-    assert.match(read(path).toString(), /^\/images\/\*\r?\n  Cache-Control: public, max-age=604800\s*$/);
+    const rule = '/images/*\n  Cache-Control: public, max-age=604800';
+    assert.equal(read(path).toString().replaceAll('\r','').trim(), path === '_headers' ? rule+'\n/runner'+rule : rule);
   }
   const files = read('.assetsignore').toString().split(/\r?\n/);
-  for (const path of ['_headers', 'images/logo.webp', 'images/topokids-v1.webp', 'images/game-qr.png']) {
+  for (const path of ['_headers', 'images/logo.webp', 'images/topokids-v1.webp', 'images/game-qr.png',
+    'runner/index.html', 'runner/images/*.webp', 'runner/images/*/character.webp']) {
     assert.ok(files.includes('!/' + path), path);
   }
+});
+
+test('두 게임 HTML과 관리자 및 API만 Worker 우선 경로를 사용한다', () => {
+  const routes = JSON.parse(read('wrangler.jsonc')).assets.run_worker_first;
+  for (const route of ['/', '/index', '/index.html', '/runner', '/runner/', '/runner/index', '/runner/index.html', '/admin', '/api/*']) {
+    assert.ok(routes.includes(route),route);
+  }
+  for (const path of ['index.html','runner/index.html']) assert.match(read(path).toString(), /<html lang="ko">/);
+  assert.ok(!routes.some(r=>['/*','/runner/*'].includes(r)));
 });

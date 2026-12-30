@@ -9,3 +9,12 @@
 !/images/*/
 /images/*/*
 !/images/*/character.webp
+!/runner/
+/runner/*
+!/runner/index.html
+!/runner/images/
+/runner/images/*
+!/runner/images/*.webp
+!/runner/images/*/
+/runner/images/*/*
+!/runner/images/*/character.webp

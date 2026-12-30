@@ -9,11 +9,12 @@ const origin = 'http://' + host + ':' + port;
 
 async function asset(url) {
   const path = decodeURIComponent(new URL(url).pathname);
-  const html = path === '/' || path === '/index.html';
-  if (!html && !/^\/images\/(?:game-qr\.png|logo\.webp|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path))
+  const html = path === '/' || path === '/runner/';
+  if (!html && !/^\/images\/(?:game-qr\.png|logo\.webp|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path)
+      && !/^\/runner\/images\/(?:[a-z]+|[가-힣]+\/character)\.webp$/.test(path))
     return new Response(null, { status: 404 });
   const type = html ? 'text/html; charset=utf-8' : path.endsWith('.png') ? 'image/png' : 'image/webp';
-  const file = new URL(html ? '../index.html' : '..' + path, import.meta.url);
+  const file = new URL('..' + path + (html ? 'index.html' : ''), import.meta.url);
   return new Response(await readFile(file), { headers: { 'Content-Type': type,
     'Cache-Control': html ? 'no-store' : 'public, max-age=604800' } });
 }
@@ -27,7 +28,7 @@ export function createLocalServer() {
       const url = new URL(req.url, origin);
       if (url.origin !== origin) return res.writeHead(403).end();
       let response;
-      if (url.pathname === '/admin' || url.pathname.startsWith('/api/')) {
+      if (!url.pathname.startsWith('/images/') && !url.pathname.startsWith('/runner/images/')) {
         let body = '';
         for await (const chunk of req) {
           body += chunk;

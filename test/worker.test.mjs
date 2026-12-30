@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { fixture } from './fixture.mjs';
 
 const origin = 'https://game.example';
@@ -9,6 +11,22 @@ const randomProof = () => (uuid() + uuid()).replaceAll('-', '');
 const success = { reason: 'clear', round: 5, elapsedMs: 2500 };
 const wrong = { reason: 'wrong', round: 3, elapsedMs: 1500 };
 const timeout = { reason: 'timeout', round: 2, elapsedMs: 6300 };
+
+test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기본값을 한 번만 추가한다', t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const migration=name=>readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8');
+  for (const name of ['0001_game_visits','0002_question_types','0003_started_at','0004_clear_standing','0005_live_sessions'])
+    db.exec(migration(name));
+  db.exec("INSERT INTO game_visits(code,issue_key) VALUES ('001234','v4:test'); UPDATE admission_settings SET auto_code=1");
+  const sql=migration('0006_game_access');
+  db.exec(sql);
+  assert.equal(db.prepare("SELECT game FROM game_visits WHERE code='001234'").get().game,'character');
+  assert.equal(db.prepare('SELECT auto_code FROM admission_settings').get().auto_code,1);
+  db.exec("UPDATE game_access SET enabled=1 WHERE game='runner'");
+  db.exec(sql.slice(sql.indexOf('CREATE INDEX')));
+  assert.equal(db.prepare('SELECT sum(enabled) AS n FROM game_access').get().n,2);
+});
 
 async function setup(t, authorized = true) {
   const { db, env, run, close } = fixture();
@@ -794,4 +812,115 @@ test('미발급·잘못된 값은 거부하고 DB 오류를 노출하지 않는�
   }
   db.exec('DROP TABLE game_visits');
   assert.deepEqual(await finish(key, success), { status: 503 });
+});
+
+test('신규 입장 네 조합에서 URL과 QR, 관리자, 기존 판과 직접 입장을 분리한다', async t => {
+  const { admin, send, env, db, issue, start, finish } = await setup(t);
+  const worker = (await import('../worker.mjs')).default;
+  const page = path => worker.fetch(new Request(origin + path), env);
+  env.ASSETS.fetch = url => new Response('<html lang="ko">' + new URL(url).pathname);
+  const access = (game, enabled) => admin('access', { game, enabled, confirmed:true });
+  assert.deepEqual((await admin('list')).access, {character:true, runner:false});
+  assert.equal((await send('/admin', {action:'access',game:'runner',enabled:true,confirmed:true})).status,401);
+  assert.equal((await access('unknown', true)).status,400);
+  assert.equal((await admin('access',{enabled:true,confirmed:true})).status,400);
+  assert.equal((await admin('access',{game:'runner',enabled:true})).status,400);
+  assert.equal((await admin('directEntry',{game:'runner',enabled:true,confirmed:true})).status,400);
+  const key=uuid();
+  await start((await issue()).code,key);
+  await admin('directEntry',{enabled:true,autoCode:true,confirmed:true});
+  for (const character of [true,false]) for (const runner of [false,true]) {
+    await access('character',character);
+    await access('runner',runner);
+    assert.deepEqual((await admin('list',{rowsOnly:true})).access,{character,runner});
+    assert.equal((await page('/admin')).status,200);
+    assert.equal((await send('/api/start',{direct:true,key:uuid()})).status,character?200:423);
+    for (const [game, open] of Object.entries({character,runner})) {
+      const root=game==='character'?'/':'/runner/';
+      const ticket=await admin('issue',{key:uuid(),game});
+      for (const suffix of ['','index','index.html','#code='+ticket.code]) {
+        const res=await page(root+suffix);
+        assert.equal(res.headers.get('Cache-Control'),'no-store');
+        assert.equal(await res.text(),'<html lang="ko" data-access="'+(open?'open':'closed')+'">'+root);
+      }
+      const entry=await send('/api/start',{key:uuid(),code:ticket.code,game});
+      assert.equal(entry.status,open?200:423);
+      assert.equal(db.prepare('SELECT result FROM game_visits WHERE visit_no=?').get(ticket.visit_no).result,open?'pending':'unused');
+    }
+  }
+  assert.equal((await send('/api/ready',{key})).status,200);
+  assert.equal((await finish(key,wrong)).status,200);
+  const no=db.prepare('SELECT visit_no FROM game_visits WHERE visit_key=?').get(key).visit_no;
+  await admin('allowRestart',{no,confirmed:true});
+  assert.equal((await send('/api/start',{key:uuid(),restartFrom:key})).status,423);
+  const redirect=await page('/runner');
+  assert.equal(redirect.headers.get('location'),origin+'/runner/');
+  db.exec('DROP TABLE game_access');
+  assert.match(await (await page('/')).text(),/unknown/);
+  assert.equal((await send('/api/start',{direct:true,key:uuid()})).status,503);
+});
+
+test('달리기 발급과 입장은 게임별로 분리하고 동시 제출과 응답 유실을 구별한다',async t=>{
+  const {admin, db, issue, start, send, finish}=await setup(t);
+  const game='runner', issueKey=uuid();
+  const issueRuns=()=>admin('issue',{game,count:3,key:issueKey});
+  const {tickets}=await issueRuns();
+  assert.deepEqual((await issueRuns()).tickets,tickets);
+  assert.equal((await admin('issue',{game:'character',count:3,key:issueKey})).status,409);
+  const [{code},extra,old]=tickets;
+  const enter=(code,key=uuid())=>send('/api/start',{game,key,code});
+  assert.equal((await enter(code)).status,423);
+  await admin('access',{game,enabled:true,confirmed:true});
+  assert.equal((await start(code)).status,409);
+  const other=await issue();
+  assert.equal((await enter(other.code)).reason,'otherGame');
+  assert.equal((await send('/api/start',{game,direct:true,key:uuid()})).status,400);
+  assert.equal((await enter('abc')).status,400);
+  db.prepare("UPDATE game_visits SET issued_at=datetime('now','-300 seconds') WHERE visit_no=?").run(old.visit_no);
+  assert.equal((await enter(old.code)).status,410);
+  const keys=[uuid(),uuid()];
+  const results=await Promise.all(keys.map(k=>enter(code,k)));
+  const key=keys[results.findIndex(r=>r.status===200)];
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await enter(code)).reason,'used');
+  assert.equal((await enter(extra.code,key)).status,409);
+  db.prepare("UPDATE game_visits SET issued_at=datetime('now','-301 seconds') WHERE visit_key=?").run(key);
+  assert.equal((await enter(code,key)).visitNo,tickets[0].visit_no);
+  assert.equal((await send('/api/ready',{key})).status,409);
+  assert.equal((await send('/api/session',{key})).status,404);
+  assert.equal((await finish(key,success)).status,409);
+  const data=await admin('list',{game});
+  assert.equal(data.stats.admitted,1);
+  assert.deepEqual(data.rows.map(r=>r.result),['admitted','unused','expired']);
+  assert.equal((await admin('list',{game,filter:'pending'})).total,1);
+  assert.deepEqual((await admin('list')).rows.map(r=>r.code),[other.code]);
+  const report=await admin('statistics',{game,day:'all'});
+  assert.deepEqual(report.codes,{issued:3,used:1,expired:1});
+  assert.equal(report.plays.started,1);
+  assert.equal(report.plays.pending,0);
+  assert.equal((await admin('statistics',{day:'all'})).plays.started,0);
+  db.prepare("UPDATE game_visits SET visited_at=datetime('now','-120 seconds') WHERE visit_key=?").run(key);
+  assert.equal((await enter(code,key)).status,409);
+});
+
+test('상태 확인과 코드 사용 사이에 닫혀도 소진과 실패 누적 없이 다시 연 뒤 입장한다',async t=>{
+  const {admin,db,env,send}=await setup(t);
+  const game='runner';
+  const {code}=await admin('issue',{key:uuid(),game});
+  const body={game,code,key:uuid()};
+  const enable=()=>admin('access',{game,enabled:true,confirmed:true});
+  await enable();
+  const original=env.DB.prepare;
+  env.DB.prepare=sql=>{
+    if (/UPDATE game_visits SET visit_key/.test(sql)) {
+      db.exec("UPDATE game_access SET enabled=0 WHERE game='runner'");
+      env.DB.prepare=original;
+    }
+    return original(sql);
+  };
+  assert.equal((await send('/api/start',body)).status,423);
+  assert.equal(db.prepare('SELECT failed FROM ip_activity').get().failed,0);
+  assert.equal((await admin('list',{game})).stats.unused,1);
+  await enable();
+  assert.equal((await send('/api/start',body)).status,200);
 });

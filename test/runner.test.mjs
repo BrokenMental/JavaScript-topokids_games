@@ -42,7 +42,7 @@ test('오래 열린 탭에서 더 짧은 기록을 저장해도 최고 거리와
   storage['quiz']='original';
   first.clear();
   assert.equal(second.load().last,null);
-  assert.deepEqual(Object.keys(storage).sort(),['quiz','run-mute','run-quality']);
+  assert.deepEqual(Object.keys(storage).sort(),['quiz','run-mute','run-quality','run-reset']);
 });
 
 test('예전 완주 기록을 한 번만 옮기고 잘못된 결과, 최고값, 순위 항목을 복구한다', () => {
@@ -89,7 +89,7 @@ test('통계는 종료한 판만 한 번씩 합산하고 이전 버전과 순위
   assert.equal(JSON.parse(storage['run-sum']).distance,78);
   a.clear();
   assert.equal(b.load().stats.runs,0);
-  assert.deepEqual(Object.keys(storage),[]);
+  assert.deepEqual(Object.keys(storage),['run-reset']);
 });
 
 test('합산 도중 닫거나 미래 버전 기록을 열어도 중복 합산과 덮어쓰기를 막는다', () => {
@@ -142,20 +142,23 @@ test('피버 시작은 발 위치를 고정해 커지고 동작 줄이기와 판
 });
 
 // 그림과 타이머만 대체하고 실제 메뉴·일시 정지·기록 저장 코드를 실행한다.
-function runnerPage(storage) {
+function runnerPage(storage, access) {
   const nodes=new Map(), events={}, timers=new Set();
   const style={setProperty(){}};
   function get(id) {
     if (!nodes.has(id)) nodes.set(id,{
       firstElementChild:{}, parentElement:{style}, style, dataset:{},
       classList:{add(){},remove(){},toggle(){}}, addEventListener(){}, setAttribute(){},
-      insertBefore(){}, focus(){}
+      insertBefore(){}, focus(){}, querySelector(){return get('form');},
+      showModal(){this.open=true;},close(){this.open=false;}
     });
     return nodes.get(id);
   }
   const env={
     localStorage:storage, performance:{now:()=>0}, matchMedia:()=>({matches:true}),
-    document:{getElementById:get,addEventListener(){}},
+    document:{documentElement:{dataset:{access}},getElementById:get,addEventListener(){}},
+    location:{hash:'#code=0042',reload(){env.reloaded=true;}},
+    crypto,AbortController,sessionStorage:new TestStorage(),
     window:{addEventListener:(name,fn)=>{events[name]=fn;}},
     requestAnimationFrame:fn=>{env.frame=fn;}, cancelAnimationFrame(){},
     setTimeout:fn=>{timers.add(fn);return fn;}, clearTimeout:fn=>timers.delete(fn)
@@ -263,7 +266,7 @@ test('잠금을 기다리는 동안 초기화한 통계와 콤보가 되살아�
   assert.ok(queue.length>0);
   book.clear();
   for (const flush of queue) flush();
-  assert.deepEqual(Object.keys(storage),[]);
+  assert.deepEqual(Object.keys(storage),['run-reset']);
   assert.equal(book.load().stats.combo,0);
 });
 
@@ -1160,3 +1163,95 @@ for (const route of [0,1,2]) {
     }
   });
 }
+
+test('쓰기 복구 후 다른 탭의 판과 임시 기록을 중복 없이 합치고 가장 높은 거리를 유지한다',()=>{
+  const storage=new TestStorage();
+  const a=runnerRecords(storage,'run'), b=runnerRecords(storage,'run');
+  a.save(resultAt(100));
+  storage.setItem=()=>{throw Error('full');};
+  a.save(resultAt(225));
+  a.save(resultAt(310));
+  assert.equal(a.temporary,true);
+  delete storage.setItem;
+  b.save(resultAt(520));
+  b.checkpoint(650);
+  for (let i=0;i<3;i++) a.load(true);
+  assert.equal(a.temporary,false);
+  const state=runnerRecords(storage,'run').load();
+  assert.equal(state.stats.runs,4);
+  assert.equal(state.stats.distance,1155);
+  assert.equal(state.best,650);
+  assert.deepEqual(Array.from(state.top,r=>r.distance),[520,310,225,100]);
+  assert.ok(!Object.keys(storage).some(k=>k.startsWith('run-add-')));
+});
+
+test('다른 탭의 초기화 뒤 늦게 재시도해도 임시 판을 되살리지 않는다',()=>{
+  const storage=new TestStorage();
+  const a=runnerRecords(storage,'run'), b=runnerRecords(storage,'run');
+  storage.setItem=()=>{throw Error('full');};
+  a.save(resultAt(990));
+  delete storage.setItem;
+  b.clear();
+  b.save(resultAt(27));
+  a.load(true);
+  const state=b.load();
+  assert.equal(state.best,27);
+  assert.equal(state.stats.runs,1);
+  assert.equal(state.stats.distance,27);
+  assert.equal(state.top.length,1);
+});
+
+test('통계 두 사본이 모두 실패해도 다른 탭이 합산한 판을 다시 더하지 않는다',()=>{
+  const storage=new TestStorage();
+  const a=runnerRecords(storage,'run'), b=runnerRecords(storage,'run');
+  storage.setItem=function(k,v) {
+    if (k.startsWith('run-sum')) throw Error('full');
+    TestStorage.prototype.setItem.call(this,k,v);
+  };
+  a.save(resultAt(89));
+  assert.equal(a.temporary,true);
+  delete storage.setItem;
+  b.save(resultAt(57));
+  assert.equal(a.load(true).stats.distance,146);
+  assert.equal(a.temporary,false);
+  assert.equal(b.load().stats.runs,2);
+});
+
+test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새 판과 이어 달리기를 구분한다',async ()=>{
+  const page=runnerPage(new TestStorage(),'open');
+  const {get,env}=page, requests=[];
+  env.fetch=async (path,options)=>{
+    requests.push(JSON.parse(options.body));
+    if (requests.length===1) throw Error('lost');
+    return Response.json({visitNo:1});
+  };
+  const enter=()=>get('form').onsubmit({preventDefault(){}});
+  page.action();
+  assert.equal(env.current,undefined);
+  assert.equal(get('code').value,'0042');
+  await enter();
+  assert.match(get('feedback').textContent,/연결/);
+  assert.equal(env.current,undefined);
+  await enter();
+  assert.equal(requests[0].game,'runner');
+  assert.deepEqual(requests[0],requests[1]);
+  const race=env.current;
+  get('run-pause').onclick();
+  get('restart').onclick();
+  assert.ok(get('entry').open);
+  get('cancel').onclick();
+  page.action();
+  env.frame(3100);
+  assert.equal(env.current,race);
+  assert.equal(requests.length,2);
+  page.finish(52);
+  page.flush();
+  page.action();
+  await enter();
+  assert.notEqual(requests[2].key,requests[0].key);
+  assert.notEqual(env.current,race);
+  const closed=runnerPage(new TestStorage(),'closed');
+  closed.action();
+  assert.equal(closed.env.current,undefined);
+  assert.ok(closed.env.reloaded);
+});
