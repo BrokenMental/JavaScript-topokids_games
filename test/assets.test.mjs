@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
 
 test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만이다', () => {
   const html = read('find/index.html');
   const page = html.toString();
-  const images = new Set(['game-qr.png', 'logo.webp', 'topokids-v1.webp']);
+  const images = new Set(['logo.webp', 'topokids-v1.webp']);
   for (const name of images) assert.ok(page.includes('images/' + name + '?v='));
   const config = page.match(/characters: \{([\s\S]*?)\n      \}/)[1];
   for (const [, name] of config.matchAll(/'([^']+)': \[/g)) images.add(name + '/character.webp');
-  assert.ok(images.size >= 8);
+  assert.ok([...images].filter(path => path.endsWith('/character.webp')).length >= 5);
   let bytes = html.length;
   for (const path of images) {
     const file = read('images/' + path);
@@ -53,15 +52,14 @@ test('게임 선택은 대표 그림만 불러오며 QR을 포함해 400KB 미�
   assert.ok(bytes < 400_000,bytes+' bytes');
 });
 
-test('공용 주소는 게임 선택에 머물고 기존 4자리 QR만 캐릭터 찾기로 전달한다', () => {
-  const script = read('index.html').toString().match(/<script>([\s\S]*?)<\/script>/)[1];
-  const visits = [];
-  const location = { hash: '', replace: url => visits.push(url) };
-  const events = {};
-  runInNewContext(script, { location, addEventListener(name, fn) { events[name] = fn; } });
-  for (const hash of ['#code=123', '#code=12345', '#code=1234&next=/', '#code=0012']) {
-    location.hash = hash;
-    events.hashchange();
+test('공용 접속 QR은 선택 화면에만 있고 게임과 관리자에서 전용 QR을 만들지 않는다', () => {
+  const lobby = read('index.html').toString();
+  assert.equal(lobby.match(/id="qr"/g)?.length,1);
+  assert.match(lobby,/접속 QR/);
+  assert.doesNotMatch(lobby,/#code=|location\.replace/);
+  for (const path of ['find/index.html','runner/index.html']) {
+    const page = read(path).toString();
+    assert.doesNotMatch(page,/game-qr|pass-qr|qr-open|drawPassQR|#code=|location\.hash/);
   }
-  assert.deepEqual(visits, ['/find/#code=0012']);
+  assert.match(read('find/index.html').toString(),/button\('크게'/);
 });

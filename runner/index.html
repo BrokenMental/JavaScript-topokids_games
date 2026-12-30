@@ -2339,7 +2339,7 @@ function openRunner() {
     if (!access) return startRace();
     if (closed) return location.reload();
     if (gate.open || enter.disabled) return;
-    input.value=/^#code=(\d{4})$/.exec(location.hash)?.[1] || attempt?.code || '';
+    input.value=attempt?.code || '';
     if (!input.value) {
       if (mode==='paused' && !confirm('새 판을 시작하면 지금 달리던 판은 끝나요. 처음부터 달릴까요?')) return;
       return submitEntry();
@@ -2384,7 +2384,6 @@ function openRunner() {
       if (res.ok && data.visitNo>0) {
         visitKey=attempt.key;
         clearAttempt();
-        try { if (location.hash) history.replaceState(null,'',location.pathname); } catch {}
         root.inert=false;
         gate.close();
         mode='menu';

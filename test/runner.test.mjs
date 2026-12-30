@@ -157,7 +157,7 @@ function runnerPage(storage, access) {
   const env={
     localStorage:storage, performance:{now:()=>0}, matchMedia:()=>({matches:true}),
     document:{documentElement:{dataset:{access}},getElementById:get,addEventListener(){}},
-    location:{hash:'#code=0042',reload(){env.reloaded=true;}},
+    location:{hash:'',reload(){env.reloaded=true;}},
     crypto,AbortController,sessionStorage:new TestStorage(),
     window:{addEventListener:(name,fn)=>{events[name]=fn;}},
     requestAnimationFrame:fn=>{env.frame=fn;}, cancelAnimationFrame(){},
@@ -1221,14 +1221,19 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   const page=runnerPage(new TestStorage(),'open');
   const {get,env}=page, requests=[];
   env.fetch=async (path,options)=>{
-    requests.push(JSON.parse(options.body));
+    const body=JSON.parse(options.body);
+    if (body.direct) return Response.json({},{status:428});
+    requests.push(body);
     if (requests.length===1) throw Error('lost');
     return Response.json({visitNo:1});
   };
   const enter=()=>get('form').onsubmit({preventDefault(){}});
   page.action();
   assert.equal(env.current,undefined);
-  assert.equal(get('code').value,'0042');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(get('entry').open);
+  assert.equal(get('code').value,'');
+  get('code').value='0042';
   await enter();
   assert.match(get('feedback').textContent,/연결/);
   assert.equal(env.current,undefined);
@@ -1237,7 +1242,9 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   assert.deepEqual(requests[0],requests[1]);
   const race=env.current;
   get('run-pause').onclick();
+  env.confirm=()=>true;
   get('restart').onclick();
+  await new Promise(resolve=>setImmediate(resolve));
   assert.ok(get('entry').open);
   get('cancel').onclick();
   page.action();
@@ -1248,6 +1255,8 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   assert.deepEqual(requests[2],{game:'runner',key:requests[0].key,reason:'lost'});
   page.flush();
   page.action();
+  await new Promise(resolve=>setImmediate(resolve));
+  get('code').value='0043';
   await enter();
   assert.notEqual(requests[3].key,requests[0].key);
   assert.notEqual(env.current,race);
@@ -1270,7 +1279,7 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
     return Response.json({visitNo:1});
   };
   page.action();
-  await get('form').onsubmit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
   page.finish(125);
   page.flush();
   await new Promise(resolve=>setImmediate(resolve));
@@ -1316,7 +1325,7 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   assert.notEqual(requests[0].key,requests[2].key);
 });
 
-test('자동 발급을 끄면 수동 입력으로 전환하고 개별 QR은 처음부터 해당 코드로 입장한다',async ()=>{
+test('자동 발급을 끄면 이전 QR 주소의 코드도 자동 입력하지 않고 수동 입력을 기다린다',async ()=>{
   for(const hash of ['', '#code=0012']){
     const page=runnerPage(new TestStorage(),'open');
     const {env,get}=page, requests=[];
@@ -1329,8 +1338,9 @@ test('자동 발급을 끄면 수동 입력으로 전환하고 개별 QR은 처�
     page.action();
     await new Promise(resolve=>setImmediate(resolve));
     assert.ok(get('entry').open);
-    assert.equal(requests.length,hash?0:1);
-    assert.equal(get('code').value,hash?'0012':'');
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].direct,true);
+    assert.equal(get('code').value,'');
     get('code').value='0012';
     await get('form').onsubmit({preventDefault(){}});
     assert.equal(requests.at(-1).code,'0012');

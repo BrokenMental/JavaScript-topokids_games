@@ -153,7 +153,7 @@
       width: auto;
       height: 150px;
       height: clamp(104px, 50dvh - 156px, 186px);
-      /* 가로형 로고 양쪽에 QR 버튼만큼 여유를 둔다. */
+      /* 가로형 로고 양쪽에 홈 버튼만큼 여유를 둔다. */
       max-height: calc((90vw - 120px) * 636 / 900);
     }
     #intro > div { width: 100%; }
@@ -231,10 +231,12 @@
       -webkit-tap-highlight-color: transparent;
     }
     button > span { pointer-events: none; }
-    #qr-open, #qr-close, #lobby {
+    #lobby {
       position: absolute;
       top: 9px;
-      right: 9px;
+      left: 9px;
+      display: grid;
+      text-decoration: none;
       width: 44px;
       height: 44px;
       place-items: center;
@@ -246,8 +248,7 @@
       box-shadow: 0 2px 0 #173f3a24;
       font-weight: 850;
     }
-    #lobby { left:9px; right:auto; display:grid; text-decoration:none; }
-    #qr-open:active, #qr-close:active, #lobby:active { background: #dbf9ee; transform: translateY(1px); }
+    #lobby:active { background: #dbf9ee; transform: translateY(1px); }
     #result-links { display:flex; align-items:center; margin:0 10px 10px; gap:7px; }
     #result-links #instagram { flex:1; margin:0; letter-spacing:-.045em; }
     #result-links .back { display:grid; place-items:center; min-height:44px; padding:0 10px; border-radius:13px;
@@ -256,28 +257,6 @@
       #result-links #instagram { font-size:.76rem; gap:4px; }
       #result-links .back { padding-inline:6px; font-size:.77rem; }
     }
-    #qr-dialog {
-      width: min(360px, 94vw);
-      max-width: none;
-      max-height: 96dvh;
-      padding: 0;
-      border: 2px solid #173f3a;
-      border-radius: 24px;
-      color: #173f3a;
-      text-align: center;
-    }
-    #qr-dialog::backdrop { background: #0b1727ac; }
-    #qr-dialog > div { padding: 16px 8px; }
-    #qr-title { font-size: 1.2rem; line-height: 32px; }
-    #qr-close { font-size: 1.6rem; border: none; box-shadow: none; }
-    #qr-dialog img {
-      display: block;
-      width: min(100%, 294px, 96dvh - 108px);
-      height: auto;
-      margin: 6px auto;
-      image-rendering: pixelated;
-    }
-    #qr-dialog p { font-size: .88rem; }
     .key {
       border: 1px solid var(--rim);
       border-radius: 10px;
@@ -938,11 +917,10 @@
       padding: 20px; background: var(--panel); color: white; border: none;
     }
     #admin #issue-title, #admin .issue-panel small { color: var(--tint); font-size: .9rem; }
-    .pass-line, .pass-buttons { display: inline-flex; align-items: center; vertical-align: middle; gap: 10px; }
+    .pass-line { display: inline-flex; align-items: center; vertical-align: middle; gap: 10px; }
     .pass-line { white-space: nowrap; }
-    .pass-buttons { gap: 6px; }
     #ticket-buttons:empty { display: none; }
-    #admin .pass-buttons button { color: var(--accent); min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; letter-spacing: normal; }
+    #admin .show-code { color: var(--accent); min-height: 44px; min-width: 44px; padding: 5px 8px; font-size: .86rem; letter-spacing: normal; }
     #ticket { font-size: 1.9rem; font-weight: 850; letter-spacing: .08em; }
     #ticket.batch { letter-spacing: -.04em; font-size: 1.5rem; }
     #issue-form { display: grid; gap: 8px; }
@@ -1036,14 +1014,8 @@
     }
     #pass-dialog { width: min(94vw, 520px); padding: 16px; text-align: center; }
     #pass-dialog::backdrop { background: #153e38; }
-    #pass-dialog canvas { display: block; width: min(100%, 94dvh - 186px); height: auto; margin: auto; image-rendering: pixelated; }
-    #pass-number { display: block; font: 850 min(31vw, 162px, 45dvh)/1.2 system-ui; font-variant-numeric: tabular-nums; }
-    #pass-dialog:has(canvas:not([hidden])) #pass-number { font-size: 1.45rem; letter-spacing: .18em; }
+    #pass-number { display: block; font: 850 min(31vw, 162px, 38dvh)/1.2 system-ui; font-variant-numeric: tabular-nums; }
     #pass-close { margin: 8px auto 0; padding: 10px 32px; background: #146556; color: white; border-radius: 12px; font-weight: 750; }
-    @media (orientation: landscape) and (max-height: 480px) {
-      #pass-dialog:has(canvas:not([hidden]))[open] { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: center; padding: 8px; }
-      #pass-dialog canvas { width: min(48vw, 84dvh, 300px); grid-row: 1 / 5; }
-    }
     @media (max-height: 560px) {
       #instagram { min-height: 36px; margin: 0 8px 6px; font-size: .84rem; }
     }
@@ -1145,7 +1117,7 @@
         <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-access" role="switch" disabled>별빛 달리기</button>
       </div>
-      <small id="access-note">OFF인 게임은 선택 화면과 직접 주소, QR에서 새로 시작할 수 없습니다. 진행 중인 판은 유지됩니다.</small>
+      <small id="access-note">OFF인 게임은 선택 화면과 직접 주소에서 새로 시작할 수 없습니다. 진행 중인 판은 유지됩니다.</small>
     </div>
     <nav class="tabs" aria-label="관리자 메뉴">
       <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
@@ -1288,7 +1260,6 @@
       <a id="lobby" href="/" aria-label="게임 선택으로 돌아가기" title="게임 선택">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg>
       </a>
-      <button type="button" id="qr-open" aria-label="게임 선택 QR 열기" aria-haspopup="dialog">QR</button>
     </section>
     <section id="meet" aria-label="토포키즈 친구 소개" hidden>
       <p id="meet-step"></p>
@@ -1403,7 +1374,6 @@
   </dialog>
   <dialog id="pass-dialog" aria-labelledby="pass-heading">
     <h2 id="pass-heading">참가 코드</h2>
-    <canvas id="pass-qr" role="img" aria-label="참가 코드 자동 입력 QR" hidden></canvas>
     <strong id="pass-number"></strong>
     <p id="pass-note"></p>
     <button id="pass-close" type="button" autofocus>닫기</button>
@@ -1417,14 +1387,6 @@
       <p id="entry-error" role="status"></p>
       <div><button type="button" id="cancel-code">취소</button><button type="submit" id="confirm-code">게임 시작</button></div>
     </form>
-  </dialog>
-  <dialog id="qr-dialog" aria-labelledby="qr-title">
-    <div>
-      <h2 id="qr-title">게임 선택 QR</h2>
-      <button type="button" id="qr-close" aria-label="닫기" autofocus>×</button>
-      <img id="game-qr" width="980" height="980" alt="토포키즈 게임 선택 화면 접속 QR 코드">
-      <p>휴대폰 카메라로 QR을 스캔하세요.</p>
-    </div>
   </dialog>
   <script>
     const GAME_CONFIG = {
@@ -1461,17 +1423,6 @@
     const VISIT_KEY = STORAGE_KEY + '-visit';
     const DIRECT_KEY = VISIT_KEY + '-direct';
     const RUN_KEY = STORAGE_KEY + '-run-v1';
-    // URL 조각은 서버에 전달되지 않는다. 입장 버튼을 누르기 전까지는 코드를 예약하지 않는다.
-    let scannedCode;
-    function readScan() {
-      scannedCode = GAME_CONFIG.recordVisits && location.hash.match(/^#code=(\d{4})$/)?.[1];
-      get('start-label').textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
-    }
-    function clearScan() {
-      if (!scannedCode) return;
-      history.replaceState(null, '', location.pathname + location.search);
-      readScan();
-    }
     const RESET_TAP_COUNT = 10;
     const RESET_WINDOW_MS = 10_000;
     const ROUND_MS = GAME_CONFIG.roundSeconds * 1000;
@@ -1480,7 +1431,6 @@
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
     });
     const get = (id) => document.getElementById(id);
-    const qrDialog = get('qr-dialog');
     // HTML에 먼저 등장한 로고는 스크립트 실행 전에 이미 실패했을 수 있다.
     for (const img of document.images) {
       const retry = () => {
@@ -1494,12 +1444,6 @@
       const logo = get('result-logo');
       if (!logo.hasAttribute('src')) logo.src = '/images/logo.webp?v=1';
     }
-    get('qr-open').addEventListener('click', () => qrDialog.showModal());
-    get('qr-close').addEventListener('click', () => qrDialog.close());
-    qrDialog.addEventListener('click', event => {
-      if (event.target === qrDialog) qrDialog.close();
-    });
-
     const intro = get('intro');
     const roundPreview = get('round-preview');
     const roundGuide = get('round-guide');
@@ -1662,10 +1606,6 @@
 
     codeDialog.addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
     get('cancel-code').onclick = () => codeDialog.close();
-    function useScan() {
-      get('entry-code').value = scannedCode;
-      get('code-form').requestSubmit();
-    }
     get('code-form').onsubmit = async event => {
       event.preventDefault();
       if (submitting || intro.hidden) return;
@@ -1675,12 +1615,7 @@
         error.textContent = '숫자 4자리를 입력해 주세요.';
         return;
       }
-      const viaQR = !codeDialog.open;
       if (!await claimTurn()) return;
-      if (viaQR) {
-        start.disabled = true;
-        showMessage('참가 코드를 확인하고 있어요.');
-      }
       submitting = true;
       get('entry-code').readOnly = true;
       get('confirm-code').disabled = get('cancel-code').disabled = true;
@@ -1693,11 +1628,6 @@
         sessionStorage.setItem(VISIT_KEY, JSON.stringify({ key, code }));
         const answer = await postData('/api/start', { key, code });
         if (!Number.isSafeInteger(answer.visitNo) || answer.visitNo < 1) {
-          if (viaQR) {
-            if ([400, 409, 410].includes(answer.error)) clearScan();
-            showMessage('');
-            codeDialog.showModal();
-          }
           error.textContent = ({
             403: '이 네트워크에서는 참여할 수 없어요. 운영자에게 문의하세요.',
             409: '이미 사용했거나 올바르지 않은 코드예요.',
@@ -1708,17 +1638,14 @@
           return;
         }
         sessionStorage.removeItem(VISIT_KEY);
-        clearScan();
         codeDialog.close();
         visitKey = key;
         visitCode = code;
         play();
       } catch {
         error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
-        if (viaQR) showMessage(error.textContent);
       } finally {
         if (!intro.hidden || !result.hidden) endTurn();
-        if (viaQR) start.disabled = false;
         submitting = false;
         get('entry-code').readOnly = false;
         get('confirm-code').disabled = get('cancel-code').disabled = false;
@@ -1907,7 +1834,6 @@
         }
         visitKey = value.nextKey;
         visitCode = answer.code;
-        clearScan();
         localStorage.removeItem(STORAGE_KEY);
         play();
       } catch {
@@ -1982,7 +1908,7 @@
           return friend;
         }));
       }
-      startLabel.textContent = scannedCode ? '게임 시작하기 · QR' : '게임 시작하기';
+      startLabel.textContent = '게임 시작하기';
       start.disabled = get('retry-art').disabled = false;
     }
     get('retry-art').onclick = () => prepareArtwork(true);
@@ -2574,7 +2500,6 @@
       get('meet').hidden = true;
       try { sessionStorage.removeItem(RUN_KEY); } catch {}
       codeDialog.close();
-      qrDialog.close();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(fireworkFrame);
       get('fireworks').hidden = true;
@@ -2587,7 +2512,6 @@
       question = layout = undefined;
       const title = get('result-title');
       const won = value.reason === 'clear';
-      clearScan();
       document.body.dataset.outcome = won ? 'clear' : 'miss';
       result.classList.toggle('fresh', fresh);
       title.textContent = won ? '모든 문제를 맞췄어요!' : `${value.round}라운드 탈락`;
@@ -2630,8 +2554,7 @@
         showMessage('참여 기록을 확인할 수 없습니다. 브라우저의 사이트 저장 설정을 확인해 주세요.');
         return;
       }
-      if (scannedCode) useScan();
-      else if (GAME_CONFIG.recordVisits) checkEntry();
+      if (GAME_CONFIG.recordVisits) checkEntry();
       else claimTurn().then(ok => { if (ok) play(); });
     });
 
@@ -2737,7 +2660,6 @@
 
       resetTaps = 0;
       try {
-        clearScan();
         sessionStorage.removeItem(RUN_KEY);
         sessionStorage.removeItem(VISIT_KEY);
         sessionStorage.removeItem(DIRECT_KEY);
@@ -2776,85 +2698,6 @@
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.href = 'https://www.instagram.com/' + encodeURIComponent(GAME_CONFIG.instagramId.replace(/^@/, '')) + '/';
     timer.max = ROUND_MS;
-
-    // 참가 URL 전용 QR 버전 3-L. 바이트 모드 한 블록, 마스크 0, 사방 4칸 여백.
-    function drawPassQR(canvas, url) {
-      const bytes = new TextEncoder().encode(url);
-      if (bytes.length > 53) return false;
-      const data = [0x40 | bytes.length >> 4];
-      let carry = bytes.length << 4;
-      for (const byte of bytes) {
-        data.push((carry & 255) | byte >> 4);
-        carry = byte << 4;
-      }
-      data.push(carry & 255);
-      for (let pad = 0; data.length < 55; pad++) data.push(pad % 2 ? 0x11 : 0xec);
-
-      // GF(256)에서 생성 다항식으로 나눈 나머지 15바이트를 붙인다.
-      function multiply(a, b) {
-        let out = 0;
-        while (b) {
-          if (b & 1) out ^= a;
-          b >>= 1;
-          a = (a << 1) ^ (a & 128 ? 0x11d : 0);
-        }
-        return out;
-      }
-      let generator = [1];
-      for (let root = 1; generator.length <= 15; root = multiply(root, 2)) {
-        const next = [...generator, 0];
-        generator.forEach((n, i) => next[i + 1] ^= multiply(n, root));
-        generator = next;
-      }
-      const check = Array(15).fill(0);
-      for (const byte of data) {
-        const factor = byte ^ check.shift();
-        check.push(0);
-        for (let i = 0; i < 15; i++) check[i] ^= multiply(generator[i + 1], factor);
-      }
-      data.push(...check);
-
-      const grid = Array.from({ length: 29 }, () => Array(29));
-      for (let i = 0; i < 29; i++) grid[i][6] = grid[6][i] = i % 2 === 0;
-      for (const [x, y] of [[3, 3], [25, 3], [3, 25], [22, 22]]) {
-        const radius = x === 22 ? 2 : 4;
-        for (let r = -radius; r <= radius; r++) for (let c = -radius; c <= radius; c++) {
-          const d = Math.max(Math.abs(r), Math.abs(c));
-          if (grid[y + r] && x + c >= 0 && x + c < 29)
-            grid[y + r][x + c] = radius === 2 ? d !== 1 : d !== 2 && d !== 4;
-        }
-      }
-      for (let i = 0; i < 15; i++) {
-        const bit = (0x77c4 >> i) & 1;
-        grid[i < 6 ? i : i < 8 ? i + 1 : 14 + i][8] = bit;
-        grid[8][i < 8 ? 28 - i : i === 8 ? 7 : 14 - i] = bit;
-      }
-      grid[21][8] = true;
-      let pos = 0, up = true;
-      for (let right = 28; right > 0; right -= 2) {
-        if (right === 6) right--;
-        for (let i = 0; i < 29; i++) {
-          const y = up ? 28 - i : i;
-          for (const x of [right, right - 1]) {
-            if (grid[y][x] !== undefined) continue;
-            const bit = (data[pos >> 3] >> (7 - pos % 8)) & 1;
-            grid[y][x] = bit ^ ((x + y) % 2 === 0);
-            pos++;
-          }
-        }
-        up = !up;
-      }
-      const size = 20;
-      canvas.width = canvas.height = 37 * size;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = 'black';
-      grid.forEach((row, y) => row.forEach((dark, x) => {
-        if (dark) ctx.fillRect((x + 4) * size, (y + 4) * size, size, size);
-      }));
-      return true;
-    }
 
     function adminPage() {
       document.title = '토포키즈 부스 관리';
@@ -3069,24 +2912,17 @@
       const passDialog = get('pass-dialog');
       get('pass-close').onclick = () => passDialog.close();
       passDialog.onclick = event => { if (event.target === passDialog) passDialog.close(); };
-      function passButtons(code) {
-        const box = el('div', undefined, 'pass-buttons');
-        function present(qr) {
-          const canvas = get('pass-qr');
-          canvas.hidden = !qr || !drawPassQR(canvas, location.origin + (running() ? '/runner/' : '/find/') + '#code=' + code);
+      function codeButton(code) {
+        const show = button('크게', () => {
           get('pass-number').textContent = code;
-          get('pass-heading').textContent = gameNames[state.game] + (canvas.hidden ? ' 참가 코드' : ' 입장 QR');
-          get('pass-note').textContent = running() ? '달리기 시작을 누르고 참가 코드를 확인하세요.'
-            : canvas.hidden ? '게임 시작하기를 누르고 숫자 4자리를 입력하세요.'
-            : '스캔 후 게임 시작하기를 누르세요.';
+          get('pass-heading').textContent = gameNames[state.game] + ' 참가 코드';
+          get('pass-note').textContent = running() ? '달리기 시작을 누르고 숫자 4자리를 입력하세요.'
+            : '게임 시작하기를 누르고 숫자 4자리를 입력하세요.';
           passDialog.showModal();
-        }
-        box.append(button('QR', () => present(true)), button('크게', () => present(false)));
-        for (const b of box.children) {
-          b.setAttribute('aria-label', code + ' ' + b.textContent + ' 보기');
-          b.setAttribute('aria-haspopup', 'dialog');
-        }
-        return box;
+        }, 'show-code');
+        show.setAttribute('aria-label', code + ' 크게 보기');
+        show.setAttribute('aria-haspopup', 'dialog');
+        return show;
       }
       const directEntry = get('direct-entry');
       const entryKind = get('entry-kind');
@@ -3115,7 +2951,7 @@
           node.textContent = left > 0 ? '남은 시간 ' + remaining(left) : '만료';
           node.classList.toggle('urgent', left < 60);
           if (left <= 0) {
-            cell.querySelector('.pass-buttons')?.remove();
+            cell.querySelector('.show-code')?.remove();
             const badge = cell.parentElement.querySelector('.tag.unused');
             if (badge) {
               badge.textContent = labels.expired;
@@ -3223,7 +3059,7 @@
           if (row.restarted_from) code.append(el('small', row.restarted_from + '번 재시작'));
           if (row.seconds_left != null && row.code?.length === 4) {
             const line = el('div', row.code, 'pass-line');
-            line.append(passButtons(row.code));
+            line.append(codeButton(row.code));
             code.replaceChildren(line);
           }
           const issued = addCell(row.code ? stamp(row.issued_at) : '—');
@@ -3470,7 +3306,7 @@
           const batch = Array.isArray(response.tickets);
           get('ticket').classList.toggle('batch', batch);
           get('ticket').textContent = batch ? response.tickets.length + '개 발급' : response.code;
-          get('ticket-buttons').replaceChildren(...(batch ? [] : [passButtons(response.code)]));
+          get('ticket-buttons').replaceChildren(...(batch ? [] : [codeButton(response.code)]));
           get('issue-title').textContent = batch ? '최근 일괄 발급'
             : response.visit_no + '번 · 참가 코드';
           get('issue-count').value = '1';
@@ -3566,13 +3402,6 @@
     }
 
     async function loadGame() {
-      readScan();
-      window.addEventListener('hashchange', () => {
-        if (submitting || (intro.hidden && result.hidden)) return;
-        readScan();
-        if (scannedCode) codeDialog.close();
-        if (displayedResult) clearScan();
-      });
       let saved;
       try {
         const previous = readResult();
@@ -3590,10 +3419,7 @@
           return;
         }
         await prepareArtwork();
-        if (!displayedResult) {
-          clearScan();
-          play(saved);
-        }
+        if (!displayedResult) play(saved);
         return;
       }
       const access = document.documentElement.dataset.access;
@@ -3606,10 +3432,7 @@
       if (!intro.hidden && GAME_CONFIG.recordVisits && !start.disabled) {
         postData('/api/visit', {});
       }
-      if (!intro.hidden) {
-        get('game-qr').src = '/images/game-qr.png?v=1';
-        prepareArtwork();
-      }
+      if (!intro.hidden) prepareArtwork();
     }
 
     if (location.pathname === '/admin') adminPage();

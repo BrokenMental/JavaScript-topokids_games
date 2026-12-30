@@ -198,7 +198,7 @@ test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기
   assert.equal((await issue()).visit_no, 4);
 });
 
-test('자동 발급은 시작할 때 한 번만 사용하고 QR, 차단과 자동 종료를 유지한다', async t => {
+test('자동 발급은 시작할 때 한 번만 사용하고 수동 코드, 차단과 자동 종료를 유지한다', async t => {
   const { db, admin, send, start, issue, finish } = await setup(t);
   const manual = await issue();
   const enable = { enabled: true, autoCode: true, minutes: 10, confirmed: true };
@@ -816,7 +816,7 @@ test('미발급·잘못된 값은 거부하고 DB 오류를 노출하지 않는�
   assert.deepEqual(await finish(key, success), { status: 503 });
 });
 
-test('신규 입장 네 조합에서 URL과 QR, 관리자, 기존 판과 직접 입장을 분리한다', async t => {
+test('신규 입장 네 조합에서 게임 주소와 관리자, 기존 판과 직접 입장을 분리한다', async t => {
   const { admin, send, env, db, issue, start, finish } = await setup(t);
   const worker = (await import('../worker.mjs')).default;
   const page = path => worker.fetch(new Request(origin + path), env);
@@ -845,7 +845,7 @@ test('신규 입장 네 조합에서 URL과 QR, 관리자, 기존 판과 직접 
     for (const [game, open] of Object.entries({character,runner})) {
       const root=game==='character'?'/find/':'/runner/';
       const ticket=await admin('issue',{key:uuid(),game});
-      for (const suffix of ['','index','index.html','#code='+ticket.code]) {
+      for (const suffix of ['','index','index.html']) {
         const res=await page(root+suffix);
         assert.equal(res.headers.get('Cache-Control'),'no-store');
         assert.equal(await res.text(),'<html lang="ko" data-access="'+(open?'open':'closed')+'">'+root);
