@@ -222,17 +222,24 @@ test('일시 정지 때 최고 거리를 갱신하고 경신 폭은 이번 판�
   page.env.frame(3000);
   page.env.current.distance=315;
   page.get('run-pause').onclick();
-  assert.equal(page.get('run-best').textContent,'최고 거리 315 m');
+  assert.equal(page.get('peak').textContent,'최고 거리 315 m');
   assert.equal(page.get('run-best').hidden,true);
   page.action();
   page.env.frame(3100);
   page.finish(350);
   page.flush();
   assert.equal(page.get('run-best').hidden,false);
-  assert.equal(page.get('run-best').textContent,'최고 거리 350 m');
-  assert.match(page.get('run-goal').textContent,/\+224m/);
+  assert.equal(page.get('peak').textContent,'최고 기록 350 m');
+  assert.equal(page.get('run-goal').hidden,true);
+  assert.equal(page.get('gain').textContent,'+224m');
   assert.equal(runnerRecords(storage,key).load().stats.runs,2);
-  assert.match(runnerPage(storage).get('run-goal').textContent,/\+224m/);
+  const restored=runnerPage(storage);
+  assert.equal(restored.get('peak').textContent,'최고 기록 350 m');
+  assert.equal(restored.get('gain').textContent,'+224m');
+  runnerRecords(storage,key).checkpoint(500);
+  restored.events.storage({key:key+'-peak',newValue:'500'});
+  assert.equal(restored.get('peak').textContent,'최고 기록 500 m');
+  assert.equal(restored.get('gain').textContent,'');
 });
 
 test('충돌 연출 중 다른 탭에서 지우면 예약된 결과 화면도 취소한다',()=>{
@@ -244,7 +251,7 @@ test('충돌 연출 중 다른 탭에서 지우면 예약된 결과 화면도 �
   runnerRecords(storage,key).clear();
   page.events.storage({key,newValue:null});
   page.flush();
-  assert.equal(page.get('run-best').textContent,'최고 거리 0 m');
+  assert.equal(page.get('peak').textContent,'최고 거리 0 m');
   assert.equal(page.get('run-action').firstElementChild.textContent,'달리기 시작');
   assert.equal(runnerRecords(storage,key).load().last,null);
 });
@@ -418,6 +425,7 @@ test('결과 상단에 한 판의 네 수치를 복원하고 이전 기록의 �
     assert.equal(get('run-detail').textContent,'');
     assert.equal(get('run-tag').textContent,'');
     assert.equal(get('run-goal').hidden,true);
+    assert.equal(get('gain').textContent,'');
   }
 });
 

@@ -46,7 +46,7 @@
     #instagram {
       display: flex; align-items: center; justify-content: center; gap: 8px;
       background: linear-gradient(105deg, #7036ae, #bc2062); color: white;
-      min-height: 44px; margin: 0 14px 14px; border-radius: 13px;
+      min-height: 44px; flex:1; border-radius: 13px;
       font-size: .94rem; font-weight: 800; text-decoration: none;
     }
     #meet {
@@ -272,14 +272,9 @@
       #intro-logo { max-height:clamp(60px,50dvh - 196px,164px); }
     }
     #lobby:active { background: #dbf9ee; transform: translateY(1px); }
-    #result-links { display:flex; align-items:center; margin:0 10px 10px; gap:7px; }
-    #result-links #instagram { flex:1; margin:0; letter-spacing:-.045em; }
-    #result-links .back { display:flex; gap:4px; align-items:center; min-height:44px; padding:0 10px; border-radius:13px;
-      background:#e7f6ef; color:#174d44; text-decoration:none; font-size:.86rem; font-weight:800; white-space:nowrap; }
-    @media (max-width:360px), (orientation:landscape) and (max-height:480px) {
-      #result-links #instagram { font-size:.76rem; gap:4px; }
-      #result-links .back { padding-inline:6px; font-size:.77rem; }
-    }
+    #result-links { display:flex; flex-wrap:wrap; margin:0 10px 10px; gap:7px; }
+    #result-links .back { display:flex; align-items:center; justify-content:center; min-height:44px; width:54px;
+      border-radius:13px; background:#e7f6ef; color:#174d44; }
     .key {
       border: 1px solid var(--rim);
       border-radius: 10px;
@@ -741,19 +736,23 @@
       #result dl { padding-block: 4px; gap: 2px; }
       #result #review { padding-block: 3px; gap: 2px; }
       #review .art { height: clamp(42px, 14dvh, 60px); }
+    }
+    @media (max-width: 459px) and (max-height: 540px) {
       [data-outcome="miss"] #result .banner {
         min-height: 50px; padding: 3px 8px 3px 12px; align-items: flex-start;
       }
       [data-outcome="miss"] #result #result-logo { max-width: 46%; margin: 0; }
       [data-outcome="miss"] #result-title { bottom: 2px; }
+      #review figure { padding:4px; }
+      #review .art { height:11dvh; }
+      #review .art.path { min-height:11dvh; }
+      #result #review { gap:3px; padding-block:3px; }
     }
     @media (max-height: 380px) and (max-width: 459px) {
       [data-outcome="miss"] #result dl { padding-block: 2px; font-size: .8rem; line-height: 1.2; }
       #review header { padding-top: 3px; }
       #review h3 { display: inline-block; font-size: .74rem; margin: 0 4px 0 0; }
       #review-question { display: inline; font-size: .75rem; line-height: 1.2; }
-      #review .art { height: 11dvh; }
-      #review .art.path { min-height: 11dvh; }
       #review figcaption { margin-bottom: 2px; }
     }
     @media (min-width: 460px) and (max-height: 460px) {
@@ -768,10 +767,12 @@
       #result { display: grid; grid-template-columns: 42% 1fr; }
       #result .banner { grid-row: 1 / 4; align-content: center; }
       #result dl { align-self: center; padding-inline: 10px; }
-      #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: 12px; }
+      #result dl:has(+ #review[hidden]) { grid-row: 1 / 3; gap: min(12px,2dvh); }
       #round-summary { font-size: .82rem; }
-      [data-outcome="miss"] #result .banner { align-self: center; border: none; }
-      [data-outcome="miss"] #result-logo { height: min(36vw, 100dvh - 76px, 270px); }
+      [data-outcome="miss"] #result .banner { grid-row:1 / 3; align-self:center; border:none; }
+      [data-outcome="miss"] #result-links { grid-area:3 / 1; }
+      [data-outcome="miss"] #review { grid-area:2 / 2 / 4 / 3; align-self:center; }
+      [data-outcome="miss"] #result-logo { height: min(34vw, 100dvh - 204px, 240px); }
       [data-outcome="miss"] #result-title { font-size: 1rem; }
       [data-outcome="miss"] #result dl { padding-block: 4px; gap: 2px; }
       #review { padding-bottom: 4px; gap: 4px; }
@@ -815,8 +816,8 @@
     #visit-row dd { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     #visit-row dt { white-space: nowrap; color:var(--purple); font-weight:800; }
     #visit-row button { font-size: .8rem; font-weight: 700; background: #ffe6e5; color: #9b2236; border-radius: 10px; min-height: 36px; padding: 6px 10px; place-items: center; }
-    #result-links #restart { background:#146556; color:white; border:0; cursor:pointer; }
-    #result-links:has(#restart:not([hidden])) > * { font-size:.8rem; padding-inline:6px; }
+    #result-links #restart { place-items:center; width:100%; min-height:44px; border-radius:13px; font-size:17px; font-weight:800;
+      background:#146556; color:white; border:0; cursor:pointer; }
     @media (max-height: 460px) { #visit-row button { min-height: 30px; padding: 4px 6px; } }
 
     html.managing, .managing body { overflow: visible; background: #f2f6f5; }
@@ -1096,13 +1097,13 @@
     #pass-number { display: block; font: 850 min(31vw, 162px, 38dvh)/1.2 system-ui; font-variant-numeric: tabular-nums; }
     #pass-close { margin: 8px auto 0; padding: 10px 32px; background: #146556; color: white; border-radius: 12px; font-weight: 750; }
     @media (max-height: 560px) {
-      #instagram { min-height: 44px; margin: 0 8px 6px; font-size: .84rem; }
+      #instagram { font-size: .89rem; }
     }
     @media (min-height: 561px) and (max-height: 660px) {
       #result dl { padding-block: 10px; gap: 7px; }
     }
     [data-outcome="clear"] #result {
-      --art-height: min(88vw, 100dvh - 428px, 349px);
+      --art-height: min(88vw, 100dvh - 428px - var(--replay-height, 0px), 349px);
     }
     [data-outcome="clear"] #result .banner {
       padding: 10px 8px 12px;
@@ -1110,9 +1111,12 @@
       background: none;
       border-bottom: 1px solid var(--line);
     }
-    [data-outcome="clear"] #result #result-logo { height: var(--art-height); }
+    @media (min-height:461px) {
+      [data-outcome="clear"] #result:has(#restart:not([hidden])) { --replay-height:51px; }
+    }
+    [data-outcome="clear"] #result #result-logo { height: max(60px, var(--art-height)); }
     [data-outcome="clear"] #result:has(#retry-save:not([hidden])) #result-logo {
-      height: calc(var(--art-height) - 16px);
+      height: max(60px, var(--art-height) - 16px);
     }
     [data-outcome="clear"] #visit-row:has(#retry-save:not([hidden])) {
       gap: 4px;
@@ -1136,13 +1140,13 @@
       [data-outcome="clear"] #result dl { padding-inline: 12px; font-size: .88rem; }
     }
     @media (max-height: 660px) {
-      [data-outcome="clear"] #result { --art-height: min(86vw, 100dvh - 392px, 251px); }
+      [data-outcome="clear"] #result { --art-height: min(86vw, 100dvh - 392px - var(--replay-height, 0px), 251px); }
     }
     @media (min-height: 561px) and (max-height: 660px) {
       [data-outcome="clear"] #result dl { padding-block: 8px; gap: 4px; }
     }
     @media (max-height: 560px) {
-      [data-outcome="clear"] #result { --art-height: min(100dvh - 353px, 194px); }
+      [data-outcome="clear"] #result { --art-height: min(100dvh - 353px - var(--replay-height, 0px), 194px); }
       [data-outcome="clear"] #result-title { font-size: 1.3rem; margin: 0; }
       [data-outcome="clear"] #round-summary { line-height: 1.35; }
     }
@@ -1439,9 +1443,9 @@
         </figure>
       </div>
       <div id="result-links">
-      <a class="back" href="/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><use href="#house"/></svg>홈</a>
-      <button type="button" id="restart" class="back" hidden>다시 하기</button>
-      <a id="instagram" target="_blank" rel="noopener noreferrer" hidden>인스타그램</a>
+        <button type="button" id="restart" hidden>다시 하기</button>
+        <a class="back" aria-label="홈" href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><use href="#house"/></svg></a>
+        <a id="instagram" target="_blank" rel="noopener noreferrer" aria-label="토포키즈 인스타그램" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/></svg>토포키즈</a>
       </div>
     </section>
     <p id="message" role="status" hidden></p>

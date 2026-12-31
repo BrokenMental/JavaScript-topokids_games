@@ -128,17 +128,19 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 #sound,#gear { width:44px; height:var(--height,44px); padding:0; font-size:19px; }
 .result #run-title { font-size:min(11vw,8dvh,64px); transform:none; }
 #run-best { display:flex; align-items:center; gap:6px; min-height:40px; pointer-events:auto; background:#171637dc; border:1px solid #fff7; color:white; padding:0 14px; border-radius:12px; font-size:14px; }
-.result #run-copy { inset:8% 0 19%; gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.result #run-copy { inset:8% 0 max(19%,120px); gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 #logo { height:min(40dvh,84vw,330px); min-height:0; filter:drop-shadow(0 3px 4px #15163a77); }
-#run-links { display:flex; gap:7px; width:min(94%,400px); }
+#run-links { display:flex; flex-wrap:wrap; gap:7px; width:min(94%,410px); }
+#result-lobby { width:54px; }
+#gain { color:#ffe184; }
+#gain:empty { display:none; }
 #run-links > * { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; min-height:44px; border:0; border-radius:13px; background:#e7f6ef; color:#174d44; font-size:14px; text-decoration:none; }
-#run-links button { background:#146556; color:white; }
+#run-links button { width:100%; font-size:17px; background:#146556; color:white; }
 #run-links a:last-child { flex:1; background:linear-gradient(105deg,#7036ae,#bc2062); color:white; }
 @media(max-height:530px) {
-  .result #run-copy { inset:44px 0 100px; gap:2px; }
+  .result #run-copy { inset:44px 0 104px; gap:2px; }
   .result #run-code { top:8px; }
-  .result #run-controls { flex-direction:column; gap:4px; padding:4px; }
-  .result #run-goal { font-size:13px; }
+  .result #run-controls { padding:4px; }
   #run-best { min-height:32px; font-size:13px; }
 }
 @media(max-height:530px) and (orientation:landscape) {
@@ -300,9 +302,6 @@ dialog button { margin: auto; }
 #causes { font-size:13px; margin-bottom:5px; color:#443682; }
 #ranking #stat-note { font-size:12px; color:#555581; }
 #run-best.temp::before { content:'저장 실패'; font-size:11px; }
-@media (min-height:531px) {
-  .result #run-goal { font-size:clamp(13px,3.95vw,19px); gap:5px; }
-}
 @media (min-width:520px) and (max-height:550px) {
   #ranking[open] { display:grid; width:570px; max-width:95vw; padding:16px; grid-template-columns:1fr 1fr; column-gap:16px; align-items:center; }
   #ranking ol { grid-area:1/2/7/3; margin:0; font-size:14px; max-height:calc(92dvh - 42px); }
@@ -315,7 +314,6 @@ dialog button { margin: auto; }
   #ranking li { padding:7px 5px; font-size:14px; }
   #ranking ol { margin:8px 0; }
   #ranking button { min-height:46px; }
-  .result #run-goal { height:auto; text-wrap:balance; }
 }
 @media (max-width:360px) {
   #run-best.temp { flex-direction:column; gap:0; }
@@ -387,7 +385,7 @@ dialog button { margin: auto; }
       <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
       <p id="run-detail"></p>
-      <button id="run-best" aria-haspopup="dialog" title="개인 기록 TOP 5"></button>
+      <button id="run-best" aria-haspopup="dialog" title="개인 기록 TOP 5"><span id="peak"></span><b id="gain"></b></button>
       <canvas id="logo" width="0" hidden></canvas>
     </div>
     <p id="run-tip" role="status"></p>
@@ -397,9 +395,9 @@ dialog button { margin: auto; }
       <div id="fever" hidden><span id="fever-note"></span><i><b id="fever-fill"></b></i><span id="fever-time"></span></div>
       <button id="run-action" class="action key"><span>달리기 시작</span></button>
       <div id="run-links" hidden>
-        <a id="result-lobby" href="/"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#house"/></svg>홈</a>
         <button id="again" hidden>다시 하기</button>
-        <a href="https://www.instagram.com/topokki_08/" target="_blank" rel="noopener noreferrer">인스타그램</a>
+        <a id="result-lobby" aria-label="홈" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#house"/></svg></a>
+        <a href="https://www.instagram.com/topokki_08/" target="_blank" rel="noopener noreferrer" aria-label="토포키즈 인스타그램"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/></svg>토포키즈</a>
       </div>
     </div>
     <dialog id="entry" aria-labelledby="gate-title">
@@ -2037,11 +2035,13 @@ function openRunner() {
     if (score.classList.contains('temp')!==records.temporary) refresh();
   });
   const ranks=get('ranking'), score=get('run-best'), restart=get('restart'), logo=get('logo');
-  let best = 0, race, last, pending = 0, animation, ending;
+  let best = 0, race, last, pending = 0, animation, ending, shownRecord;
   const number=n=>n.toLocaleString('ko-KR');
   const causes={clear:'이전 코스 완주',fall:'낭떠러지',low:'낮은 벽',box:'벽',tower:'높은 벽',rush:'지상 장애물',sky:'공중 장애물'};
   function displayBest() {
-    score.textContent='최고 거리 '+number(best)+' m';
+    get('peak').textContent=(mode==='result'?'최고 기록 ':'최고 거리 ')+number(best)+' m';
+    const record=mode==='result' && shownRecord?.distance===best && shownRecord;
+    get('gain').textContent=record ? (record.gain?'+'+number(record.gain)+'m':'신기록!') : '';
     score.classList.toggle('temp',records.temporary);
     score.title=records.temporary ? '저장 실패 · 이 탭에서만 기록 유지' : '개인 기록 TOP 5';
   }
@@ -2252,11 +2252,8 @@ function openRunner() {
       detail.innerHTML = '화면을 눌러 점프! <strong>' + config.doubleAt + 'm부터 2단 점프</strong>\n별 ' +
         config.stars + '개를 모으면 커져서 무적 질주!';
     }
+    shownRecord=party ? result : null;
     screen(result ? 'result' : 'menu');
-    if (party) {
-      goal.hidden=false;
-      goal.textContent='최고 기록'+(result.gain?' +'+number(result.gain)+'m':'!');
-    }
     if (playParty) {
       const start = performance.now();
       function celebrate(now) {

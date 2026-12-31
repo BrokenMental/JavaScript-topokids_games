@@ -41,12 +41,15 @@ test('관리할 게임은 공통 설정 아래에 있고 각 설정 도움말은
   }
 });
 
-test('두 게임의 결과는 같은 로고를 사용하고 홈 버튼으로 선택 화면을 연다', () => {
+test('두 게임의 결과는 같은 로고와 다시 하기, 홈 아이콘, 토포키즈 인스타그램 순서를 사용한다', () => {
   for (const path of ['find/index.html','runner/index.html']) {
     const page = read(path).toString();
     assert.ok(page.includes('/images/logo.webp?v=1'));
     const links = page.split(/<div id="(?:result|run)-links"/)[1].split('</div>')[0];
-    assert.match(links, /<a [^>]*href="\/">.*<use href="#house".*홈<\/a>/);
+    const [again,home,instagram]=links.match(/<(?:button|a) [^>]*>.*?<\/(?:button|a)>/g);
+    assert.match(again, /<button [^>]*hidden>다시 하기<\/button>/);
+    assert.match(home, /aria-label="홈" href="\/"><svg .*<use href="#house"\/><\/svg><\/a>/);
+    assert.match(instagram, /aria-label="토포키즈 인스타그램"[^>]*><svg .*<\/svg>토포키즈<\/a>/);
   }
 });
 
