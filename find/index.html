@@ -875,7 +875,7 @@
     #admin .countdown { color: #12654c; font-size: .9rem; font-weight: 750; }
     #admin .countdown.urgent { color: #b12138; }
     #admin .recent { color: #12654c; font-weight: 700; }
-    #admin .tabs { margin: 18px 0; padding-bottom: 8px; border-bottom: 1px solid #cfdfd9; }
+    #admin .tabs { margin: 10px 0 18px; padding-bottom: 8px; border-bottom: 1px solid var(--edge); }
     #admin .tabs button { border: none; background: transparent; color: var(--soft); }
     #admin .tabs button[aria-pressed=true] { background: var(--accent); color: white; }
     #admin.runner {
@@ -883,32 +883,44 @@
       --soft:#67597d; --edge:#e5dcf3; --card-border:#bca5df; color:#382452;
     }
     #admin .games {
-      display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:16px 0; padding:12px; border-radius:14px; background:var(--tint);
+      margin:16px 0 20px; padding:0 14px; background:white; border:1px solid #d5e1df;
+      border-radius:14px; color:#25433f; font-size:.9rem;
     }
     #manage-game, .game-switches {
-      display:grid; grid-template-columns:5rem repeat(2,minmax(0,1fr)); gap:8px; align-items:center;
+      display:grid; grid-template-columns:8rem repeat(2,minmax(0,1fr)); gap:8px; align-items:center;
     }
-    #admin .games strong, .game-switches { color:var(--soft); font-size:.82rem; }
-    #admin .game-switches {
-      padding:6px 12px 9px; row-gap:2px; border:1px solid var(--edge);
-      background:white; border-radius:12px;
+    .game-switches { padding:6px 0; row-gap:2px; }
+    .game-switches + .game-switches { border-top:1px solid #e1ebe9; }
+    .setting-name { position:relative; }
+    #admin .setting-help {
+      justify-content:flex-start; gap:6px; min-height:44px; padding:0; border:0; font-weight:750;
+      white-space:normal; word-break:keep-all; text-align:left;
     }
-    #admin .game-switches strong { color:var(--panel); font-size:.92rem; }
-    #admin .game-switches small { grid-column:1 / -1; }
-    #automatic { word-break:keep-all; }
+    .setting-help::after {
+      content:"?"; flex:none; width:19px; border-radius:50%; background:#e8f0ef;
+      color:#395853; font:bold 13px/19px system-ui; text-align:center;
+    }
+    .setting-help[aria-expanded=true]::after { color:white; background:#25433f; }
+    #admin .setting-name small {
+      position:absolute; z-index:3; left:0; top:calc(100% + 4px); width:min(20rem,100vw - 48px);
+      padding:10px 13px; border-radius:10px; color:white; background:#203d39;
+      box-shadow:0 4px 14px #163e3633; word-break:keep-all; text-wrap:pretty;
+    }
+    .setting-name small::before {
+      content:""; position:absolute; left:20px; top:-5px; width:10px; height:10px;
+      background:inherit; transform:rotate(45deg);
+    }
+    #admin .setting-name small.above { top:auto; bottom:calc(100% + 4px); }
+    .setting-name small.above::before { top:auto; bottom:-5px; }
+    #automatic { padding-bottom:12px; }
     #automatic-label span { white-space:nowrap; }
-    @media (min-width:561px) {
-      #automatic { grid-template-columns:7rem repeat(2,minmax(0,1fr)); }
-    }
     #automatic .duration { text-align:center; font-variant-numeric:tabular-nums; }
     #admin #automatic select { width:100%; max-width:170px; padding-inline:4px; font-size:.8rem; }
-    #automatic .duration span { display:block; color:var(--panel); white-space:pre-line; }
-    @media (min-width:960px) {
-      #admin .games { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      #manage-game, #automatic { grid-column:1 / -1; }
-    }
+    #automatic .duration span { display:block; white-space:pre-line; }
+    #manage-game { padding:10px 14px; border-radius:14px; background:var(--tint); color:var(--panel); }
+    #game-label { font-size:.88rem; }
     #manage-game label {
-      position:relative; padding:12px 0; border-radius:10px; background:white;
+      position:relative; display:grid; place-items:center; min-height:44px; border-radius:10px; background:white;
       text-align:center; font-weight:750; cursor:pointer;
     }
     #admin #manage-game input { position:absolute; inset:0; width:100%; margin:0; opacity:0; cursor:pointer; }
@@ -936,7 +948,7 @@
       #admin [role=switch] .track::before { transition:transform .16s; }
     }
     @media (max-width:560px) {
-      #admin .game-switches button { flex-direction:column; gap:4px; padding:3px 0; }
+      #admin .game-switches [role=switch] { flex-direction:column; gap:4px; padding:3px 0; }
     }
     #admin.runner :is(.rounds,#play-stats-container),
     #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
@@ -1068,13 +1080,12 @@
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
     }
     @media (max-width: 480px) {
-      #admin .games { padding:8px; gap:8px; }
-      #admin .game-switches { padding-inline:8px; }
-      #admin .game-switches strong { font-size:.83rem; }
-      #admin .game-switches small { font-size:.78rem; }
-      #manage-game, .game-switches { grid-template-columns:4.2rem repeat(2,minmax(0,1fr)); gap:4px; }
-      #admin .games strong, #admin .game-switches button { font-size:.75rem; }
-      #admin #automatic :is(strong,select), #automatic { font-size:.75rem; }
+      #admin .games { padding-inline:9px; font-size:.8rem; margin-bottom:16px; }
+      #manage-game, .game-switches { grid-template-columns:clamp(5.4rem,100vw - 234px,7.4rem) repeat(2,minmax(0,1fr)); gap:4px; }
+      #manage-game { padding:8px 10px; font-size:.8rem; }
+      #game-label { font-size:.8rem; }
+      #admin .setting-help { gap:4px; }
+      #admin #automatic select, #automatic .duration { font-size:.75rem; }
     }
     @media (max-width: 440px) {
       #admin #find-form { grid-template-columns: 1fr 1fr; }
@@ -1175,26 +1186,28 @@
         <button id="reload-data">새로고침</button></div>
         <button id="logout" type="button">로그아웃</button></div>
     </header>
-    <div class="games">
-      <div id="manage-game" role="radiogroup" aria-labelledby="game-label">
-        <strong id="game-label">관리할 게임</strong>
-        <label><input type="radio" name="game" value="character" autocomplete="off" checked>캐릭터 찾기</label>
-        <label><input type="radio" name="game" value="runner" autocomplete="off">별빛 달리기</label>
-      </div>
+    <div class="games" role="group" aria-label="두 게임 설정">
       <div id="access" class="game-switches" role="group" aria-labelledby="access-label" aria-describedby="access-note">
-        <strong id="access-label">게임 접속</strong>
+        <span class="setting-name">
+          <button type="button" class="setting-help" aria-label="게임 접속 도움말" aria-controls="access-note" aria-expanded="false"><span id="access-label">게임 접속</span></button>
+          <small id="access-note" role="tooltip" hidden>OFF로 바꾸면 새로 입장할 수 없습니다. 진행 중인 판은 계속할 수 있습니다.</small>
+        </span>
         <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-access" role="switch" disabled>별빛 달리기</button>
-        <small id="access-note">OFF인 게임은 진행 중인 판만 유지됩니다.</small>
       </div>
       <div id="replay" class="game-switches" role="group" aria-labelledby="replay-label" aria-describedby="replay-note">
-        <strong id="replay-label">다시 하기</strong>
+        <span class="setting-name">
+          <button type="button" class="setting-help" aria-label="다시 하기 도움말" aria-controls="replay-note" aria-expanded="false"><span id="replay-label">다시 하기</span></button>
+          <small id="replay-note" role="tooltip" hidden>ON이면 결과 화면에 다시 하기 버튼이 표시됩니다. 새 판에는 현재 입장 설정이 적용됩니다.</small>
+        </span>
         <button id="character-replay" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-replay" role="switch" disabled>별빛 달리기</button>
-        <small id="replay-note">ON이면 결과에 다시 하기 버튼이 표시됩니다.</small>
       </div>
       <div id="automatic" class="game-switches" role="group" aria-labelledby="automatic-label" aria-describedby="automatic-note">
-        <strong id="automatic-label">코드 <span>자동 발급</span></strong>
+        <span class="setting-name">
+          <button type="button" class="setting-help" aria-label="코드 자동 발급 도움말" aria-controls="automatic-note" aria-expanded="false"><span id="automatic-label">코드 <span>자동 발급</span></span></button>
+          <small id="automatic-note" role="tooltip" hidden>ON이면 게임을 시작할 때 코드를 자동 발급합니다. OFF이면 참가자가 4자리 코드를 직접 입력합니다.</small>
+        </span>
         <button id="character-automatic" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-automatic" role="switch" disabled>별빛 달리기</button>
         <span>허용 시간</span>
@@ -1206,8 +1219,12 @@
           <select id="runner-minutes" aria-label="별빛 달리기 허용 시간"></select>
           <span id="runner-time" hidden></span>
         </span>
-        <small id="automatic-note">ON이면 시작할 때 자동 발급하고, OFF이면 4자리 코드를 직접 입력합니다.</small>
       </div>
+    </div>
+    <div id="manage-game" role="radiogroup" aria-labelledby="game-label">
+      <strong id="game-label">관리할 게임</strong>
+      <label><input type="radio" name="game" value="character" autocomplete="off" checked>캐릭터 찾기</label>
+      <label><input type="radio" name="game" value="runner" autocomplete="off">별빛 달리기</label>
     </div>
     <nav class="tabs" aria-label="관리자 메뉴">
       <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
@@ -2830,6 +2847,36 @@
       const state = { game: 'character', page: 1, query: '', filter: 'all' };
       const gameNames = { character: '캐릭터 찾기', runner: '별빛 달리기' };
       const running = () => state.game === 'runner';
+      let activeHelp;
+      function closeHelp() {
+        if (!activeHelp) return;
+        get(activeHelp.getAttribute('aria-controls')).hidden = true;
+        activeHelp.setAttribute('aria-expanded', 'false');
+        activeHelp = null;
+      }
+      for (const button of desk.querySelectorAll('.setting-help')) {
+        const tip = get(button.getAttribute('aria-controls'));
+        button.setAttribute('aria-describedby', tip.id);
+        button.onclick = () => {
+          const wasOpen = activeHelp === button;
+          closeHelp();
+          if (wasOpen) return;
+          activeHelp = button;
+          button.setAttribute('aria-expanded', 'true');
+          tip.hidden = false;
+          const rect = button.getBoundingClientRect();
+          const below = innerHeight - rect.bottom;
+          tip.classList.toggle('above', below < tip.offsetHeight + 8 && rect.top > below);
+        };
+      }
+      for (const event of ['click','focusin']) document.addEventListener(event, e => {
+        if (activeHelp && !activeHelp.parentElement.contains(e.target)) closeHelp();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeHelp();
+      });
+      window.addEventListener('resize', closeHelp);
+
       function renderAccess(data) {
         for (const game of Object.keys(gameNames)) {
           for (const action of ['access','replay']) showAccess(game, data?.[action]?.[game], action);

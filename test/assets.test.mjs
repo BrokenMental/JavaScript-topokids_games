@@ -21,14 +21,19 @@ test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만�
   assert.ok(bytes < 500_000, bytes + ' bytes');
 });
 
-test('관리자 탭 위에 두 게임의 접속, 다시 하기, 자동 발급과 허용 시간을 묶는다', () => {
+test('관리할 게임은 공통 설정 아래에 있고 각 설정 도움말은 버튼으로 연다', () => {
   const page = read('find/index.html').toString();
   assert.doesNotMatch(page, /코드 없(?:이|는) 입장|id="entry-kind"|value="direct"|id="direct-count"/);
-  const header = page.split('<nav class="tabs"')[0];
+  const header = page.slice(page.indexOf('<div class="games"'), page.indexOf('<nav class="tabs"'));
+  const [settings, selection] = header.split('<div id="manage-game"');
+  assert.match(settings, /<\/div>\s*<\/div>\s*$/);
+  assert.match(selection, /role="radiogroup"/);
+  assert.doesNotMatch(selection, /role="switch"/);
   for (const id of ['access','replay','automatic']) {
-    const group = header.split('<div id="' + id + '"')[1].split('</div>')[0];
+    const group = settings.split('<div id="' + id + '"')[1].split('</div>')[0];
     assert.ok(group.includes('aria-describedby="' + id + '-note"'));
-    assert.ok(group.includes('<small id="' + id + '-note"'));
+    assert.ok(group.includes('aria-controls="' + id + '-note" aria-expanded="false"'));
+    assert.ok(group.includes('<small id="' + id + '-note" role="tooltip" hidden>'));
     for (const game of ['character','runner']) {
       assert.ok(group.includes('id="' + game + '-' + id + '"'));
       if (id === 'automatic') assert.ok(group.includes('<select id="' + game + '-minutes"'));
