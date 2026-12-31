@@ -4,7 +4,7 @@
 
 - [링크 썸네일과 QR 공유 버튼을 main에 푸시](todo_logs/todo_log_2026-12-31.md#링크-썸네일과-qr-공유-버튼-푸시)했다. 4299d04의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163962516048)이 성공했다.
 
-- [ ] 실제 휴대폰에서 QR 아래 **URL 공유**를 눌러 공용 주소가 전달되는지, 카카오톡에서 게임 선택·퀴즈·달리기 링크별 제목과 토포키즈 이미지가 보이는지 확인한다.
+- [ ] [카카오톡 썸네일 미표시 제보 후 확인한 공개 응답](todo_logs/todo_log_2026-12-31.md#카카오톡-공유-이미지가-보이지-않을-때의-배포-응답-확인)은 정상이었다. [카카오 공유 디버거](https://developers.kakao.com/tool/debugger/sharing)에서 해당 URL의 메타 정보와 미리보기를 확인하고 필요 시 캐시를 초기화한다. 실제 휴대폰에서 QR 아래 **URL 공유**와 카카오톡의 게임 선택·퀴즈·달리기 링크별 제목 및 이미지를 확인한다.
 
 - [일일 코드와 결과 조회 최적화 6개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#일일-코드와-결과-조회-최적화-푸시)했다. ef981cf의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163956510021)이 성공했다. 0014 적용과 [0015 콘솔 입력 오류](todo_logs/todo_log_2026-12-31.md#d1-콘솔의-0015-입력-오류-점검) 해결 후 구조 조회 6개 항목 일치는 사용자 확인 기준이다.
 
