@@ -1,3 +1,5 @@
 # 두 게임의 HTML 용량을 Windows에서도 배포본과 동일하게 유지한다.
 /find/index.html text eol=lf
 /runner/index.html text eol=lf
+# D1 트리거를 포함한 일일 코드 전환 SQL의 줄바꿈을 고정한다.
+/migrations/0015_daily_codes.sql text eol=lf

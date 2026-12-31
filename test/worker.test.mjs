@@ -57,7 +57,9 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
     UPDATE game_visits SET code='000043', runner_lost_at=visited_at WHERE visit_no=5;
     UPDATE game_visits SET game='runner', runner_from=5, runner_code='000043' WHERE visit_no=6;`);
   const before=db.prepare('SELECT * FROM game_visits ORDER BY visit_no').all();
-  db.exec(migration('0015_daily_codes'));
+  // 콘솔에 붙여넣는 과정에서 줄바꿈이 공백으로 바뀌어도 모든 문장이 실행돼야 한다.
+  db.exec(migration('0015_daily_codes').replace(/\r?\n/g,' '));
+  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_schema WHERE type='trigger' AND tbl_name='game_visits' AND instr(sql,'issue_day')>0").get().n,2);
   const after=db.prepare('SELECT * FROM game_visits ORDER BY visit_no').all();
   assert.deepEqual(after.map(({source_day,issue_day,...row})=>row),before.map(row=>({...row})));
   assert.equal(after[3].issue_day,'2026-12-30');

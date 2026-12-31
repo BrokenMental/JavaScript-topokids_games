@@ -55,6 +55,18 @@ FROM game_visits GROUP BY game;
 4. 위 건수와 마지막 번호가 이전과 같고 `PRAGMA foreign_key_check;`가 빈 결과인지 확인하세요. `PRAGMA table_xinfo(game_visits);`에서 source_day와 issue_day, `PRAGMA index_list(game_visits);`에서 daily_codes, visit_history, visits_by_resumed_from을 확인하세요. 오류나 차이가 있으면 재개하지 말고 백업과 현재 상태를 대조하세요.
 5. 새 Worker까지 배포한 뒤 관리자 화면을 새로고침하고 입장 설정을 복원하세요. 이전 Worker는 발급일별 기록을 구분하지 못합니다. 두 게임의 입장과 날짜 검색, 재시작, 최근 기록을 테스트용 발급 건으로 확인하세요.
 
+### 0015 입력 오류 확인
+
+`incomplete input`이 뜨면 게임과 관리자 쓰기를 계속 멈춘 채 아래 한 문장으로 구조를 확인하세요. [SQLite 줄 주석](https://sqlite.org/lang_comment.html) 뒤 개행이 사라지거나 [트리거 문장](https://sqlite.org/c3ref/complete.html)이 잘릴 수 있습니다. 내부 세미콜론에서 나눠 실행하지 마세요.
+
+```sql
+SELECT type,name,tbl_name,instr(sql,'issue_day')>0 AS has_day FROM sqlite_schema WHERE tbl_name IN ('game_visits','game_visits_daily') AND (type IN ('table','trigger') OR name IN ('daily_codes','visit_history','visits_by_resumed_from')) ORDER BY type,name;
+```
+
+- 0014 상태라면 game_visits, visit_history, visits_by_resumed_from, keep_issued_code, trim_finished_visits 다섯 행이 모두 0입니다. 백업과 기존 건수를 확인한 뒤 [전환 절차](#게임별-일일-코드로-전환)에 따라 줄 주석을 제거한 0015 전체를 한 번 실행하세요.
+- 0015 완료 시 위 다섯 행과 daily_codes가 나오며 visits_by_resumed_from만 0이고 나머지는 1입니다. 다시 실행하지 말고 건수와 외래 키를 확인하세요.
+- game_visits_daily가 보이거나 예상과 다른 구성이라면 다시 실행하거나 테이블을 지우지 마세요. 기존 백업 및 현재 테이블과 인덱스, 트리거 상태를 대조하세요.
+
 ### 기존 참가 기록 이전
 
 빈 DB에서는 이 절차를 건너뛰세요. 이전 버전의 `game_visits`에서 `code` 행의 `notnull` 값이 1이면 승인 재시작의 표시용 코드를 원래 발급 기록과 분리해 저장할 수 없습니다. 파일을 다시 실행해도 기존 열의 제약은 바뀌지 않습니다. [D1의 테이블 정보 조회](https://developers.cloudflare.com/d1/sql-api/sql-statements/)로 아래 복사문에 나온 13개 열이 모두 있는지 확인하세요. 열 구성이 다르거나 이미 `game_visits_before_direct`가 있으면 이 절차를 중단하고 기존 자료를 보존하세요.

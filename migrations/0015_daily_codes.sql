@@ -1,5 +1,3 @@
--- 0014까지 적용하고 쓰기를 멈춘 뒤 백업하고 한 번만 실행한다.
--- 0001의 code UNIQUE는 열 제약이어서 테이블을 복사해 교체한다.
 CREATE TABLE game_visits_daily (
   visit_no INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT CHECK (length(code) = 6 AND code NOT GLOB '*[^0-9]*'),
@@ -40,7 +38,6 @@ CREATE TABLE game_visits_daily (
   runner_record TEXT CHECK (runner_record IS NULL OR
     (game='runner' AND runner_lost_at IS NOT NULL AND json_valid(runner_record))),
   play_code TEXT GENERATED ALWAYS AS (coalesce(code,inherited_code,runner_code)) VIRTUAL,
-  -- 재시작은 실제 입장일과 별개로 최초 코드의 발급일을 이어받는다.
   source_day TEXT,
   issue_day TEXT GENERATED ALWAYS AS (coalesce(source_day,date(issued_at,'+9 hours'))) VIRTUAL NOT NULL,
   CHECK ((source_day IS NOT NULL) = (inherited_code IS NOT NULL OR runner_code IS NOT NULL)),
@@ -62,7 +59,6 @@ CREATE TABLE game_visits_daily (
 );
 CREATE UNIQUE INDEX daily_codes ON game_visits_daily(code,game,issue_day) WHERE code IS NOT NULL;
 
--- 기존 DB는 code 자체가 유일하므로 연속 재시작도 최초 발급 행에 바로 연결된다.
 INSERT INTO game_visits_daily (
   visit_no,code,issue_key,issued_at,retry_of,visit_key,network,visited_at,result,round_no,
   elapsed_ms,finished_at,prize_at,question_types,started_at,clear_standing,last_seen,live_round,
@@ -96,20 +92,17 @@ CREATE INDEX visit_history ON game_visits(game,play_code,issue_day,visit_no);
 
 CREATE TRIGGER keep_issued_code AFTER DELETE ON game_visits
 WHEN OLD.code IS NOT NULL AND OLD.visited_at IS NOT NULL
-BEGIN
-  UPDATE game_visits SET code=OLD.code, issue_key=OLD.issue_key, issued_at=OLD.issued_at,
+BEGIN UPDATE game_visits
+  SET code=OLD.code, issue_key=OLD.issue_key, issued_at=OLD.issued_at,
     resumed_from=NULL, inherited_code=NULL, runner_from=NULL, runner_code=NULL, source_day=NULL
   WHERE game=OLD.game AND play_code=OLD.code AND issue_day=OLD.issue_day
-    AND (parent_no=OLD.visit_no OR runner_from=OLD.visit_no);
-END;
+    AND (parent_no=OLD.visit_no OR runner_from=OLD.visit_no); END;
 
 CREATE TRIGGER trim_finished_visits AFTER UPDATE OF finished_at,runner_lost_at ON game_visits
 WHEN NEW.play_code IS NOT NULL AND (NEW.finished_at IS NOT NULL OR NEW.runner_lost_at IS NOT NULL)
-BEGIN
-  DELETE FROM game_visits WHERE visit_no IN (
+BEGIN DELETE FROM game_visits WHERE visit_no IN (
     SELECT visit_no FROM game_visits
     WHERE game=NEW.game AND play_code=NEW.play_code AND issue_day=NEW.issue_day
       AND (finished_at IS NOT NULL OR runner_lost_at IS NOT NULL)
     ORDER BY visit_no DESC LIMIT -1 OFFSET 3
-  );
-END;
+  ); END;
