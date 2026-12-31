@@ -12,7 +12,7 @@ export async function resultPolls(reason) {
     setTimeout: (fn, delay) => { timers.set(fn, now + delay); return fn; },
     clearTimeout: fn => timers.delete(fn),
     document: { hidden: false },
-    access: 'open', closed: false, mode: 'result', again: {},
+    access: 'open', closed: false, mode: 'result', action: {},
     fetch: async path => {
       calls.push({ path, at: now });
       return { ok: true, json: async () => ({ enabled: false }) };
@@ -27,7 +27,7 @@ export async function resultPolls(reason) {
   };
   const section = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
   const source = runner
-    ? section('let replayTimer', 'again.onclick') + '\nreplay(Promise.resolve(false))'
+    ? section('let replayTimer', 'function screen(') + '\nreplay(Promise.resolve(false))'
     : section('function completeSync', 'async function recordResult') +
       section('let sessionTimer', 'function resumeSession') + '\ncompleteSync(displayedResult, false)';
   await runInNewContext(source, env);

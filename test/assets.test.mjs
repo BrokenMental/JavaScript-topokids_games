@@ -123,8 +123,14 @@ test('두 게임의 결과는 같은 로고와 다시 하기, 홈 아이콘, 토
     const page = read(path).toString();
     assert.ok(page.includes('/images/logo.webp?v=1'));
     const links = page.split(/<div id="(?:result|run)-links"/)[1].split('</div>')[0];
-    const [again,home,instagram]=links.match(/<(?:button|a) [^>]*>.*?<\/(?:button|a)>/g);
-    assert.match(again, /<button [^>]*hidden>다시 하기<\/button>/);
+    const items=links.match(/<(?:button|a) [^>]*>.*?<\/(?:button|a)>/g);
+    if (path==='runner/index.html') {
+      assert.match(page, /<button id="run-action"[^>]*><span>달리기 시작<\/span><\/button>\s*<div id="run-links"/);
+    } else {
+      assert.match(items.shift(), /<button [^>]*hidden>다시 하기<\/button>/);
+    }
+    assert.equal(items.length,2);
+    const [home,instagram]=items;
     assert.match(home, /aria-label="홈" href="\/"><svg .*<use href="#house"\/><\/svg><\/a>/);
     assert.match(instagram, /aria-label="토포키즈 인스타그램"[^>]*><svg .*<\/svg>토포키즈<\/a>/);
   }

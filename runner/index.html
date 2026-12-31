@@ -139,20 +139,22 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 #run-best { display:flex; align-items:center; gap:6px; min-height:40px; pointer-events:auto; background:#171637dc; border:1px solid #fff7; color:white; padding:0 14px; border-radius:12px; font-size:14px; }
 .result #run-copy { inset:8% 0 max(19%,120px); gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 #logo { pointer-events:auto; touch-action:manipulation; height:min(40dvh,84vw,330px); min-height:0; filter:drop-shadow(0 3px 4px #15163a77); }
-#run-links { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; width:min(94%,410px); }
+#run-links { display:flex; gap:7px; }
+.result #run-controls { flex-direction:column; gap:6px; padding-top:4px; }
+.result #run-action { min-height:52px; }
 #result-lobby { width:54px; }
 #gain { color:#ffe184; }
 #gain:empty { display:none; }
 #run-links > * { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; min-height:44px; border:0; border-radius:13px; background:#e7f6ef; color:#174d44; font-size:14px; text-decoration:none; }
-#run-links button { width:100%; font-size:17px; background:#146556; color:white; }
 #run-links a:last-child {
   gap:6px; padding:0 12px; border-radius:12px; font-weight:750; letter-spacing:normal; white-space:nowrap;
   background:linear-gradient(105deg,#7036ae,#bc2062); color:white;
 }
 @media(max-height:530px) {
-  .result #run-copy { inset:44px 0 104px; gap:2px; }
+  .result #run-copy { inset:44px 0 108px; gap:2px; }
   .result #run-code { top:8px; }
   .result #run-controls { padding:4px; }
+  .result #run-action { min-height:48px; }
   #run-best { min-height:32px; font-size:13px; }
 }
 @media(max-height:530px) and (orientation:landscape) {
@@ -253,6 +255,7 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 #fever.last { color: white; background: #912546; }
 #fever.last b { background: #ffe782; }
 #run-action { width: min(78%, 300px); min-height: clamp(52px, 9dvh, 72px); font-size: clamp(18px, 3dvh, 23px); }
+#runner:not(.playing,.paused) #run-action, #ready { width:min(100%,184px); }
 #run-tip {
   position: absolute; inset: 16% 0 auto; pointer-events: none; font-size: clamp(15px, 3.2dvh, 24px);
   width: fit-content; margin-inline: auto;
@@ -314,7 +317,7 @@ dialog button { margin: auto; }
 #runner.paused #run-action { width:48%; max-width:230px; }
 @media (max-height: 530px) {
   .paused #run-title { transform:none; }
-  #run-controls { flex-direction: row; gap: 6px; }
+  #run-controls { gap: 6px; }
   #run-action { width: min(42%, 224px); min-height: 48px; font-size: 1rem; }
   #run-goal { font-size: .9rem; gap: 5px; }
   #run-copy { inset: 15% 0 44%; gap: 3px; }
@@ -322,6 +325,9 @@ dialog button { margin: auto; }
   #run-tip { top: 19%; }
   #run-tag { font-size: 14px; }
   #fever { width: 180px; font-size: 12px; gap: 4px; }
+}
+@media (max-height: 530px) and (min-width: 420px) {
+  #run-controls { flex-direction:row; }
 }
 @media (max-height: 530px) and (max-width: 519px) {
   #runner.playing #run-controls { flex-direction: column; gap: 4px; }
@@ -382,7 +388,6 @@ dialog button { margin: auto; }
       <div id="fever" hidden><span id="fever-note"></span><i><b id="fever-fill"></b></i><span id="fever-time"></span></div>
       <button id="run-action" class="action key"><span>달리기 시작</span></button>
       <div id="run-links" hidden>
-        <button id="again" hidden>다시 하기</button>
         <a id="result-lobby" aria-label="홈" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#house"/></svg></a>
         <a href="https://www.instagram.com/topokki_08/" rel="noreferrer" aria-label="토포키즈 인스타그램"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/></svg>토포키즈</a>
       </div>
@@ -459,7 +464,12 @@ function relayFrame(distance, config, glow) {
 }
 
 function createRace(config, field, route = 0, random = Math.random, cue = () => {}) {
-  const pick = last => (last+1+Math.floor(random()*(config.characters.length-1)))%config.characters.length;
+  // 첫 1km는 쵸리 다음에 아직 달리지 않은 친구를 한 명씩 뽑는다.
+  const remaining = config.characters.map((_, i) => i).slice(1);
+  function pick(last) {
+    if (remaining.length) return remaining.splice(Math.floor(random()*remaining.length),1)[0];
+    return (last+1+Math.floor(random()*(config.characters.length-1)))%config.characters.length;
+  }
   const speedAt = d => Math.min(config.maxSpeed, config.speed +
     Math.min(d,config.legMeters)*config.acceleration + Math.max(0,d-config.legMeters)*config.lateAcceleration);
   const hazards = [], stars = [];
@@ -2114,7 +2124,7 @@ function openRunner() {
   get('star-rule').textContent = config.stars + '개';
   const gear=get('gear'), settings=get('settings');
   gear.onclick=()=>{ pauseRace(); settings.showModal(); };
-  const rules=get('rules'), again=get('again'), ready=get('ready');
+  const rules=get('rules'), ready=get('ready');
   function guide(){
     if(closed) return location.reload();
     if(enter.disabled||rules.open||gate.open) return;
@@ -2147,10 +2157,9 @@ function openRunner() {
       } catch {}
     }
     if(!current()) return;
-    again.hidden=on!==true;
+    action.hidden=on!==true;
     if(left) replayTimer=setTimeout(()=>replay(null,left-1),left>4?30000:60000);
   }
-  again.onclick=()=>{if(mode==='result'&&!again.hidden) requestRace()};
 
   function screen(next, saved) {
     mode = next;
@@ -2170,7 +2179,6 @@ function openRunner() {
     score.hidden=paused||counting;
     action.hidden=done;
     get('run-links').hidden=!done;
-    again.hidden=true;
     replay(saved);
     const home=globalThis.location?.pathname?.startsWith('/runner/');
     get('result-lobby').hidden=get('lobby').hidden=paused || !home;
@@ -2392,7 +2400,7 @@ function openRunner() {
     try { sessionStorage.removeItem(pendingKey); } catch {}
   }
   function requestRace() {
-    if(mode==='result'&&again.hidden) return;
+    if(mode==='result'&&action.hidden) return;
     if (!access) return startRace();
     if (closed) return location.reload();
     if (gate.open || enter.disabled) return;
@@ -2537,7 +2545,7 @@ function openRunner() {
   });
   action.onclick = event => {
     if(mode==='menu') guide();
-    else if(mode==='result') again.onclick();
+    else if(mode==='result') requestRace();
     else if (mode !== 'playing') startRace();
     else if (!event.detail) race.jump();
   };
@@ -2548,10 +2556,7 @@ function openRunner() {
     if (event.target.closest('button') && event.target !== action) return;
     event.preventDefault();
     if (event.repeat) return;
-    if (mode === 'playing') race.jump();
-    else if(mode==='menu') guide();
-    else if(mode==='result') again.onclick();
-    else startRace();
+    action.click();
   });
 
   setQuality();

@@ -1194,6 +1194,25 @@ test('1,000m 이후에도 교대선에서 다음 주자가 기다렸다가 나�
   }
 });
 
+test('첫 1,000m는 쵸리부터 다섯 주자가 200m씩 한 번만 달리고 나머지 네 명의 순서가 모두 가능하다', () => {
+  const orders=new Set();
+  for (let a=0;a<4;a++) for (let b=0;b<3;b++) for (let c=0;c<2;c++) {
+    const draws=[(a+.5)/4,(b+.5)/3,(c+.5)/2];
+    const race=start(config,portrait,0,()=>draws.shift() ?? 0);
+    assert.equal(race.leg,0);
+    const order=[race.leg];
+    for (const mark of [200,400,600,800]) {
+      race.distance=mark-.01;
+      race.fever=1;
+      race.step(dt);
+      order.push(race.leg);
+    }
+    assert.deepEqual([...order].sort(),[0,1,2,3,4]);
+    orders.add(order.join());
+  }
+  assert.equal(orders.size,24);
+});
+
 test('200m마다 대기 중인 친구에게 교대하고 같은 주자가 연속 등장하지 않는다', () => {
   const possible = new Set();
   for (const value of [0,.26,.51,.76]) {
@@ -1410,7 +1429,9 @@ test('달리기 결과 저장 응답으로 다시 하기를 표시하고 5분간
     await settle();
     page.flush();
     await settle();
-    assert.equal(page.get('again').hidden,!replay);
+    const action=page.get('run-action');
+    assert.equal(action.hidden,!replay);
+    assert.equal(action.firstElementChild.textContent,'다시 하기');
     assert.deepEqual(paths,['/api/start','/api/result']);
   }
 });
@@ -1457,7 +1478,7 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
     run:{distance:52,ms:0,stars:0,fevers:0,combo:0}});
   page.flush();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(get('again').hidden,false);
+  assert.equal(get('run-action').hidden,false);
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
   get('code').value='0043';
@@ -1491,7 +1512,7 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
   page.flush();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get('run-title').textContent,'125 m');
-  assert.ok(get('again').hidden && get('run-action').hidden && !get('run-links').hidden);
+  assert.ok(get('run-action').hidden && !get('run-links').hidden);
   page.action();
   assert.equal(get('run-title').textContent,'125 m');
   assert.equal(losses.length,1);
