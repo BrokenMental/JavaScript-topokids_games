@@ -473,7 +473,20 @@
     }
 
     #round-title { font-size: 1rem; }
-    #play-number { color:var(--purple); font-size:.82rem; font-weight:750; white-space:nowrap; }
+    main:has(#participant-code:not(:empty)) {
+      position:relative; padding-top:calc(max(8px, env(safe-area-inset-top)) + 36px);
+    }
+    #participant-code {
+      position:absolute; top:max(8px, env(safe-area-inset-top)); right:max(5%, env(safe-area-inset-right));
+      background:#174f47; color:white; padding:5px 12px; border-radius:10px;
+      font:750 15px/18px system-ui; font-variant-numeric:tabular-nums; letter-spacing:.04em;
+      pointer-events:none;
+    }
+    #participant-code:empty { display:none; }
+    @media (max-height:460px) {
+      main:has(#participant-code:not(:empty)) { padding-top:calc(max(4px, env(safe-area-inset-top)) + 28px); }
+      #participant-code { top:max(4px, env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); padding:3px 10px; font-size:14px; }
+    }
     @media (max-width:374px) {
       .round-header { gap:4px; }
       #round-title { font-size:.88rem; }
@@ -1241,6 +1254,7 @@
   </div>
   <canvas id="fireworks" hidden aria-hidden="true"></canvas>
   <main>
+    <span id="participant-code"></span>
     <section id="intro" aria-labelledby="intro-title">
       <div>
         <img id="intro-logo" src="/images/topokids-v1.webp?v=2" width="900" height="636" alt="토포키즈">
@@ -1323,7 +1337,6 @@
     <section id="game" aria-labelledby="round-title" hidden>
       <div class="round-header">
         <h2 id="round-title" tabindex="-1" aria-live="polite"></h2>
-        <span id="play-number" hidden></span>
         <span id="seconds" aria-hidden="true"></span>
       </div>
       <progress id="timer" aria-label="라운드 남은 시간"></progress>
@@ -1555,9 +1568,10 @@
     });
 
     let visitKey;
-    // 결과의 visitNo는 서버 저장이 확인된 뒤에만 설정한다.
-    let dailyNo;
-    const entryLabel = no => Number.isSafeInteger(no) && no > 0 ? '입장 ' + no + '번' : '';
+    let visitCode;
+    function showCode(code) {
+      get('participant-code').textContent = GAME_CONFIG.recordVisits && typeof code === 'string' && /^\d{4}$/.test(code) ? '코드 ' + code : '';
+    }
     let displayedResult;
     let submitting = false;
     const codeDialog = get('code-dialog');
@@ -1612,7 +1626,7 @@
           sessionStorage.removeItem(DIRECT_KEY);
           sessionStorage.removeItem(VISIT_KEY);
           visitKey = key;
-          dailyNo = answer.dailyNo;
+          visitCode = answer.code;
           play();
         } else {
           showMessage(answer.error === 423 ? '지금은 신규 입장을 받지 않아요.'
@@ -1665,7 +1679,7 @@
         sessionStorage.removeItem(VISIT_KEY);
         codeDialog.close();
         visitKey = key;
-        dailyNo = answer.dailyNo;
+        visitCode = code;
         play();
       } catch {
         error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
@@ -1735,8 +1749,7 @@
       summary.textContent = value.rejected ? '운영자에게 문의해 주세요.'
         : value.visitNo ? '상품을 받아가세요!' : '기록을 확인하고 있어요.';
       get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey;
-      get('visit-label').textContent = entryLabel(value.dailyNo) || '결과 저장';
-      get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '저장 완료' : '저장 중';
+      get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '완료' : '저장 중';
       showStanding(value);
     }
 
@@ -1796,6 +1809,11 @@
     window.addEventListener('online', recordResult);
 
     const restart = get('restart');
+    function showRestart(allowed) {
+      restart.hidden = !allowed;
+      get('save-state').hidden = allowed;
+      get('visit-label').textContent = allowed ? '재시작 허용' : '결과 저장';
+    }
     let sessionTimer;
     let sessionWatch;
     function watchSession(immediate = false) {
@@ -1813,8 +1831,7 @@
         const { allowed } = await postData('/api/session', { key, nextKey: value?.nextKey });
         if (sessionWatch !== watch || document.hidden) return;
         if (failed && typeof allowed === 'boolean' && !restart.disabled) {
-          restart.hidden = !allowed;
-          get('save-state').hidden = allowed;
+          showRestart(allowed);
         }
         schedule();
       }
@@ -1847,17 +1864,14 @@
         const answer = await postData('/api/start', { key: value.nextKey, restartFrom: value.visitKey });
         if (displayedResult !== value || readResult()?.visitKey !== value.visitKey) return location.reload();
         if (!answer.visitNo) {
-          if (answer.error === 409) {
-            restart.hidden = true;
-            get('save-state').hidden = false;
-          }
+          if (answer.error === 409) showRestart(false);
           showMessage(answer.error === 409 ? '재시작 허용이 끝났어요. 운영자에게 문의해 주세요.'
             : [403, 423, 429, 507].includes(answer.error) ? '지금은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
             : '연결을 확인한 뒤 다시 시도해 주세요.');
           return;
         }
         visitKey = value.nextKey;
-        dailyNo = answer.dailyNo;
+        visitCode = answer.code;
         localStorage.removeItem(STORAGE_KEY);
         play();
       } catch {
@@ -2172,7 +2186,7 @@
     let layout;
     function checkpoint(phase, until, friendIndex) {
       // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
-      const snapshot = { visitKey, dailyNo, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
+      const snapshot = { visitKey, visitCode, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
         targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
@@ -2210,10 +2224,7 @@
       question.label = TYPE_LABELS[question.type];
       const sequence = question.type === 'sequence';
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
-      const number = entryLabel(dailyNo);
-      get('preview-round').textContent = '라운드 ' + progress + (number ? ' · ' + number : '');
-      get('play-number').textContent = number;
-      get('play-number').hidden = !number;
+      get('preview-round').textContent = '라운드 ' + progress;
       get('round-title').textContent = progress + ' · ' + question.label;
       get('preview-art').replaceChildren();
       game.hidden = true;
@@ -2397,7 +2408,7 @@
         types: types.slice(0, roundIndex + 1) };
       if (visitKey) {
         outcome.visitKey = visitKey;
-        outcome.dailyNo = dailyNo;
+        outcome.visitCode = visitCode;
         outcome.readyAt = readyAt;
       }
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
@@ -2545,8 +2556,8 @@
       get('elapsed').textContent = resultSeconds(value.elapsedMs);
       stopSync();
       displayedResult = value;
-      restart.hidden = true;
-      get('save-state').hidden = false;
+      showCode(value.visitCode);
+      showRestart(false);
       showResultStatus(value);
       watchSession(!fresh);
       if (value.visitKey && !value.visitNo && !value.rejected && GAME_CONFIG.recordVisits) {
@@ -2619,7 +2630,6 @@
       get('meet-prev').disabled = index === 0;
       get('meet-step').textContent = ready ? '토포키즈 친구들'
         : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
-      if (entryLabel(dailyNo)) get('meet-step').textContent += ' · ' + entryLabel(dailyNo);
       if (ready) {
         showParade();
         get('ready-title').focus();
@@ -2653,8 +2663,9 @@
       displayedResult = null;
       if (saved) {
         visitKey = saved.visitKey;
-        dailyNo = saved.dailyNo;
+        visitCode = saved.visitCode;
       }
+      showCode(visitCode);
       watchSession(!!saved);
       result.hidden = true;
       delete document.body.dataset.outcome;
@@ -2727,6 +2738,7 @@
     timer.max = ROUND_MS;
 
     function adminPage() {
+      const entryLabel = no => Number.isSafeInteger(no) && no > 0 ? '입장 ' + no + '번' : '';
       document.title = '토포키즈 부스 관리';
       document.documentElement.classList.add('managing');
       document.querySelector('main').hidden = true;

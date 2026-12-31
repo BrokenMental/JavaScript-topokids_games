@@ -160,18 +160,23 @@
     }
     #run-pause::before { content: ''; border-inline: 5px solid; height: 17px; width: 16px; }
     #run-hud #shield-state {
-      position: absolute; right: 0; top: calc(100% + 8px); min-height: 26px;
+      position: absolute; left: 0; top: calc(100% + 8px); min-height: 26px;
       padding: 2px 9px; font-size: 13px; color: #e5ffff;
       border-color: #9dffff; background: linear-gradient(#2268bf,#213372);
     }
     #run-hud #shield-state:empty { display: none; }
-    #run-number {
-      position:absolute; left:4%; top:calc(max(10px, env(safe-area-inset-top), 3%) + clamp(46px,6.6dvh,56px) + 8px);
-      background:#171637dc; color:white; font-size:13px; padding:4px 9px; border-radius:7px; pointer-events:none; z-index:1;
+    #run-code {
+      position:absolute; right:max(4%,env(safe-area-inset-right)); top:max(8px,env(safe-area-inset-top));
+      background:#171637ed; color:white; font-size:15px; padding:4px 11px; border-radius:9px;
+      font-variant-numeric:tabular-nums; letter-spacing:.04em; pointer-events:none; z-index:1;
     }
-    #run-number:empty { display:none; }
+    #run-code:empty { display:none; }
     @media (min-height:531px) {
-      #runner:not(.playing) #run-number { left:50%; transform:translateX(-50%); top:56%; font-size:16px; }
+      #runner:has(#run-code:not(:empty)) :is(.run-bar,#run-hud) { top:calc(max(8px,env(safe-area-inset-top)) + 34px); }
+      #runner.playing:not(.ending):has(#run-code:not(:empty)) #run-tip { top:max(17%,calc(132px + env(safe-area-inset-top))); }
+    }
+    @media (max-height:530px) {
+      #run-code { top:calc(max(10px,env(safe-area-inset-top),3%) + 54px); font-size:13px; }
     }
     #run-copy {
       position: absolute; inset: 12% 0 46%; display: grid; align-content: center;
@@ -296,6 +301,8 @@
     #runner.paused #run-controls { flex-direction:row; gap:10px; }
     #runner.paused #run-action { width:48%; max-width:230px; }
     @media (max-height: 530px) {
+      #runner.paused #run-title { transform:none; }
+      #runner.result:has(#run-code:not(:empty)) #run-tag { font-size:clamp(12px,2.7vw,16px); }
       #run-controls { flex-direction: row; gap: 6px; }
       #run-action { width: min(42%, 224px); min-height: 48px; font-size: 1rem; }
       #run-goal { font-size: .9rem; gap: 5px; }
@@ -315,7 +322,7 @@
       #runner.playing #run-action { width: min(94%,224px); }
     }
     @media (max-height: 400px) {
-      #runner.paused #run-title { transform:none; }
+      #runner.result:has(#run-code:not(:empty)) #run-tag { max-width:calc(92% - 184px); }
       #run-copy { inset: 17% 0 41%; }
       #run-tag { font-size: 12px; }
       #run-title { font-size: 8.5dvh; }
@@ -344,7 +351,7 @@
       <button id="run-pause" aria-label="일시 정지"></button>
       <span id="shield-state" role="status"></span>
     </div>
-    <span id="run-number"></span>
+    <span id="run-code"></span>
     <div id="run-copy" aria-live="polite">
       <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
@@ -2143,7 +2150,7 @@ function openRunner() {
 
   function screen(next) {
     mode = next;
-    get('run-number').textContent=access && Number.isSafeInteger(dailyNo) && dailyNo>0 ? '입장 '+dailyNo+'번' : '';
+    get('run-code').textContent=access && typeof visitCode==='string' && /^\d{4}$/.test(visitCode) ? '코드 '+visitCode : '';
     const playing = next === 'playing';
     root.classList.remove('ending', 'in-gap');
     root.classList.toggle('playing', playing);
@@ -2166,7 +2173,7 @@ function openRunner() {
   }
 
   function menu(result, animate = false) {
-    dailyNo=result?.dailyNo;
+    visitCode=result?.visitCode;
     cancelAnimationFrame(animation);
     const party = result?.record;
     const playParty = party && animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2229,7 +2236,7 @@ function openRunner() {
     const record=previous>0 && distance>previous && distance>=best;
     const gain=record ? distance-previous : 0;
     best=Math.max(best,distance);
-    const result={reason,time,total,fevers,maxCombo,distance,best,record,gain,dailyNo};
+    const result={reason,time,total,fevers,maxCombo,distance,best,record,gain,visitCode};
     cue('hit');
     best=Math.max(best,records.save(result).best);
     if (visitKey) {
@@ -2342,7 +2349,7 @@ function openRunner() {
   const gate=get('entry'), input=get('code'), feedback=get('feedback');
   const pendingKey=key+'-entry';
   const enter=get('enter'), cancel=get('cancel');
-  let attempt,visitKey,dailyNo;
+  let attempt,visitKey,visitCode;
   function clearAttempt(){
     attempt=null;
     try { sessionStorage.removeItem(pendingKey); } catch {}
@@ -2400,7 +2407,7 @@ function openRunner() {
       const data=await res.json();
       if (res.ok && Number.isSafeInteger(data.visitNo) && data.visitNo>0) {
         visitKey=attempt.key;
-        dailyNo=data.dailyNo;
+        visitCode=code ?? data.code;
         clearAttempt();
         root.inert=false;
         gate.close();

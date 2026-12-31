@@ -1301,7 +1301,7 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
     if (path==='/api/result') return Response.json({visitNo:1});
     requests.push(data);
     if(requests.length===1) throw Error('offline');
-    return Response.json({visitNo:requests.length+100,dailyNo:requests.length,code:'0042'});
+    return Response.json({visitNo:requests.length+100,dailyNo:requests.length,code:requests.length===2?'0042':'0000'});
   };
   assert.equal(requests.length,0);
   page.action();
@@ -1314,20 +1314,20 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   await get('form').onsubmit({preventDefault(){}});
   assert.deepEqual(requests[0],requests[1]);
   assert.ok(!get('entry').open);
-  assert.equal(get('run-number').textContent,'입장 2번');
+  assert.equal(get('run-code').textContent,'코드 0042');
   get('run-pause').onclick();
-  assert.equal(get('run-number').textContent,'입장 2번');
+  assert.equal(get('run-code').textContent,'코드 0042');
   page.action();
   env.frame(3200);
   assert.equal(requests.length,2);
   page.finish(10);
   page.flush();
-  assert.equal(get('run-number').textContent,'입장 2번');
-  assert.equal(runnerPage(storage,'open').get('run-number').textContent,'입장 2번');
+  assert.equal(get('run-code').textContent,'코드 0042');
+  assert.equal(runnerPage(storage,'open').get('run-code').textContent,'코드 0042');
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(requests.length,3);
-  assert.equal(get('run-number').textContent,'입장 3번');
+  assert.equal(get('run-code').textContent,'코드 0000');
   assert.notEqual(requests[0].key,requests[2].key);
 });
 
@@ -1350,6 +1350,7 @@ test('자동 발급을 끄면 이전 QR 주소의 코드도 자동 입력하지 
     get('code').value='0012';
     await get('form').onsubmit({preventDefault(){}});
     assert.equal(requests.at(-1).code,'0012');
+    assert.equal(get('run-code').textContent,'코드 0012');
     assert.ok(env.current);
   }
 });
