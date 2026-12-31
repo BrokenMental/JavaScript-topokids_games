@@ -8,7 +8,7 @@ const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
 const { createRace: start, feverLook, runningTip, relayFrame } =
   runInNewContext(engine + '; ({createRace, feverLook, runningTip, relayFrame})');
 const config = runInNewContext('(' + html.match(/runner: (\{[^}]+\})/)[1] + ')');
-const { runnerRecords, titleFor } = runInNewContext(engine + '; ({runnerRecords,titleFor})');
+const runnerRecords = runInNewContext(engine + '; runnerRecords');
 
 class TestStorage {
   getItem(key) { return this[key] ?? null; }
@@ -199,6 +199,7 @@ test('화면 설정은 게임 방법과 따로 열리고 달리던 판은 직접
   assert.equal(restored.get('quality').value,'low');
   assert.equal(restored.get('shake').checked,false);
   page.action();
+  page.env.frame(3000);
   const race=page.env.current;
   race.distance=42;
   gear.onclick();
@@ -218,6 +219,7 @@ test('일시 정지 때 최고 거리를 갱신하고 경신 폭은 이번 판�
   const page=runnerPage(storage);
   runnerRecords(storage,key).save(resultAt(126));
   page.action();
+  page.env.frame(3000);
   page.env.current.distance=315;
   page.get('run-pause').onclick();
   assert.equal(page.get('run-best').textContent,'최고 거리 315 m');
@@ -237,6 +239,7 @@ test('충돌 연출 중 다른 탭에서 지우면 예약된 결과 화면도 �
   const storage=new TestStorage(), key='topokids-runner-v1';
   const page=runnerPage(storage);
   page.action();
+  page.env.frame(3000);
   page.finish(126);
   runnerRecords(storage,key).clear();
   page.events.storage({key,newValue:null});
@@ -370,10 +373,52 @@ test('261m에서 방패를 얻은 뒤 309m 구조 직후 눌러도 다시 추락
   }
 });
 
-test('500m, 1km, 2km와 5km에서 칭호가 바뀌고 이후 가장 높은 칭호가 유지된다', () => {
-  assert.equal(titleFor(499),'');
-  for (const d of [500,1000,2000,5000]) assert.notEqual(titleFor(d-1),titleFor(d));
-  assert.equal(titleFor(100000),titleFor(5000));
+test('첫 출발과 처음부터는 3초간 조작과 기록이 멈추고 중단 후에는 다시 센다',()=>{
+  const {get,env,action,events}=runnerPage(new TestStorage());
+  let clock=0;
+  env.performance.now=()=>clock;
+  const frame=now=>{clock=now;env.frame(now);};
+  action();
+  const race=env.current;
+  for(const [now,left] of [[0,3],[999,3],[1000,2],[1999,2],[2000,1],[2999,1]]) {
+    frame(now);
+    action();
+    assert.equal(get('run-title').textContent,String(left));
+    assert.equal(get('run-hud').hidden,true);
+    assert.equal(env.current,race);
+    assert.deepEqual([race.distance,race.time,race.used],[0,0,0]);
+  }
+  frame(3000);
+  assert.equal(get('run-hud').hidden,false);
+  frame(3016);
+  assert.ok(race.time>0 && race.time<=.016);
+  get('run-pause').onclick();
+  get('restart').onclick();
+  const second=env.current;
+  assert.notEqual(second,race);
+  frame(5116);
+  assert.equal(get('run-title').textContent,'1');
+  events.pagehide();
+  assert.equal(get('run-title').textContent,'잠깐 쉬기');
+  action();
+  assert.equal(get('run-title').textContent,'3');
+  frame(8116);
+  assert.equal(env.current,second);
+  assert.equal(second.time,0);
+});
+
+test('결과 상단에 한 판의 네 수치를 복원하고 이전 기록의 빈 값은 0과 구분한다',()=>{
+  for(const [extra,expected] of [[{},['—','—']],[{fevers:0,maxCombo:0},['0회','0']],[{fevers:2,maxCombo:7},['2회','7']]]) {
+    const storage=new TestStorage();
+    runnerRecords(storage,'topokids-runner-v1').save({...resultAt(1000),reason:'tower',...extra});
+    const {get}=runnerPage(storage);
+    assert.equal(get('summary').hidden,false);
+    assert.deepEqual(['elapsed','stars','fevers','combo'].map(id=>get(id).textContent),['8.0초','3개',...expected]);
+    assert.equal(get('run-title').textContent,'1,000 m');
+    assert.equal(get('run-detail').textContent,'');
+    assert.equal(get('run-tag').textContent,'');
+    assert.equal(get('run-goal').hidden,true);
+  }
 });
 
 const dt = 1 / 120;
@@ -1314,6 +1359,8 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   await enter();
   assert.equal(requests[0].game,'runner');
   assert.deepEqual(requests[0],requests[1]);
+  assert.equal(get('run-title').textContent,'3');
+  env.frame(3000);
   const race=env.current;
   get('run-pause').onclick();
   env.confirm=()=>true;
@@ -1358,6 +1405,7 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
   };
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
+  env.frame(3000);
   page.finish(125);
   page.flush();
   await new Promise(resolve=>setImmediate(resolve));
@@ -1397,6 +1445,8 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   assert.deepEqual(requests[0],requests[1]);
   assert.ok(!get('entry').open);
   assert.equal(get('run-code').textContent,'0042');
+  assert.equal(get('run-title').textContent,'3');
+  env.frame(3000);
   get('run-pause').onclick();
   assert.equal(get('run-code').textContent,'0042');
   page.action();
