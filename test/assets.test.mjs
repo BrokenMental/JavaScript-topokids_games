@@ -4,7 +4,20 @@ import test from 'node:test';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
 
-test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만이다', () => {
+test('게임 선택과 각 게임의 제목, 관리자 이름이 일치한다',()=>{
+  const home=read('index.html').toString();
+  const quiz=read('find/index.html').toString();
+  const run=read('runner/index.html').toString();
+  assert.ok(home.includes('<title>토포키즈를 즐겨라!</title>'));
+  for (const [page,name] of [[quiz,'토포키즈 퀴즈'],[run,'토포키즈 달리기']]) {
+    assert.ok(home.includes('<h2>'+name+'</h2>'));
+    assert.ok(page.includes('<title>'+name+'</title>'));
+    assert.ok(page.replace(/<\/?em>/g,'').includes('>'+name+'</h1>'));
+    assert.ok(quiz.includes('role="switch" disabled>'+name+'</button>'));
+  }
+});
+
+test('토포키즈 퀴즈에서 사용하는 모든 그림과 HTML이 500KB 미만이다', () => {
   const html = read('find/index.html');
   const page = html.toString();
   const images = new Set(['logo.webp', 'topokids-v1.webp']);
@@ -108,6 +121,7 @@ test('공용 접속 QR은 선택 화면에만 있고 게임과 관리자에서 �
   const qr=lobby.match(/<button id="qr"[^>]*>[\s\S]*?<\/button>/)[0];
   assert.match(qr,/aria-label="접속 QR 열기" aria-haspopup="dialog"/);
   assert.match(qr,/>\s*<svg [^>]*aria-hidden="true"[\s\S]*<\/svg>\s*<\/button>$/);
+  assert.match(lobby,/<dialog aria-label="게임 선택 화면 접속 QR">\s*<img /);
   assert.doesNotMatch(lobby,/#code=|location\.replace/);
   for (const path of ['find/index.html','runner/index.html']) {
     const page = read(path).toString();

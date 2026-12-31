@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#19275a">
   <link rel="icon" type="image/webp" href="images/쵸리/character.webp?v=2">
-  <title>별빛 달리기</title>
+  <title>토포키즈 달리기</title>
   <style>
 :root {
   font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
@@ -130,13 +130,16 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 #run-best { display:flex; align-items:center; gap:6px; min-height:40px; pointer-events:auto; background:#171637dc; border:1px solid #fff7; color:white; padding:0 14px; border-radius:12px; font-size:14px; }
 .result #run-copy { inset:8% 0 max(19%,120px); gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 #logo { pointer-events:auto; touch-action:manipulation; height:min(40dvh,84vw,330px); min-height:0; filter:drop-shadow(0 3px 4px #15163a77); }
-#run-links { display:flex; flex-wrap:wrap; gap:7px; width:min(94%,410px); }
+#run-links { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; width:min(94%,410px); }
 #result-lobby { width:54px; }
 #gain { color:#ffe184; }
 #gain:empty { display:none; }
 #run-links > * { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; min-height:44px; border:0; border-radius:13px; background:#e7f6ef; color:#174d44; font-size:14px; text-decoration:none; }
 #run-links button { width:100%; font-size:17px; background:#146556; color:white; }
-#run-links a:last-child { flex:1; background:linear-gradient(105deg,#7036ae,#bc2062); color:white; }
+#run-links a:last-child {
+  gap:6px; padding:0 12px; border-radius:12px; font-weight:750; letter-spacing:normal; white-space:nowrap;
+  background:linear-gradient(105deg,#7036ae,#bc2062); color:white;
+}
 @media(max-height:530px) {
   .result #run-copy { inset:44px 0 104px; gap:2px; }
   .result #run-code { top:8px; }
@@ -205,7 +208,7 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 #run-tag, #run-goal, #run-tip, #run-detail { color: white; text-shadow: 0 2px 4px #21174f, 0 0 12px #21174f; }
 #run-tag { font-size: min(4.65vw, clamp(16px, 3.1dvh, 24px)); }
 #run-title {
-  font-size: min(14vw, 10dvh, 80px); line-height: 1.17; font-weight: 1000;
+  font-size: min(13vw, 10dvh, 80px); line-height: 1.17; font-weight: 1000;
   color: #fffbef; -webkit-text-stroke: .12em #272258; paint-order: stroke fill;
   filter: drop-shadow(0 .07em #171241) drop-shadow(0 0 .16em #ffd9ff99); transform: rotate(-3deg);
   letter-spacing: -.075em; pointer-events: auto; touch-action:manipulation;
@@ -333,7 +336,7 @@ dialog button { margin: auto; }
   </style>
 </head>
 <body>
-  <main id="runner" aria-label="별빛 달리기">
+  <main id="runner" aria-label="토포키즈 달리기">
     <canvas id="track" aria-label="장애물을 피해 멀리 달려요"></canvas>
     <div class="run-bar" id="run-menu">
       <a id="lobby" href="/" aria-label="홈" title="홈" hidden>
@@ -358,7 +361,7 @@ dialog button { margin: auto; }
         <div><dt>최대 콤보</dt><dd id="combo"></dd></div>
       </dl>
       <p id="run-tag"></p>
-      <h1 id="run-title"><em>별빛</em> 달리기</h1>
+      <h1 id="run-title"><em>토포키즈</em> 달리기</h1>
       <p id="run-detail"></p>
       <p id="run-best"><span id="peak"></span><b id="gain"></b></p>
       <canvas id="logo" width="0" hidden></canvas>
@@ -377,7 +380,7 @@ dialog button { margin: auto; }
     </div>
     <dialog id="entry" aria-labelledby="gate-title">
       <form>
-        <h2 id="gate-title">별빛 달리기 참가 코드</h2>
+        <h2 id="gate-title">토포키즈 달리기 참가 코드</h2>
         <input id="code" aria-label="참가 코드 4자리" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" autofocus>
         <p id="feedback" role="status"></p>
         <button id="enter" class="action key"><span>입장하고 달리기</span></button>
@@ -2444,8 +2447,8 @@ function openRunner() {
       feedback.textContent=({428:'발급 후 5분 안에 참가 코드를 입력하세요.',507:'남은 코드가 없어요. 운영자에게 문의하세요.',
         403:'이 네트워크에서는 참여할 수 없어요.',410:'만료된 코드예요. 새 코드를 요청하세요.',
         409:restartFrom?'이 판은 재시작할 수 없어요. 저장 상태를 확인해 주세요.':undefined,
-        423:'별빛 달리기 입장이 중지됐어요.',429:'5분 후 다시 시도하세요.'})[res.status] ||
-        ({invalid:'올바르지 않은 코드예요.',used:'이미 사용한 코드예요.',otherGame:'캐릭터 찾기용 코드예요.'})[data.reason] ||
+        423:'토포키즈 달리기 입장이 중지됐어요.',429:'5분 후 다시 시도하세요.'})[res.status] ||
+        ({invalid:'올바르지 않은 코드예요.',used:'이미 사용한 코드예요.',otherGame:'토포키즈 퀴즈용 코드예요.'})[data.reason] ||
         '입장을 확인하지 못했어요. 다시 시도하세요.';
     } catch {
       feedback.textContent='연결을 확인하고 다시 시도하세요.';
