@@ -2,11 +2,11 @@
 
 ## 두 게임의 다음 작업
 
-- [결과 확인과 통계 조회 최적화](todo_logs/todo_log_2026-12-31.md#결과-설정과-접속-확인-및-관리자-통계-조회-최적화)를 로컬에서 검증했다. 추가 마이그레이션은 없다. 0014는 사용자 완료 보고 기준이다.
+- [일일 코드와 결과 조회 최적화 6개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#일일-코드와-결과-조회-최적화-푸시)했다. ef981cf의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163956510021)이 성공했다. 0014 적용과 [0015 콘솔 입력 오류](todo_logs/todo_log_2026-12-31.md#d1-콘솔의-0015-입력-오류-점검) 해결 후 구조 조회 6개 항목 일치는 사용자 확인 기준이다.
 
-- [ ] [0015 콘솔 입력 오류](todo_logs/todo_log_2026-12-31.md#d1-콘솔의-0015-입력-오류-점검) 뒤 사용자 조회에서 has_day가 모두 0이었다. [구조 진단](docs/knowledge/booth-admin.md#0015-입력-오류-확인)에서 0014 상태와 백업을 확인한 뒤 수정한 0015를 적용하고 검증한다. 그전까지 푸시와 배포는 보류한다.
+- [ ] [일일 코드 전환 절차](docs/knowledge/booth-admin.md#게임별-일일-코드로-전환)에 따라 운영 재개 전 백업과 이전 전후 게임별 참여·발급·지급·재시작 건수 및 마지막 번호를 대조하고 `PRAGMA foreign_key_check;` 결과가 비었는지 확인한다.
 
-- [ ] [일일 코드와 참여 내역 날짜 검색](todo_logs/todo_log_2026-12-31.md#게임별-일일-코드와-참여-내역-날짜-검색), [오래된 판 삭제 최적화](todo_logs/todo_log_2026-12-31.md#오래된-판-삭제-최적화와-참가-코드-범위-확인)는 로컬 검증 완료. 운영 반영 시 백업과 잔여 할당량을 확인하고 [0014](migrations/0014_resume_lookup.sql) 적용 여부를 확인한 뒤 [0015 테이블 이전과 새 Worker 배포](docs/knowledge/booth-admin.md#게임별-일일-코드로-전환)를 진행한다. 게임별 발급, 입장일과 코드 검색, 발급 건별 최근 세 판을 확인한다.
+- [ ] DB 점검을 마치면 관리자 화면을 새로고침하고 두 게임의 접속 설정을 복원한 뒤 [게임별 코드 발급과 입장일·코드 검색](todo_logs/todo_log_2026-12-31.md#게임별-일일-코드와-참여-내역-날짜-검색)을 확인한다.
 
 [최근 세 판과 퀴즈 난이도 변경 7개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#최근-세-판과-퀴즈-난이도-변경-푸시)했다. 8ae9a3d의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163932594775)이 성공했다. 운영 D1 백업과 [0013 적용](docs/knowledge/booth-admin.md#1-d1-준비)은 사용자 완료 보고 기준이다.
 
