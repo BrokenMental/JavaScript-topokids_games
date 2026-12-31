@@ -20,7 +20,7 @@ async function asset(url) {
 }
 
 export function createLocalServer() {
-  const { env, db, run, close } = fixture();
+  const { env, db, run, close, setupKey, issueRecovery } = fixture();
   env.ASSETS.fetch = asset;
   const server = createServer(async (req, res) => {
     try {
@@ -44,20 +44,20 @@ export function createLocalServer() {
     }
   });
   server.on('close', close);
-  return { server, db };
+  return { server, db, setupKey, issueRecovery };
 }
 
 if (import.meta.main) {
-  const { server, db } = createLocalServer();
+  const { server, db, setupKey, issueRecovery } = createLocalServer();
   server.listen(port, host, () => {
     console.log('로컬 전용입니다. 종료하면 기록과 비밀번호가 사라집니다.');
     console.log('게임', origin, '관리자', origin + '/admin');
-    console.log('로컬 최초 설정 키', db.prepare('SELECT setup_key FROM admin_owner').get().setup_key);
+    console.log('로컬 최초 설정 키', setupKey);
     console.log('로컬 복구 키는 이 창에 recovery를 입력하고 Enter를 누르면 표시됩니다.');
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', input => {
       if (input.trim() === 'recovery')
-        console.log('로컬 복구 키', db.prepare('SELECT recovery_key FROM admission_settings').get().recovery_key);
+        console.log('로컬 복구 키', issueRecovery());
     });
   });
 }

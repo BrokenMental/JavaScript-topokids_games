@@ -67,12 +67,7 @@ PRAGMA foreign_key_check;
 
 ## 2. 최초 비밀번호 설정
 
-1. [D1 콘솔](https://dash.cloudflare.com/?to=/:account/workers/d1)에서 본인만 볼 수 있는 상태로 아래 쿼리를 실행하고 `setup_key`를 복사하세요. 이 키를 가진 사람이 최초 관리자 비밀번호를 정할 수 있습니다. 키와 비밀번호를 채팅·스크린샷·Git에 남기지 마세요.
-
-```sql
-SELECT setup_key FROM admin_owner WHERE id = 1;
-```
-
+1. 비공개 대화형 터미널에서 `node tools/issue-admin-key.mjs setup`을 실행합니다. 출력 중 SQL만 D1 콘솔에서 적용하고 원문은 최초 등록 화면에 한 번 입력합니다. 기존 관리자 비밀번호가 있으면 이 SQL은 변경하지 않습니다. 이전 버전의 DB 원문 키는 더 이상 받지 않으므로 미등록 DB는 배포 시 새 키를 준비하세요.
 2. [코드 배포](../../README.md#현재-배포-방식) 후 `https://game.topokids.workers.dev/admin`을 여세요. [최초 설정 화면](../readme/setup.png)에서 키와 **정확히 5자**인 새 비밀번호를 입력하고 비밀번호를 한 번 더 입력하세요. **설정하고 로그인**을 누르면 키가 폐기되고 이후에는 [비밀번호만 입력](../readme/login.png)합니다. 키가 NULL이면 이미 설정된 상태입니다.
 3. 별도 Worker Secret, 이메일 인증, Cloudflare Access 가입은 필요하지 않습니다. 이미 Access에서 해당 경로에 정책을 적용했다면 그 인증이 먼저 나타날 수 있습니다. 설정 화면이 예상과 다르면 배포 버전·D1 바인딩·이전 정책부터 확인하세요.
 
@@ -81,13 +76,8 @@ SELECT setup_key FROM admin_owner WHERE id = 1;
 ## 3. 차단 해제와 비밀번호 복구
 
 - 최초 등록 후 비밀번호를 잊었다면 **`/admin`의 토포키즈 로고를 10초 안에 20번** 누르세요. 로그인·접근 차단 화면과 로그인 후 부스 관리 화면에서 [초기화 창](../readme/recovery.png)이 열립니다. 게임 화면 로고에는 이 기능이 없습니다.
-- D1 콘솔에서 아래 쿼리로 현재 **복구 키**를 확인하세요. 최초 설정 키와 별개입니다. 키를 다른 사람에게 공유하지 마세요. 로컬 시험 서버에서는 서버를 실행한 터미널에 `recovery`를 입력하고 Enter를 누르세요.
-
-```sql
-SELECT recovery_key FROM admission_settings WHERE id = 1;
-```
-
-- 복구 키와 새 비밀번호 5자를 입력하고 비밀번호를 한 번 더 입력한 뒤 **변경하기**를 누르세요. 성공하면 모든 관리자 세션을 종료하고 복구를 요청한 IP의 관리자 차단을 해제합니다. 복구 키는 자동 교체됩니다. 새 비밀번호로 다시 로그인하세요. 참가 내역, 참가자 IP 차단과 입장 설정은 유지됩니다.
+- 복구가 필요할 때만 `node tools/issue-admin-key.mjs recovery`로 발급하고 출력된 SQL만 D1에 적용합니다. 새 버전 배포 시 기존 원문 키도 이 방식으로 교체하세요. 원문은 안전한 곳에 별도로 보관하며 D1에서는 다시 읽을 수 없습니다. 메모리 시험 서버에서는 터미널에 `recovery`를 입력합니다.
+- 복구 키와 새 비밀번호 5자를 입력하고 비밀번호를 한 번 더 입력한 뒤 **변경하기**를 누르세요. 성공하면 모든 관리자 세션을 종료하고 복구를 요청한 IP의 관리자 차단을 해제합니다. 사용한 키는 폐기됩니다. 다음 복구 때 새로 발급하세요. 새 비밀번호로 다시 로그인하세요. 참가 내역, 참가자 IP 차단과 입장 설정은 유지됩니다.
 - 같은 IP에서 최초 키 또는 비밀번호 인증에 **연속 5회 실패**하면 그 IP에서는 관리자 기능을 사용할 수 없습니다. 새로고침이나 시간이 지나도 풀리지 않습니다. 정상 로그인하면 그 IP의 이전 실패 횟수가 초기화됩니다. 참가자 게임용 IP 차단과 별개입니다. IP는 바뀔 수 있고 같은 와이파이의 다른 기기도 함께 제한될 수 있습니다.
 - 차단 화면이 표시되면 D1 콘솔에서 아래 첫 쿼리로 차단 시각을 확인하세요. 본인 기록을 확인한 경우에만 두 번째 쿼리의 자리표시자를 해당 행의 `network` 전체로 바꿔 실행하세요. 관리자 페이지를 새로고침하면 다시 로그인할 수 있습니다. 이 작업은 참가 기록을 바꾸지 않습니다.
 
@@ -101,9 +91,9 @@ DELETE FROM admin_attempts WHERE network = '확인한_식별값' AND attempts >=
 - `/admin` 자체가 열리지 않으면 Worker와 D1 연결을 먼저 복구해야 합니다. 최초 키가 노출됐거나 수동으로 최초 설정 상태로 되돌릴 때만 아래 쿼리를 D1 콘솔에서 직접 실행하세요. 기존 비밀번호와 모든 관리자 세션이 무효화되고 복구 키도 교체됩니다. 차단된 IP는 필요한 경우 위 순서로 별도 해제하세요. 그런 다음 2단계에서 새 최초 설정 키를 확인하고 다시 설정하세요.
 
 ```sql
-UPDATE admission_settings SET recovery_key = lower(hex(randomblob(24))) WHERE id = 1;
+UPDATE admission_settings SET recovery_key = 'disabled' WHERE id = 1;
 UPDATE admin_owner
-SET password_hash = NULL, setup_key = lower(hex(randomblob(24))), salt = lower(hex(randomblob(16)))
+SET password_hash = NULL, setup_key = 'disabled', salt = lower(hex(randomblob(16)))
 WHERE id = 1;
 ```
 

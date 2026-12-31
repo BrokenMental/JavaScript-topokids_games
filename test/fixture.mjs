@@ -1,3 +1,4 @@
+import { issue } from '../tools/issue-admin-key.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../worker.mjs';
@@ -43,5 +44,12 @@ export function fixture() {
   const env = { DB,
     ASSETS: { fetch: () => new Response('game html') } };
   const close = () => db.close();
-  return { db, env, close, run: request => worker.fetch(request, env) };
+  const setup = issue('setup');
+  db.exec(setup.sql);
+  const issueRecovery = () => {
+    const recovery = issue('recovery');
+    db.exec(recovery.sql);
+    return recovery.key;
+  };
+  return { setupKey: setup.key, issueRecovery, db, env, close, run: request => worker.fetch(request, env) };
 }

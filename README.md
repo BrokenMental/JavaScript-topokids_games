@@ -114,3 +114,9 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 </details>
 
 **민감정보 관리** · API 토큰, 관리자 비밀번호, 최초 설정·복구 키와 참가 기록을 코드, 문서, 캡처에 남기지 마세요. 환경 파일과 로컬 DB는 [Git 제외 규칙](.gitignore)을 적용하고 커밋 전 변경 목록을 확인하세요.
+
+## 최초 설정과 복구 키의 일회성 검증
+
+[관리자 절차](docs/knowledge/booth-admin.md)에 따라 미등록 DB는 node tools/issue-admin-key.mjs setup으로 준비하고 복구 키는 node tools/issue-admin-key.mjs recovery로 발급한다. 출력 SQL만 D1에 적용한다. 기존 원문 키는 호환되지 않는다. 복구 후에는 다음 복구 키를 새로 준비한다. 원문 키와 로그인 증명을 로그나 화면 캡처에 남기지 않는다.
+
+[변경과 검증 기록](todo_logs/todo_log_2026-12-31.md#최초-설정과-복구-키의-일회성-검증)

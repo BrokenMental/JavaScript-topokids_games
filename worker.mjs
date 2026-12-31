@@ -9,6 +9,12 @@ const cookieName = '__Host-booth';
 const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 const digest = value => crypto.subtle.digest('SHA-256', utf8.encode(value));
 
+async function verifyKey(kind, key, stored) {
+  if (typeof key !== 'string' || !/^[a-f0-9]{48}$/.test(key) || !/^[a-f0-9]{64}$/.test(stored)) return false;
+  const hash = hex(new Uint8Array(await digest(kind + ':' + key)));
+  return crypto.subtle.timingSafeEqual(utf8.encode(hash), utf8.encode(stored));
+}
+
 // 비밀번호를 교체하면 이전 쿠키로는 세션 행을 찾을 수 없다.
 async function sessionHash(token, salt) {
   return hex(new Uint8Array(await digest(token + ':' + salt)));
@@ -25,11 +31,10 @@ async function login(db, owner, network, body, now) {
   if (typeof proof !== 'string' || !/^[0-9a-f]{64}$/.test(proof)) return reply(400);
   if ((action === 'setup') !== Boolean(owner.setup_key)) return reply(409);
 
-  // 선착순 등록을 막기 위해 D1 콘솔에서만 확인 가능한 키를 한 번 사용한다.
+  // 선착순 등록을 막기 위해 로컬에서 발급한 키를 한 번 사용한다.
   const hash = hex(new Uint8Array(await digest(proof)));
   const valid = action === 'setup'
-    ? typeof setupKey === 'string' && /^[a-f0-9]{48}$/.test(setupKey)
-      && crypto.subtle.timingSafeEqual(utf8.encode(setupKey), utf8.encode(owner.setup_key))
+    ? await verifyKey('setup', setupKey, owner.setup_key)
     : crypto.subtle.timingSafeEqual(utf8.encode(hash), utf8.encode(owner.password_hash));
 
   if (!valid) {
@@ -44,7 +49,7 @@ async function login(db, owner, network, body, now) {
     const created = await db.prepare(`
       UPDATE admin_owner SET password_hash = ?, setup_key = NULL
       WHERE id = 1 AND setup_key = ? AND password_hash IS NULL RETURNING id
-    `).bind(hash, setupKey).first();
+    `).bind(hash, owner.setup_key).first();
     if (!created) return reply(409);
   }
 
@@ -61,24 +66,24 @@ async function login(db, owner, network, body, now) {
   return insert.results.length ? sessionResponse(token) : reply(403);
 }
 
-// 로고 터치는 입력창만 연다. 복구 권한은 D1에서 확인한 일회용 키로 검증한다.
+// 로고 터치는 입력창만 연다. 복구 권한은 D1에 검증값을 등록한 일회용 키로 검증한다.
 async function recover(db, network, owner, { recoveryKey, salt, proof }) {
   if (!owner.password_hash || typeof recoveryKey !== 'string' || !/^[a-f0-9]{48}$/.test(recoveryKey)
     || typeof salt !== 'string' || !/^[a-f0-9]{32}$/.test(salt) || salt === owner.salt
     || typeof proof !== 'string' || !/^[0-9a-f]{64}$/.test(proof)) return reply(400);
   const settings = await db.prepare('SELECT recovery_key FROM admission_settings WHERE id=1').first();
-  if (!settings || !crypto.subtle.timingSafeEqual(utf8.encode(recoveryKey), utf8.encode(settings.recovery_key)))
+  if (!settings || !await verifyKey('recovery', recoveryKey, settings.recovery_key))
     return reply(403);
   const hash = hex(new Uint8Array(await digest(proof)));
   // 같은 키로 동시에 요청해도 한 번만 반영되도록 트랜잭션 안에서 다시 검사한다.
   const valid = 'EXISTS (SELECT 1 FROM admission_settings WHERE id=1 AND recovery_key=?)';
   const [changed] = await db.batch([
     db.prepare(`UPDATE admin_owner SET salt=?, password_hash=?, setup_key=NULL
-      WHERE id=1 AND ${valid} RETURNING id`).bind(salt, hash, recoveryKey),
-    db.prepare(`DELETE FROM admin_sessions WHERE ${valid}`).bind(recoveryKey),
-    db.prepare(`DELETE FROM admin_attempts WHERE network=? AND ${valid}`).bind(network, recoveryKey),
-    db.prepare(`UPDATE admission_settings SET recovery_key=lower(hex(randomblob(24)))
-      WHERE id=1 AND recovery_key=?`).bind(recoveryKey)
+      WHERE id=1 AND ${valid} RETURNING id`).bind(salt, hash, settings.recovery_key),
+    db.prepare(`DELETE FROM admin_sessions WHERE ${valid}`).bind(settings.recovery_key),
+    db.prepare(`DELETE FROM admin_attempts WHERE network=? AND ${valid}`).bind(network, settings.recovery_key),
+    db.prepare(`UPDATE admission_settings SET recovery_key='used'
+      WHERE id=1 AND recovery_key=?`).bind(settings.recovery_key)
   ]);
   return reply(changed.results.length ? 200 : 403);
 }

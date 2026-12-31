@@ -54,7 +54,7 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
 });
 
 async function setup(t, authorized = true) {
-  const { db, env, run, close } = fixture();
+  const { db, env, run, close, setupKey: key, issueRecovery } = fixture();
   t.after(close);
   const send = async (path, data, token = '', from = origin, address = ip, ua = '') => {
     const response = await run(new Request(origin + path, {
@@ -67,7 +67,7 @@ async function setup(t, authorized = true) {
     return cookie ? { ...result, status: response.status, cookie } : { ...result, status: response.status };
   };
   const proof = randomProof();
-  const { setup_key: key } = db.prepare('SELECT setup_key FROM admin_owner').get();
+  assert.notEqual(key, db.prepare('SELECT setup_key FROM admin_owner').get().setup_key);
   const register = (setupKey = key, value = proof) => send('/admin', { action: 'setup', setupKey, proof: value });
   const login = (value = proof) => send('/admin', { action: 'login', proof: value });
   const owner = authorized ? (await register()).cookie.split(';')[0] : '';
@@ -75,7 +75,7 @@ async function setup(t, authorized = true) {
   const issue = (key = uuid()) => admin('issue', { key });
   const start = (code, key = uuid(), address = ip) => send('/api/start', { code, key }, '', origin, address);
   const finish = (key, outcome) => send('/api/result', { key, ...outcome });
-  return { db, env, send, admin, issue, start, finish, login, owner, register, proof, key };
+  return { db, env, send, admin, issue, start, finish, login, owner, register, proof, key, issueRecovery };
 }
 
 test('최초 설정 키 확인과 동시 등록, 재설정 금지, 동일 출처 검사', async t => {
@@ -104,9 +104,10 @@ test('최초 설정 키 확인과 동시 등록, 재설정 금지, 동일 출처
 });
 
 test('D1 복구 키로만 관리자 차단을 풀고 모든 세션과 이전 키를 폐기한다', async t => {
-  const { db, send, admin, login, issue } = await setup(t);
+  const { db, send, admin, login, issue, issueRecovery } = await setup(t);
   const readKey = () => db.prepare('SELECT recovery_key FROM admission_settings').get().recovery_key;
-  const recoveryKey = readKey();
+  const recoveryKey = issueRecovery();
+  assert.notEqual(readKey(), recoveryKey);
   const proof = randomProof();
   const recover = (key = recoveryKey, from = origin) => send('/admin', {
     action: 'recover', recoveryKey: key, salt: uuid().replaceAll('-', ''), proof

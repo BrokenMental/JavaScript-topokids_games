@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { fixture } from '../test/fixture.mjs';
 
-const { db, run, close } = fixture();
+const { db, run, close, setupKey } = fixture();
 const uuid = () => crypto.randomUUID();
 const origin = 'https://game.example';
 let requests = 0, cookie = '', simulatedUpdates = 0;
@@ -22,7 +22,7 @@ const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
 const before = changes();
 await call('/admin');
 await admin('auth');
-await admin('setup', { setupKey: db.prepare('SELECT setup_key FROM admin_owner').get().setup_key,
+await admin('setup', { setupKey,
   proof: (uuid()+uuid()).replaceAll('-', '') });
 await admin('access', { game:'runner', enabled:true, confirmed:true });
 const games = ['character','runner'];
