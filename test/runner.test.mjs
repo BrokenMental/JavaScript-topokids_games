@@ -398,6 +398,8 @@ test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 8
     bytes += file.length;
   }
   assert.ok(bytes < 800_000, bytes + ' bytes');
+  const integrated = bytes + readFileSync(new URL('../images/logo.webp', import.meta.url)).length;
+  assert.ok(integrated < 1_000_000, integrated + ' bytes');
 });
 
 test('첫 구간 이미지가 끝나거나 지연되면 후반 두 장을 한 번씩 요청한다', () => {

@@ -409,11 +409,20 @@ const recent = "v.last_seen > unixepoch('now') - 60 AND c.visit_no IS NULL";
 const accessFields = `(SELECT enabled FROM game_access WHERE game='character') AS character_open,
   (SELECT enabled FROM game_access WHERE game='runner') AS runner_open,
   (SELECT replay FROM game_access WHERE game='character') AS character_replay,
-  (SELECT replay FROM game_access WHERE game='runner') AS runner_replay`;
+  (SELECT replay FROM game_access WHERE game='runner') AS runner_replay,
+  (SELECT enabled AND auto_code FROM ${admission}) AS character_auto,
+  (SELECT deadline FROM ${admission} WHERE auto_code=1) AS character_until,
+  (SELECT enabled FROM runner_admission) AS runner_auto,
+  (SELECT deadline FROM runner_admission) AS runner_until, unixepoch('now') AS clock`;
 
-function withAccess({ character_open, runner_open, character_replay, runner_replay, ...values }) {
+function withAccess({ character_open, runner_open, character_replay, runner_replay,
+  character_auto, character_until, runner_auto, runner_until, clock, ...values }) {
   return { access: { character: !!character_open, runner: !!runner_open },
-    replay: { character: !!character_replay, runner: !!runner_replay }, ...values };
+    replay: { character: !!character_replay, runner: !!runner_replay },
+    automatic: {
+      character: { autoCode: !!character_auto, directUntil: character_until },
+      runner: { autoCode: !!runner_auto, directUntil: runner_until }
+    }, clock, ...values };
 }
 
 async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsOnly = false }) {
@@ -439,14 +448,10 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     LEFT JOIN game_visits p ON p.visit_no = v.parent_no
     WHERE v.game='${game}' AND ${filters[filter]}${search}`;
   const now = Math.floor(Date.now() / 1000);
-  const mode = admissionFor(game);
-  const status = `${accessFields},
-    (SELECT enabled AND auto_code FROM ${mode}) AS auto_code,
-    (SELECT deadline FROM ${mode} WHERE auto_code=1) AS deadline, unixepoch('now') AS clock`;
   // 목록만 자동 갱신할 때는 한 행 더 읽어 다음 페이지 유무를 확인한다.
   const statements = [
-    db.prepare(rowsOnly ? `SELECT ${status}` : `SELECT count(*) AS total, count(${game === 'runner' ? 'v.runner_lost_at' : 'v.finished_at'}) AS finished,
-      count(v.code) AS issued, count(*) FILTER (WHERE coalesce(v.code,v.inherited_code) IS NULL) AS direct, ${status},
+    db.prepare(rowsOnly ? `SELECT ${accessFields}` : `SELECT count(*) AS total, count(${game === 'runner' ? 'v.runner_lost_at' : 'v.finished_at'}) AS finished,
+      count(v.code) AS issued, count(*) FILTER (WHERE coalesce(v.code,v.inherited_code) IS NULL) AS direct, ${accessFields},
       ${game === 'runner' ? 'count(v.visited_at) AS admitted,' : ''}
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE ${filters.lost}) AS lost,
@@ -481,8 +486,8 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const { access, replay, auto_code, direct, issued, deadline, clock, ...stats } = withAccess(totals.results[0]);
-  const data = { game, access, replay, directEntry: auto_code === 1, autoCode: auto_code === 1, directUntil: deadline, clock,
+  const { access, replay, automatic, direct, issued, clock, ...stats } = withAccess(totals.results[0]);
+  const data = { game, access, replay, automatic, directEntry: automatic[game].autoCode, ...automatic[game], clock,
     rows: rows.results.slice(0, pageSize), alerts: alerts.results, pageSize };
   if (rowsOnly) return reply(200, { ...data, hasMore: rows.results.length > pageSize });
   return reply(200, { ...data, stats, directCount: direct, issuedCount: issued,
@@ -529,8 +534,8 @@ async function statistics(db, { game, day = 'today' }) {
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='timeout') AS timeout`,
       'GROUP BY q.value ORDER BY shown DESC, q.value', false, 'JOIN json_each(v.question_types) q')
   ]);
-  const { access, replay, ...playStats } = withAccess(plays.results[0]);
-  return reply(200, { game, day, today, access, replay, plays: playStats, codes: codes.results[0],
+  const { access, replay, automatic, clock, ...playStats } = withAccess(plays.results[0]);
+  return reply(200, { game, day, today, access, replay, automatic, clock, plays: playStats, codes: codes.results[0],
     rounds: rounds.results, dates: dates.results, hours: hours.results, types: types.results });
 }
 

@@ -119,25 +119,33 @@ button > span { pointer-events: none; }
   font-size: clamp(15px, 4.55vw, 21px); font-weight: 900;
 }
 .run-bar > * { padding-inline: 8px; }
-#lobby { width:44px; flex:none; color:white; }
+#lobby { width:44px; flex:none; }
+svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 @media (max-width:420px) {
   #run-menu,#run-hud { gap:4px; left:2%; right:2%; }
 }
 #run-help { margin-right:auto; }
 #sound,#gear { width:44px; height:var(--height,44px); padding:0; font-size:19px; }
-#runner.result #run-title { font-size:min(11vw,8dvh,64px); }
+.result #run-title { font-size:min(11vw,8dvh,64px); transform:none; }
 #run-best { display:flex; align-items:center; gap:6px; min-height:40px; pointer-events:auto; background:#171637dc; border:1px solid #fff7; color:white; padding:0 14px; border-radius:12px; font-size:14px; }
-#runner.result #run-copy { inset:9% 0 44%; gap:6px; }
+.result #run-copy { inset:3% 0 32%; gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+#logo { height:min(26dvh,210px); min-height:0; border:5px solid white; border-radius:16px; box-shadow:0 4px 12px #17163755; }
 #run-links { display:flex; gap:7px; width:min(94%,400px); }
-#run-links > * { display:grid; place-items:center; padding:0 9px; min-height:44px; border:0; border-radius:13px; background:#e7f6ef; color:#174d44; font-size:14px; text-decoration:none; }
+#run-links > * { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; min-height:44px; border:0; border-radius:13px; background:#e7f6ef; color:#174d44; font-size:14px; text-decoration:none; }
 #run-links button { background:#146556; color:white; }
 #run-links a:last-child { flex:1; background:linear-gradient(105deg,#7036ae,#bc2062); color:white; }
 @media(max-height:530px) {
-  #runner.result #run-copy { inset:3% 0 40%; gap:2px; }
-  #runner.result #run-code { top:8px; }
-  #runner.result #run-controls { flex-direction:column; padding:4px; }
-  #runner.result #run-detail { margin-top:0; }
+  .result #run-copy { bottom:40%; gap:2px; }
+  .result #run-code { top:8px; }
+  .result #run-controls { flex-direction:column; gap:4px; padding:4px; }
+  .result #run-detail { margin-top:0; }
+  .result #run-goal { font-size:13px; }
+  .result #run-goal::before,.result #run-goal::after { display:none; }
+  .result #run-tag { font-size:clamp(12px,2.7vw,16px); }
   #run-best { min-height:32px; font-size:13px; }
+}
+@media(max-height:530px) and (orientation:landscape) {
+  #logo { position:absolute; left:3%; width:min(20%,36dvh); height:auto; }
 }
 #run-hud #run-stars { font-size:.86em; }
 #run-meters, #run-stars { display: flex; align-items: center; gap: .32em; }
@@ -291,11 +299,9 @@ dialog button { margin: auto; }
 #causes { font-size:13px; margin-bottom:5px; color:#443682; }
 #ranking #stat-note { font-size:12px; color:#555581; }
 #run-best.temp::before { content:'저장 실패'; font-size:11px; }
-#runner.result #run-goal { font-size:clamp(13px,3.95vw,19px); gap:5px; }
-@media (max-height:530px) {
-  #runner.result #run-goal { font-size:13px; }
-  #runner.result #run-goal::before,#runner.result #run-goal::after { display:none; }
-  #runner.result #run-controls { gap:4px; }
+@media (min-height:531px) {
+  .result #run-goal { font-size:clamp(13px,3.95vw,19px); gap:5px; }
+  .result #run-tag { font-size:clamp(12px,3.6vw,19px); }
 }
 @media (min-width:520px) and (max-height:550px) {
   #ranking[open] { display:grid; width:570px; max-width:95vw; padding:16px; grid-template-columns:1fr 1fr; column-gap:16px; align-items:center; }
@@ -309,7 +315,7 @@ dialog button { margin: auto; }
   #ranking li { padding:7px 5px; font-size:14px; }
   #ranking ol { margin:8px 0; }
   #ranking button { min-height:46px; }
-  #runner.result #run-goal { height:auto; text-wrap:balance; }
+  .result #run-goal { height:auto; text-wrap:balance; }
 }
 @media (max-width:360px) {
   #run-best.temp { flex-direction:column; gap:0; }
@@ -318,12 +324,10 @@ dialog button { margin: auto; }
 #rank-title { margin-top:8px; color:#814623; }
 #quality { font:inherit; color:inherit; border-radius:8px; padding:9px; margin-top:12px; min-height:44px; }
 #restart { min-height:44px; place-items:center; padding:0 18px; border-radius:12px; background:#29275bee; color:white; border:1px solid #dad8ff; }
-#runner.result #run-tag { font-size:clamp(12px,3.6vw,19px); }
 #runner.paused #run-controls { flex-direction:row; gap:10px; }
 #runner.paused #run-action { width:48%; max-width:230px; }
 @media (max-height: 530px) {
-  #runner:is(.paused,.result) #run-title { transform:none; }
-  #runner.result:has(#run-code:not(:empty)) #run-tag { font-size:clamp(12px,2.7vw,16px); }
+  .paused #run-title { transform:none; }
   #run-controls { flex-direction: row; gap: 6px; }
   #run-action { width: min(42%, 224px); min-height: 48px; font-size: 1rem; }
   #run-goal { font-size: .9rem; gap: 5px; }
@@ -358,8 +362,8 @@ dialog button { margin: auto; }
   <main id="runner" aria-label="별빛 달리기">
     <canvas id="track" aria-label="장애물을 피해 멀리 달려요"></canvas>
     <div class="run-bar" id="run-menu">
-      <a id="lobby" href="/" aria-label="게임 선택으로 돌아가기" title="게임 선택" hidden>
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg>
+      <a id="lobby" href="/" aria-label="홈" title="홈" hidden>
+        <svg width="23" height="23" viewBox="0 0 24 24"><path id="house" d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg>
       </a>
       <button id="run-help" aria-haspopup="dialog">게임 방법</button>
       <button id="gear" aria-label="화면 설정" aria-haspopup="dialog">⚙️</button>
@@ -373,6 +377,7 @@ dialog button { margin: auto; }
     </div>
     <span id="run-code" title="참가 코드"></span>
     <div id="run-copy" aria-live="polite">
+      <img id="logo" alt="" hidden>
       <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
       <p id="run-detail"></p>
@@ -385,7 +390,7 @@ dialog button { margin: auto; }
       <div id="fever" hidden><span id="fever-note"></span><i><b id="fever-fill"></b></i><span id="fever-time"></span></div>
       <button id="run-action" class="action key"><span>달리기 시작</span></button>
       <div id="run-links" hidden>
-        <a id="result-lobby" href="/">게임 선택</a>
+        <a id="result-lobby" href="/"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#house"/></svg>홈</a>
         <button id="again" hidden>다시 하기</button>
         <a href="https://www.instagram.com/topokki_08/" target="_blank" rel="noopener noreferrer">인스타그램</a>
       </div>
@@ -2033,21 +2038,17 @@ function openRunner() {
   const access=document.documentElement?.dataset.access ||
     (globalThis.location?.hostname==='game.topokids.workers.dev' ? 'unknown' : '');
   const closed=access && access!=='open';
-  const action = get('run-action');
-  const label = action.firstElementChild;
-  const pause = get('run-pause');
-  const title = get('run-title');
-  const tag = get('run-tag');
-  const detail = get('run-detail');
-  const tip = get('run-tip');
-  const originalTitle = title.innerHTML;
+  const action=get('run-action'), label=action.firstElementChild, pause=get('run-pause');
+  const title=get('run-title'), originalTitle=title.innerHTML, tag=get('run-tag');
+  const detail=get('run-detail'), tip=get('run-tip'), goal=get('run-goal');
   let resetTaps = 0, resetDeadline = 0;
   let storage;
   try { storage=localStorage; } catch {}
   const records=runnerRecords(storage,key,()=>{
     if (score.classList.contains('temp')!==records.temporary) refresh();
   });
-  const ranks=get('ranking'), score=get('run-best'), restart=get('restart');
+  const ranks=get('ranking'), score=get('run-best'), restart=get('restart'), logo=get('logo');
+  logo.onerror=()=>logo.hidden=true;
   let best = 0, race, last, pending = 0, animation, ending;
   const number=n=>n.toLocaleString('ko-KR');
   const causes={clear:'이전 코스 완주',fall:'낭떠러지',low:'낮은 벽',box:'벽',tower:'높은 벽',rush:'지상 장애물',sky:'공중 장애물'};
@@ -2068,12 +2069,12 @@ function openRunner() {
       get('stat-combo').textContent=number(combo);
       get('causes').textContent='벽 '+number(walls)+'회 · 양 '+number(sheep)+'회 · 낭떠러지 '+number(falls)+'회';
       get('stat-note').textContent=records.temporary ? '임시 기록이 있어요. 탭을 닫기 전에 순위를 다시 열어 저장하세요.' : '순위를 눌러 한 판씩 자세히 볼 수 있어요.';
-      get('rank-title').textContent=best ? (titleFor(best)||'첫걸음')+' · 최고 '+best.toLocaleString('ko-KR')+' m' : '첫 기록에 도전해 보세요!';
+      get('rank-title').textContent=best ? (titleFor(best)||'첫걸음')+' · 최고 '+number(best)+' m' : '첫 기록에 도전해 보세요!';
       const list=get('scores');
       list.replaceChildren();
       for (const [i,r] of data.top.entries()) {
         const row=document.createElement('li'), value=document.createElement('b'), date=document.createElement('small');
-        value.textContent=(i+1)+'위  '+r.distance.toLocaleString('ko-KR')+' m';
+        value.textContent=(i+1)+'위  '+number(r.distance)+' m';
         date.textContent=r.date ? new Date(r.date).toLocaleDateString('ko-KR') : '이전 기록';
         const fold=document.createElement('details'), summary=document.createElement('summary'), info=document.createElement('p');
         summary.append(value,date);
@@ -2204,25 +2205,27 @@ function openRunner() {
   function screen(next) {
     mode = next;
     get('run-code').textContent=access && typeof visitCode==='string' && /^\d{4}$/.test(visitCode) ? visitCode : '';
-    const playing = next === 'playing';
+    const playing=next==='playing', paused=next==='paused', done=next==='result';
     root.classList.remove('ending', 'in-gap');
     root.classList.toggle('playing', playing);
-    root.classList.toggle('result',next==='result');
+    root.classList.toggle('result',done);
     for(const button of [gear,sound])
       get(playing?'run-hud':'run-menu').insertBefore(button,playing?pause:null);
-    root.classList.toggle('paused', next === 'paused');
-    const done=next==='result';
+    root.classList.toggle('paused',paused);
     get('run-menu').hidden=playing||done;
     get('run-copy').hidden=playing;
-    score.hidden=next==='paused';
+    score.hidden=paused;
     action.hidden=done;
     get('run-links').hidden=!done;
     again.hidden=true;
     replay();
-    get('result-lobby').hidden=get('lobby').hidden=next==='paused' || !globalThis.location?.pathname?.startsWith('/runner/');
-    get('run-goal').textContent = '무한 릴레이 · '+config.legMeters+'m마다 교대';
-    restart.hidden = next!=='paused';
-    get('run-goal').hidden = !restart.hidden;
+    const home=globalThis.location?.pathname?.startsWith('/runner/');
+    get('result-lobby').hidden=get('lobby').hidden=paused || !home;
+    logo.hidden=!done || !home;
+    if(!logo.hidden && !logo.naturalWidth) logo.src='/images/logo.webp?v=1';
+    goal.textContent='무한 릴레이 · '+config.legMeters+'m마다 교대';
+    restart.hidden=!paused;
+    goal.hidden=paused;
     get('fever').hidden = true;
     get('run-hud').hidden = !playing;
     displayBest();
@@ -2244,7 +2247,7 @@ function openRunner() {
       const {reason,distance,time,total,fevers}=result;
       const badge=titleFor(distance);
       tag.textContent = (badge ? badge+' · ' : '')+time.toFixed(1)+'초 · 별 '+total+'개'+(fevers==null?'':' · 피버 '+fevers+'회');
-      title.textContent = distance.toLocaleString('ko-KR')+' m';
+      title.textContent = number(distance)+' m';
       detail.textContent = {
         clear:'이전 코스 완주 기록이에요.',
         fall:'낭떠러지에 떨어지는 순간 한 번 더 점프!',
@@ -2258,7 +2261,7 @@ function openRunner() {
         config.stars + '개를 모으면 커져서 무적 질주!';
     }
     screen(result ? 'result' : 'menu');
-    if (result?.maxCombo!=null) get('run-goal').textContent =
+    if (result?.maxCombo!=null) goal.textContent =
       (party ? '최고 기록'+(result.gain?' +'+number(result.gain)+'m':'!')+' · ' : '')+'최대 '+result.maxCombo+' 콤보';
     if (playParty) {
       const start = performance.now();
@@ -2288,7 +2291,7 @@ function openRunner() {
     const distance=Math.floor(race.distance);
     const saved=records.load();
     best=Math.max(best,saved.best);
-    // 이 판의 중간 저장을 비교 기준으로 쓰면 실제로 경신한 거리가 줄어든다.
+    // 중간 저장 전의 최고 거리와 비교한다.
     const previous=Math.max(race.recordMark,saved.top[0]?.distance||0);
     const record=previous>0 && distance>previous && distance>=best;
     const gain=record ? distance-previous : 0;
@@ -2300,7 +2303,7 @@ function openRunner() {
       reportLoss(visitKey);
       visitKey=null;
     }
-    // 충돌 지점이나 결승선을 잠깐 보여 주고, 마지막 점프 입력으로 재시작되는 것을 막는다.
+    // 충돌 직후 점프 입력으로 재시작되지 않게 한다.
     mode = 'ending';
     root.classList.add('ending');
     const hit = reason !== 'fall';
@@ -2351,7 +2354,7 @@ function openRunner() {
       root.dataset.leg = race.leg;
       root.style.setProperty('--accent', stage.accent);
     }
-    get('run-goal').hidden = active;
+    goal.hidden = active;
     const meter = get('fever');
     meter.hidden = !active;
     if (active) {
@@ -2363,7 +2366,7 @@ function openRunner() {
     }
     const shield = race.shield ? '방패 1개' : race.burst ? '방패 사용' : '';
     text(get('shield-state'), shield);
-    text(get('run-meters'), d<1000000 ? d.toLocaleString('ko-KR')+'m' : Math.floor(d/1000)+'km');
+    text(get('run-meters'), d<1000000 ? number(d)+'m' : Math.floor(d/1000)+'km');
     get('run-progress').style.transform = 'scaleX(' + race.distance%config.legMeters / config.legMeters + ')';
     text(get('run-stars'), race.charge + ' / ' + config.stars);
     get('run-energy').style.transform = 'scaleX(' + race.charge / config.stars + ')';
@@ -2376,7 +2379,7 @@ function openRunner() {
     const award=milestone>=1000 && [1000,2000,5000].includes(milestone);
     tip.classList.toggle('award',award);
     text(tip, award ? '✦ '+milestone/1000+' km 달성!'+badge+' ✦' : help && !active ? help : notice || help);
-    if (!active) text(get('run-goal'),record && help ? notice : config.characters[race.leg] + ' · ' + stage.name);
+    if (!active) text(goal,record && help ? notice : config.characters[race.leg] + ' · ' + stage.name);
     text(label, race.lifting ? '방패로 구조 중' : race.rescue ? '구출 점프!' :
       (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
   }
@@ -2524,7 +2527,7 @@ function openRunner() {
     cancelAnimationFrame(animation);
     gear.disabled=get('run-help').disabled=score.disabled=restart.disabled=false;
     savePeak();
-    tag.textContent=Math.floor(race.distance).toLocaleString('ko-KR')+' m';
+    tag.textContent=number(Math.floor(race.distance))+' m';
     title.textContent='잠깐 쉬기';
     detail.textContent='‘계속 달리기’를 누르면 3초 뒤에 출발해요.';
     screen('paused');

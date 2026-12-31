@@ -1173,6 +1173,23 @@ test('달리기 탈락은 입장한 판에 한 번만 기록하고 날짜·게�
   assert.equal(report.plays.started,2);
 });
 
+test('목록·자동 갱신·상세 통계에서 관리할 게임과 무관하게 두 자동 발급 상태와 만료 시각을 받는다', async t => {
+  const { admin, db } = await setup(t);
+  const enable = { enabled:true, autoCode:true, confirmed:true };
+  const { directUntil } = await admin('directEntry', { ...enable, game:'runner', minutes:10 });
+  await admin('directEntry', { ...enable, game:'character' });
+  const expected = { character:{ autoCode:true, directUntil:null }, runner:{ autoCode:true, directUntil } };
+  for (const game of ['character','runner']) {
+    for (const data of [await admin('list',{game}), await admin('list',{game,rowsOnly:true}), await admin('statistics',{game})]) {
+      assert.deepEqual(data.automatic, expected);
+      assert.ok(data.clock < directUntil);
+    }
+  }
+  db.exec("UPDATE runner_auto_code SET ends_at=unixepoch('now')-1");
+  expected.runner = { autoCode:false, directUntil:null };
+  assert.deepEqual((await admin('statistics',{game:'character'})).automatic, expected);
+});
+
 test('달리기 자동 발급은 찾기와 독립적이고 게임 접속·만료·차단과 기존 코드 사용을 지킨다',async t=>{
   const {admin,send,db}=await setup(t);
   const game='runner', key=uuid(), auto={enabled:true,autoCode:true,confirmed:true};
