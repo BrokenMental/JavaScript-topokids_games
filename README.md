@@ -83,6 +83,42 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 </details>
 
+<details>
+<summary><strong>관리자 비밀번호를 잊었을 때 · 복구 키 발급과 권한</strong></summary>
+
+**평소에는 기존 비밀번호로 로그인합니다.** [발급 도구](tools/issue-admin-key.mjs)와 Node.js가 있으면 누구나 키를 만들 수 있습니다. 도구는 키와 등록용 SQL만 출력하며 서버에 접속하지 않습니다.
+
+**운영 D1에 검증값이 등록된 키만 사용할 수 있습니다.** 등록하려면 `game-db` 쓰기 권한이 필요합니다. 등록한 키를 가진 사람은 비밀번호를 바꿀 수 있으니 원문을 공유하지 마세요.
+
+### 1. 비공개 터미널에서 키 발급
+
+Node.js 24.2 이상을 사용하세요. PowerShell에서 아래 두 방법 중 **하나만** 실행하세요. 프로젝트를 다른 위치에 두었다면 경로를 바꾸세요.
+
+**프로젝트 폴더로 이동해서 실행**
+
+```powershell
+Set-Location -LiteralPath 'C:\dev\project\topokids_games'
+node .\tools\issue-admin-key.mjs recovery
+```
+
+**다른 폴더에서 전체 경로로 실행**
+
+```powershell
+node 'C:\dev\project\topokids_games\tools\issue-admin-key.mjs' recovery
+```
+
+### 2. 운영 D1에 등록하고 비밀번호 변경
+
+1. 터미널에 표시된 **일회용 키**는 본인만 볼 수 있게 보관하고, **출력된 SQL만** Cloudflare D1의 `game-db` 콘솔에서 실행하세요. 새 검증값을 등록하면 이전 키는 더 이상 사용할 수 없습니다.
+2. [관리자 페이지](https://game.topokids.workers.dev/admin)에서 토포키즈 로고를 **10초 안에 20번** 눌러 복구 창을 여세요.
+3. 일회용 키와 새 비밀번호 **5자**를 입력하고 비밀번호를 한 번 더 입력한 뒤 **변경하기**를 누르세요. 모든 관리자 기기에서 로그아웃됩니다. 새 비밀번호로 다시 로그인하세요.
+
+D1에는 키의 검증값만 저장되어 원문을 다시 볼 수 없습니다. **키를 잃어버렸거나 다음에 다시 복구할 때는 새 키를 발급하고 등록하세요.** 이전 버전에서 D1에 원문으로 저장한 키는 사용할 수 없습니다.
+
+처음 비밀번호를 등록하는 경우에만 위 명령의 `recovery`를 `setup`으로 바꾸고 [최초 설정 절차](docs/knowledge/booth-admin.md#2-최초-비밀번호-설정)를 따르세요. 로컬 시험 서버에서는 서버를 실행한 터미널에 `recovery`를 입력하면 시험용 키가 발급됩니다. [차단 해제와 복구 안내](docs/knowledge/booth-admin.md#3-차단-해제와-비밀번호-복구) · [변경과 검증 기록](todo_logs/todo_log_2026-12-31.md#최초-설정과-복구-키의-일회성-검증)
+
+</details>
+
 ## 개발과 배포
 
 <details>
@@ -114,9 +150,3 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 </details>
 
 **민감정보 관리** · API 토큰, 관리자 비밀번호, 최초 설정·복구 키와 참가 기록을 코드, 문서, 캡처에 남기지 마세요. 환경 파일과 로컬 DB는 [Git 제외 규칙](.gitignore)을 적용하고 커밋 전 변경 목록을 확인하세요.
-
-## 최초 설정과 복구 키의 일회성 검증
-
-[관리자 절차](docs/knowledge/booth-admin.md)에 따라 미등록 DB는 node tools/issue-admin-key.mjs setup으로 준비하고 복구 키는 node tools/issue-admin-key.mjs recovery로 발급한다. 출력 SQL만 D1에 적용한다. 기존 원문 키는 호환되지 않는다. 복구 후에는 다음 복구 키를 새로 준비한다. 원문 키와 로그인 증명을 로그나 화면 캡처에 남기지 않는다.
-
-[변경과 검증 기록](todo_logs/todo_log_2026-12-31.md#최초-설정과-복구-키의-일회성-검증)
