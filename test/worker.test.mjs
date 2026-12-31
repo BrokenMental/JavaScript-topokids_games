@@ -843,6 +843,9 @@ test('신규 입장 네 조합에서 게임 주소와 관리자, 기존 판과 �
     }
     assert.equal((await send('/api/start',{direct:true,key:uuid()})).status,character?200:423);
     for (const [game, open] of Object.entries({character,runner})) {
+      const report=await admin('statistics',{game,day:'2000-01-01'});
+      assert.deepEqual(report.access,{character,runner});
+      assert.equal(report.plays.started,0);
       const root=game==='character'?'/find/':'/runner/';
       const ticket=await admin('issue',{key:uuid(),game});
       for (const suffix of ['','index','index.html']) {

@@ -368,6 +368,13 @@ async function issue(db, { key, count = 1, retryOf, game }) {
 
 const pageSize = 10;
 const recent = "v.last_seen > unixepoch('now') - 60 AND c.visit_no IS NULL";
+const accessFields = `(SELECT enabled FROM game_access WHERE game='character') AS character_open,
+  (SELECT enabled FROM game_access WHERE game='runner') AS runner_open`;
+
+function withAccess({ character_open, runner_open, ...values }) {
+  return { access: { character: !!character_open, runner: !!runner_open }, ...values };
+}
+
 async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsOnly = false }) {
   const filters = {
     all: '1', unused: `v.result = 'unused' AND ${usableCode}`,
@@ -390,8 +397,7 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
       OR instr(v.network, ?) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?) > 0)` : ''}`;
   const now = Math.floor(Date.now() / 1000);
   const mode = admissionFor(game);
-  const status = `(SELECT enabled FROM game_access WHERE game='character') AS character_open,
-    (SELECT enabled FROM game_access WHERE game='runner') AS runner_open,
+  const status = `${accessFields},
     (SELECT enabled FROM ${mode}) AS direct_entry,
     (SELECT auto_code FROM ${mode}) AS auto_code,
     (SELECT deadline FROM ${mode}) AS deadline, unixepoch('now') AS clock`;
@@ -427,8 +433,8 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const { character_open, runner_open, direct_entry, auto_code, direct, deadline, clock, ...stats } = totals.results[0];
-  const data = { game, access: {character: !!character_open, runner: !!runner_open}, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
+  const { access, direct_entry, auto_code, direct, deadline, clock, ...stats } = withAccess(totals.results[0]);
+  const data = { game, access, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
     rows: rows.results.slice(0, pageSize), alerts: alerts.results, pageSize };
   if (rowsOnly) return reply(200, { ...data, hasMore: rows.results.length > pageSize });
   return reply(200, { ...data, stats, directCount: direct,
@@ -451,7 +457,7 @@ async function statistics(db, { game, day = 'today' }) {
     return day === 'all' ? q : q.bind(day);
   }
   const [plays, codes, rounds, dates, hours, types] = await db.batch([
-    group(`count(*) AS started, count(${game === 'runner' ? 'runner_lost_at' : 'finished_at'}) AS finished,
+    group(`${accessFields}, count(*) AS started, count(${game === 'runner' ? 'runner_lost_at' : 'finished_at'}) AS finished,
       count(*) FILTER (WHERE result='clear') AS cleared,
       count(*) FILTER (WHERE result='wrong') AS wrong,
       count(*) FILTER (WHERE result='timeout') AS timeout,
@@ -475,7 +481,8 @@ async function statistics(db, { game, day = 'today' }) {
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='timeout') AS timeout`,
       'GROUP BY q.value ORDER BY shown DESC, q.value', false, 'JOIN json_each(v.question_types) q')
   ]);
-  return reply(200, { game, day, today, plays: plays.results[0], codes: codes.results[0],
+  const { access, ...playStats } = withAccess(plays.results[0]);
+  return reply(200, { game, day, today, access, plays: playStats, codes: codes.results[0],
     rounds: rounds.results, dates: dates.results, hours: hours.results, types: types.results });
 }
 

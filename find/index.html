@@ -854,14 +854,18 @@
       --accent:var(--run); --panel:#442977; --tint:#f0eaff;
       --soft:#67597d; --edge:#e5dcf3; color:#382452;
     }
-    #admin .games { margin: 16px 0; padding: 12px; border-radius: 14px; background: var(--tint); }
-    #manage-game { display:grid; grid-template-columns:1fr 1fr; gap:6px; flex:1 1 260px; }
-    #manage-game strong { grid-column:1/-1; color:var(--soft); font-size:.82rem; }
+    #admin .games {
+      display:grid; gap:8px; margin:16px 0; padding:12px; border-radius:14px; background:var(--tint);
+    }
+    #manage-game, #access {
+      display:grid; grid-template-columns:5rem repeat(2,minmax(0,1fr)); gap:8px; align-items:center;
+    }
+    #admin .games strong, #access { color:var(--soft); font-size:.82rem; }
     #manage-game label {
       position:relative; padding:12px 0; border-radius:10px; background:white;
       text-align:center; font-weight:750; cursor:pointer;
     }
-    #admin #manage-game input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+    #admin #manage-game input { position:absolute; inset:0; width:100%; margin:0; opacity:0; cursor:pointer; }
     #manage-game label:first-of-type, #character-access { --tone:var(--find); }
     #manage-game label:last-of-type, #runner-access { --tone:var(--run); }
     #manage-game label { color:var(--tone); }
@@ -870,7 +874,7 @@
     #admin .games [aria-checked=true] { color:white; background:var(--tone); }
     #admin .games [aria-checked=false] { color: #9f2638; }
     #access button[aria-checked]::after {
-      content:""; margin-left:7px; width:29px; height:17px; border-radius:12px;
+      content:""; margin-left:7px; flex:0 0 29px; height:17px; border-radius:12px;
       background:radial-gradient(circle at 9px 50%,white 5px,transparent 6px),#aa5866;
     }
     #access button[aria-checked=true]::after {
@@ -1005,10 +1009,14 @@
       #admin .unused-only td:nth-child(3) { grid-column: 1 / -1; }
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
     }
+    @media (max-width: 480px) {
+      #admin .games { padding-inline:8px; }
+      #manage-game, #access { grid-template-columns:4.2rem repeat(2,minmax(0,1fr)); gap:4px; }
+      #admin .games strong, #admin #access button { font-size:.75rem; }
+      #admin #access button { padding-inline:2px; letter-spacing:-.04em; }
+      #access button[aria-checked]::after { display:none; }
+    }
     @media (max-width: 440px) {
-      #access { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); width:100%; }
-      #access strong { grid-column: 1 / -1; }
-      #admin #access button { padding-inline: 4px; }
       #admin #find-form { grid-template-columns: 1fr 1fr; }
       #admin #filter { grid-column: 1 / -1; min-width: 0; }
     }
@@ -1107,17 +1115,18 @@
         <button id="reload-data">새로고침</button></div>
         <button id="logout" type="button">로그아웃</button></div>
     </header>
-    <div class="games bar">
+    <div class="games">
       <div id="manage-game" role="radiogroup" aria-labelledby="game-label">
         <strong id="game-label">관리할 게임</strong>
         <label><input type="radio" name="game" value="character" autocomplete="off" checked>캐릭터 찾기</label>
         <label><input type="radio" name="game" value="runner" autocomplete="off">별빛 달리기</label>
       </div>
-      <div id="access" class="bar-tools"><strong>게임 접속</strong>
+      <div id="access" role="group" aria-labelledby="access-label" aria-describedby="access-note">
+        <strong id="access-label">게임 접속</strong>
         <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-access" role="switch" disabled>별빛 달리기</button>
       </div>
-      <small id="access-note">OFF인 게임은 선택 화면과 직접 주소에서 새로 시작할 수 없습니다. 진행 중인 판은 유지됩니다.</small>
+      <small id="access-note">OFF인 게임은 진행 중인 판만 유지됩니다.</small>
     </div>
     <nav class="tabs" aria-label="관리자 메뉴">
       <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
@@ -2709,6 +2718,9 @@
       const state = { game: 'character', page: 1, query: '', filter: 'all' };
       const gameNames = { character: '캐릭터 찾기', runner: '별빛 달리기' };
       const running = () => state.game === 'runner';
+      function renderAccess(access) {
+        for (const game of Object.keys(gameNames)) showAccess(game, access?.[game]);
+      }
       function showAccess(game, enabled) {
         const control = get(game + '-access');
         control.disabled = typeof enabled !== 'boolean';
@@ -3005,7 +3017,7 @@
 
       function render(data) {
         countdowns = [];
-        for (const game of Object.keys(gameNames)) showAccess(game, data.access[game]);
+        renderAccess(data.access);
         renderMode(data);
         if (!data.access[state.game]) get('mode-note').textContent = '신규 입장 중지 · 다시 열면 아래 입장 설정이 적용됩니다.';
         if (data.stats) renderTotals(data);
@@ -3209,9 +3221,12 @@
         if (id !== serial) return;
         if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
         if (data.error || !data.plays) {
+          renderAccess();
           message.textContent = failure(data.error);
           return;
         }
+        renderAccess(data.access);
+        if (!pendingIssue) note();
         if (!reportDate.value) reportDate.value = data.today;
         renderReport(data);
         message.hidden = true;
@@ -3221,8 +3236,6 @@
         if (busy || get('management').hidden === showReport) return;
         clearTimeout(refreshTimer);
         get('refresh-setting').hidden = showReport;
-        get('access').hidden = showReport;
-        get('access-note').hidden = showReport;
         get('management').hidden = showReport;
         report.hidden = !showReport;
         get('manage-tab').setAttribute('aria-pressed', String(!showReport));
@@ -3249,7 +3262,7 @@
         if (data.error === 401 || data.error === 403) return showLogin('', data.error === 403);
         if (data.error || (!data.stats && !(rowsOnly && typeof data.hasMore === 'boolean'))) {
           if (desk.hidden) return showLogin('연결과 D1 설정을 확인하세요.');
-          for (const game of Object.keys(gameNames)) showAccess(game);
+          renderAccess();
           note(failure(data.error));
           scheduleRefresh();
           return;
