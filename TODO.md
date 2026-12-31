@@ -8,6 +8,8 @@
 - [ ] 실제 스마트폰에서 캐릭터 찾기 음악 재생과 음소거, 달리기 시작 안내와 최고 거리, 두 게임의 다시 하기 ON/OFF와 결과 버튼 배치를 확인한다.
 - [ ] 실제 스마트폰에서 두 게임의 우측 상단 참가 코드와 관리자 목록의 코드·일일 입장 번호·날짜·게임별 헤더 색상, 기기·브라우저·이전 경로 표시를 대조한다.
 
+[두 게임의 도움말과 화면 설정을 main에 푸시](todo_logs/todo_log_2026-12-31.md#도움말과-화면-설정-버전-푸시)했다. 933f712의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163814942902)이 성공했다.
+
 [입장 설정과 화면 디자인 변경을 main에 푸시](todo_logs/todo_log_2026-12-31.md#입장-설정과-화면-디자인-변경-푸시)했다. 23c15f6의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163808077819)이 성공했다. 운영 화면과 D1은 직접 확인하지 않았다.
 
 [프로젝트 이름과 GitHub 연결 변경](todo_logs/todo_log_2026-12-31.md#프로젝트-이름과-github-연결-변경)부터 참가 코드 확대까지 [9개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#관리자-설정과-참가-코드-개선-버전-main-푸시와-자동-빌드)했다. [f62cb91](https://github.com/BrokenMental/JavaScript-topokids_games/commit/f62cb910c9e6e50fab503a67698d347fe736360f)의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163800739478)이 성공했다. 운영 화면과 DB는 직접 확인하지 않았다.
