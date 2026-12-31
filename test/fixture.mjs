@@ -28,6 +28,7 @@ export function fixture() {
   db.exec(readFileSync(new URL('../migrations/0012_restart_code.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0013_visit_history.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0014_resume_lookup.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0015_daily_codes.sql', import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {
       const q = db.prepare(sql);

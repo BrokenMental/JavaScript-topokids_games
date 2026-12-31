@@ -2,7 +2,7 @@
 
 ## 두 게임의 다음 작업
 
-- [ ] [오래된 판 삭제 최적화](todo_logs/todo_log_2026-12-31.md#오래된-판-삭제-최적화와-참가-코드-범위-확인)는 로컬 검증을 마쳤다. 운영 반영 시 [D1 준비 15단계](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 백업 후 [0014 인덱스](migrations/0014_resume_lookup.sql)를 적용하고 생성 여부를 확인한다. Worker 재배포는 필요 없다.
+- [ ] [일일 코드와 참여 내역 날짜 검색](todo_logs/todo_log_2026-12-31.md#게임별-일일-코드와-참여-내역-날짜-검색), [오래된 판 삭제 최적화](todo_logs/todo_log_2026-12-31.md#오래된-판-삭제-최적화와-참가-코드-범위-확인)는 로컬 검증 완료. 운영 반영 시 백업과 잔여 할당량을 확인하고 [0014](migrations/0014_resume_lookup.sql) 적용 여부를 확인한 뒤 [0015 테이블 이전과 새 Worker 배포](docs/knowledge/booth-admin.md#게임별-일일-코드로-전환)를 진행한다. 게임별 발급, 입장일과 코드 검색, 발급 건별 최근 세 판을 확인한다.
 
 [최근 세 판과 퀴즈 난이도 변경 7개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#최근-세-판과-퀴즈-난이도-변경-푸시)했다. 8ae9a3d의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163932594775)이 성공했다. 운영 D1 백업과 [0013 적용](docs/knowledge/booth-admin.md#1-d1-준비)은 사용자 완료 보고 기준이다.
 

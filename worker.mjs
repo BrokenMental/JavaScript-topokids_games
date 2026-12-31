@@ -189,7 +189,7 @@ function admitted(row, withCode = false) {
 
 async function start(db, body, network, info) {
   const { key, game } = body;
-  // 기존 D1의 6자리 UNIQUE 제약을 유지한다. 예전 00xxxx 발급 건과도 충돌하지 않는다.
+  // 기존 발급 내역과 같은 여섯 자리 저장 형식을 유지한다.
   const code = '00' + body.code;
   // 한 요청만 코드를 사용할 수 있다. 다른 브라우저와 경쟁해도 같은 행을 두 번 소비하지 않는다.
   const row = await db.prepare(`
@@ -197,7 +197,8 @@ async function start(db, body, network, info) {
       device = ?5, browser = ?6, entry_source = ?7, daily_no = ${nextDaily('?4')},
       started_at = CASE WHEN game='runner' THEN CURRENT_TIMESTAMP END,
       last_seen = CASE WHEN game='character' THEN unixepoch('now') END
-    WHERE code = ?3 AND game = ?4 AND EXISTS (SELECT 1 FROM game_access WHERE game=?4 AND enabled=1)
+    WHERE code = ?3 AND game = ?4 AND issue_day >= date(${cutoff},'+9 hours')
+      AND EXISTS (SELECT 1 FROM game_access WHERE game=?4 AND enabled=1)
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
       AND issue_key GLOB 'v4:*' AND result = 'unused' AND issued_at > ${cutoff}
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network = ?2 AND blocked = 1)
@@ -210,7 +211,8 @@ async function start(db, body, network, info) {
   const same = await db.prepare(`SELECT visit_no, daily_no, game, result, issued_at <= ${cutoff} AS expired,
       visit_key=?2 AND result='pending' AND ${retryWindow}
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE parent_no=v.visit_no) AS retry
-    FROM game_visits v WHERE code=?1 AND issue_key GLOB 'v4:*'`).bind(code, key).first();
+    FROM game_visits v WHERE code=?1 AND issue_key GLOB 'v4:*'
+    ORDER BY (game=?3) DESC, (visit_key IS ?2) DESC, issued_at DESC LIMIT 1`).bind(code, key, game).first();
   if (same?.game === game) {
     if (same.retry && (game==='runner' || !same.expired)) return admitted(same);
     if (same.expired && (same.result==='unused' || same.retry)) return reply(410);
@@ -289,7 +291,7 @@ async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
           -- 이번 완료 직후 보관 한도를 넘겨 삭제되는 판은 순위에서도 제외한다.
           AND visit_no NOT IN (
             SELECT visit_no FROM game_visits WHERE game='character' AND finished_at IS NOT NULL
-              AND play_code=(SELECT play_code FROM game_visits WHERE visit_key=?)
+              AND (play_code,issue_day)=(SELECT play_code,issue_day FROM game_visits WHERE visit_key=?)
             ORDER BY visit_no DESC LIMIT -1 OFFSET 2
           )
           AND (question_types IS NULL OR instr(question_types, '"text"') = 0)
@@ -305,8 +307,9 @@ async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
   `).bind(key, reason, round, elapsedMs, history).first();
 }
 
-// 일반 발급과 즉시 입장이 같은 4자리 조합을 공유한다.
-function candidatesFor(count, attempt) {
+// 게임별 한국 발급일 안에서 수동·자동 발급이 같은 조합을 쓴다.
+// 자정 직전 발급한 미사용 코드는 원래의 5분이 끝날 때까지 겹치지 않게 한다.
+function candidatesFor(count, attempt, gameParam) {
   const random = crypto.getRandomValues(new Uint32Array(count * 2 + 8));
   const candidates = new Set(Array.from(random, n => String(n % 10000).padStart(6, '0')));
   // 마지막에는 전체 범위를 확인해 코드 소진과 무작위 충돌을 구별한다.
@@ -317,7 +320,11 @@ function candidatesFor(count, attempt) {
   )` : 'json_each(?1)';
   const sql = `WITH available AS MATERIALIZED (
     SELECT j.value AS code FROM ${source} j
-    WHERE NOT EXISTS (SELECT 1 FROM game_visits g WHERE g.code = j.value)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM game_visits g WHERE g.code=j.value AND g.game=${gameParam}
+        AND g.issue_day >= date(${cutoff},'+9 hours')
+        AND (g.issue_day=date('now','+9 hours') OR (g.result='unused' AND g.issued_at > ${cutoff}))
+    )
     LIMIT ?2
   )`;
   return { sql, values: JSON.stringify([...candidates]) };
@@ -334,9 +341,9 @@ async function restartVisit(db, { key, restartFrom, game, sameCode }, network, i
     : "v.result IN ('wrong','timeout') AND v.restart_until > unixepoch('now')";
   const row = await db.prepare(`
     INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result, game,
-      device, browser, entry_source, daily_no, ${columns})
+      device, browser, entry_source, daily_no, source_day, ${columns})
     SELECT 'v4:restart:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending', ?7,
-      ?3, ?4, ?5, ${nextDaily('?7')}, v.visit_no, v.play_code, ${runner?'CURRENT_TIMESTAMP':"unixepoch('now')"}
+      ?3, ?4, ?5, ${nextDaily('?7')}, v.issue_day, v.visit_no, v.play_code, ${runner?'CURRENT_TIMESTAMP':"unixepoch('now')"}
     FROM game_visits v WHERE v.visit_key=?6 AND v.game=?7 AND ${open}
       AND v.play_code IS NOT NULL AND ${eligible}
       AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.${parent}=v.visit_no)
@@ -359,7 +366,7 @@ async function startWithCode(db, { key, game }, network, info) {
   const eligible = `SELECT 1 FROM ${admissionFor(game)} WHERE enabled=1 AND auto_code=1
     AND EXISTS (SELECT 1 FROM game_access WHERE game='${game}' AND enabled=1)`;
   for (let i = 0; i < 4; i++) {
-    const { sql, values } = candidatesFor(1, i);
+    const { sql, values } = candidatesFor(1, i, '?6');
     const row = await db.prepare(`${sql}
       INSERT INTO game_visits(code, issue_key, visit_key, network, visited_at, result, game, device, browser, entry_source,
         started_at, last_seen, daily_no)
@@ -390,7 +397,7 @@ async function issue(db, { key, count = 1, retryOf, game }) {
 
   key = 'v4:' + key;
   for (let i = 0; i < 4; i++) {
-    const { sql, values } = candidatesFor(count, i);
+    const { sql, values } = candidatesFor(count, i, '?4');
     // 한 문장 안에서 기존 코드와 겹치지 않는 후보가 충분할 때만 전부 발급한다.
     // 첫 행은 기존 단건 키, 나머지는 같은 UUID에 코드 접미사를 붙여 재전송을 구분한다.
     const issued = await db.prepare(`${sql}
@@ -436,7 +443,12 @@ function withAccess({ character_open, runner_open, character_replay, runner_repl
     }, clock, ...values };
 }
 
-async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsOnly = false }) {
+function validDay(day) {
+  return day === 'all' || day === 'today' || (typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day)
+    && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day);
+}
+
+async function dashboard(db, { game, page = 1, query = '', filter = 'all', day = 'all', rowsOnly = false }) {
   const filters = {
     all: '1', unused: `v.result = 'unused' AND ${usableCode}`,
     expired: expiredCode,
@@ -448,17 +460,26 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
   };
   for (const type of questionTypes) filters['lost:' + type] = `(${failedType}) = '${type}'`;
   if (typeof rowsOnly !== 'boolean' || !positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
-    || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
+    || !validDay(day) || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
   const term = query.trim().toLowerCase();
   const parent=game==='runner' ? 'runner_from' : 'parent_no';
   const displayCode = "CASE WHEN v.issue_key GLOB 'v4:*' THEN substr(v.play_code, 3) ELSE v.code END";
-  const args = term ? [term] : [];
-  const search = term ? ` AND (instr(${displayCode}, ?1) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?1) > 0
+  const exact = /^\d{4}$/.test(term);
+  const args = term ? [exact ? '00' + term : term] : [];
+  const search = exact ? " AND v.play_code=?1 AND v.issue_key GLOB 'v4:*'"
+    : term ? ` AND (instr(${displayCode}, ?1) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?1) > 0
     OR instr(lower(v.device), ?1) > 0 OR instr(lower(v.browser), ?1) > 0 OR instr(v.entry_source, ?1) > 0)` : '';
+  // 입장 전에는 발급일을 쓴다. 정렬 인덱스와 같은 식을 시간 범위로 비교한다.
+  const date = day === 'today' ? "date('now','+9 hours')" : '?' + (args.length + 1);
+  if (day !== 'all' && day !== 'today') args.push(day);
+  const scope = day === 'all' ? '' : ` AND coalesce(v.visited_at,v.issued_at) >= datetime(${date},'-9 hours')
+    AND coalesce(v.visited_at,v.issued_at) < datetime(${date},'+15 hours')`;
   // 과거에 교체되어 결과 제출이 막힌 판은 준비·진행 중으로 되돌리지 않는다.
-  const selection = `FROM game_visits v LEFT JOIN game_visits c ON c.${parent} = v.visit_no
+  // 네 자리 검색에서는 정렬 순서로 모든 과거 판을 훑지 않고 해당 코드만 정렬한다.
+  const selection = `FROM game_visits v ${exact ? 'INDEXED BY visit_history' : ''}
+    LEFT JOIN game_visits c ON c.${parent} = v.visit_no
     LEFT JOIN game_visits p ON p.visit_no = v.${parent}
-    WHERE v.game='${game}' AND ${filters[filter]}${search}`;
+    WHERE v.game='${game}' AND ${filters[filter]}${search}${scope}`;
   const now = Math.floor(Date.now() / 1000);
   // 목록만 자동 갱신할 때는 한 행 더 읽어 다음 페이지 유무를 확인한다.
   const statements = [
@@ -493,7 +514,7 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
       WHERE a.blocked = 1 OR (a.blocked = 0 AND a.window_start > ? AND (a.visits >= 3 OR a.attempts >= 3))
       ORDER BY a.blocked DESC, a.last_seen DESC`).bind(now - WINDOW)
   ];
-  if (!rowsOnly && (term || (filter !== 'all' && filter !== 'unused'))) {
+  if (!rowsOnly && (scope || term || (filter !== 'all' && filter !== 'unused'))) {
     const count = db.prepare('SELECT count(*) AS n ' + selection);
     statements.push(args.length ? count.bind(...args) : count);
   }
@@ -508,10 +529,9 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
 
 // 참여 날짜는 시작 시각, 코드 통계는 발급 시각이 기준이다. 둘 다 한국 시각으로 구분한다.
 async function statistics(db, { game, day = 'today' }) {
+  if (!validDay(day)) return reply(400);
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   if (day === 'today') day = today;
-  if (day !== 'all' && (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)
-    || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) return reply(400);
 
   function group(fields, suffix = '', codes = false, join = '') {
     const column = codes ? 'issued_at' : playStart;
@@ -568,8 +588,8 @@ async function admin(db, body) {
       const {results} = await db.prepare(`
         SELECT daily_no, visited_at, round_no, elapsed_ms, prize_at,
           CASE WHEN runner_lost_at IS NOT NULL THEN 'lost' ELSE result END AS result, runner_record
-        FROM game_visits WHERE game=?1 AND play_code=(
-          SELECT play_code FROM game_visits WHERE game=?1 AND visit_no=?2 AND visited_at IS NOT NULL
+        FROM game_visits WHERE game=?1 AND (play_code,issue_day)=(
+          SELECT play_code,issue_day FROM game_visits WHERE game=?1 AND visit_no=?2 AND visited_at IS NOT NULL
         ) AND (finished_at IS NOT NULL OR runner_lost_at IS NOT NULL)
         ORDER BY visit_no DESC LIMIT 3`).bind(body.game,body.no).all();
       return reply(200,{rows:results.map(({runner_record,...row})=>({...row,run:runner_record && JSON.parse(runner_record)}))});

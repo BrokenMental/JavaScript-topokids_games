@@ -50,6 +50,19 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
     {code:'004321',parent_no:2,inherited_code:null});
   assert.throws(()=>db.exec('UPDATE game_visits SET resumed_from=2 WHERE visit_no=3'),/UNIQUE/);
   assert.throws(()=>db.exec("UPDATE game_visits SET inherited_code='000042' WHERE visit_no=3"),/CHECK/);
+  db.exec(migration('0013_visit_history'));
+  db.exec(migration('0014_resume_lookup'));
+  db.exec(`UPDATE game_visits SET code='000042', issued_at='2026-12-30 14:59:59' WHERE visit_no=3;
+    UPDATE game_visits SET resumed_from=3, inherited_code='000042' WHERE visit_no=4;
+    UPDATE game_visits SET code='000043', runner_lost_at=visited_at WHERE visit_no=5;
+    UPDATE game_visits SET game='runner', runner_from=5, runner_code='000043' WHERE visit_no=6;`);
+  const before=db.prepare('SELECT * FROM game_visits ORDER BY visit_no').all();
+  db.exec(migration('0015_daily_codes'));
+  const after=db.prepare('SELECT * FROM game_visits ORDER BY visit_no').all();
+  assert.deepEqual(after.map(({source_day,issue_day,...row})=>row),before.map(row=>({...row})));
+  assert.equal(after[3].issue_day,'2026-12-30');
+  assert.equal(after[5].issue_day,after[4].issue_day);
+  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
 });
 
@@ -734,16 +747,113 @@ test('기존 6자리 기록과 새 4자리 코드를 분리하고 잘못된 길�
   assert.equal((await admin('list', { query: '000042' })).total, 0);
 });
 
-test('전날 다른 게임이 발급한 코드도 제외하고 남은 4자리 수량이 부족하면 일부만 발급하지 않는다', async t => {
+test('게임별로 매일 1만 개를 발급하고 남은 수량이 부족하면 일부만 발급하지 않는다', async t => {
   const { db, issue, admin } = await setup(t);
   db.exec("WITH RECURSIVE nums(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM nums WHERE n<9998) " +
     "INSERT INTO game_visits(code, issue_key, game, issued_at) " +
-    "SELECT printf('%06d',n),'v4:'||n,'runner',datetime('now','-1 day') FROM nums");
+    "SELECT printf('%06d',n),'v4:'||n,'character',CURRENT_TIMESTAMP FROM nums");
   t.mock.method(crypto, 'getRandomValues', a => a.fill(0));
   assert.equal((await admin('issue', { key: uuid(), count: 2 })).status, 507);
   assert.equal((await issue()).code, '9999');
   assert.equal((await issue()).status, 507);
   assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n, 10000);
+  assert.equal((await admin('issue',{game:'runner',key:uuid()})).code,'0000');
+  db.exec("UPDATE game_visits SET issued_at=datetime('now','-1 day') WHERE game='character'");
+  assert.equal((await issue()).code,'0000');
+  assert.throws(()=>db.exec("INSERT INTO game_visits(code,issue_key) VALUES ('000000','duplicate')"),/UNIQUE/);
+});
+
+for (const game of ['character','runner']) {
+  test(game+' 전날 255번 이후 같은 코드 재발급과 원래 이용자의 재시작·기록·지급을 구분한다', async t=>{
+    const {db,admin,send,finish}=await setup(t);
+    await admin('access',{game,enabled:true,confirmed:true});
+    t.mock.method(crypto,'getRandomValues',a=>a.fill(42));
+    const enter=body=>send('/api/start',{game,...body});
+    const save=key=>finish(key,game==='runner'?{game,reason:'lost'}:success);
+    const history=no=>admin('history',{game,no});
+    const {code}=await admin('issue',{game,key:uuid()});
+    assert.equal(code,'0042');
+    const key=uuid();
+    const first=await enter({key,code});
+    await save(key);
+    if(game==='character') assert.equal((await admin('prize',{no:first.visitNo})).status,200);
+    db.exec("UPDATE game_visits SET daily_no=255, issued_at=datetime('now','-1 day'), visited_at=datetime('now','-1 day')");
+    const yesterday=db.prepare('SELECT issue_day FROM game_visits').get().issue_day;
+    await admin('directEntry',{game,confirmed:true,enabled:true,autoCode:true});
+    let current=uuid();
+    const auto=await enter({key:current,direct:true});
+    assert.equal(auto.code,code);
+    assert.equal(auto.dailyNo,1);
+    assert.equal((await enter({key:current,direct:true})).visitNo,auto.visitNo);
+    assert.equal((await enter({key:uuid(),code})).status,409);
+    for(let i=1;i<=4;i++){
+      const result=await save(current);
+      assert.equal(result.status,200);
+      if(game==='character') assert.equal(result.standing.total,1+Math.min(i,3));
+      if(i<4) {
+        const next=uuid();
+        assert.equal((await enter({key:next,restartFrom:current,sameCode:true})).dailyNo,i+1);
+        current=next;
+      }
+    }
+    const other=uuid();
+    const restarted=await enter({key:other,restartFrom:key,sameCode:true});
+    assert.equal(restarted.dailyNo,5);
+    await save(other);
+    const records=(await history(first.visitNo)).rows;
+    assert.deepEqual(records.map(r=>r.daily_no),[5,255]);
+    if(game==='character')assert.ok(records[1].prize_at);
+    const list=day=>admin('list',{game,query:code,day});
+    assert.equal((await list(yesterday)).total,1);
+    const today=await list('today');
+    assert.equal(today.total,4);
+    assert.equal(today.issuedCount,2);
+    assert.deepEqual((await history(today.rows.find(r=>r.daily_no===4).visit_no)).rows.map(r=>r.daily_no),[4,3,2]);
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  });
+}
+
+test('참여 내역 날짜와 상태·검색·페이지는 한국 자정과 미입장 발급일을 기준으로 함께 적용한다',async t=>{
+  const {db,admin}=await setup(t);
+  const list=props=>admin('list',{day:'2026-12-31',...props});
+  for(const day of ['2026-02-29','2026-1-1','',null,{}]) assert.equal((await list({day})).status,400);
+  const add=db.prepare("INSERT INTO game_visits(code,issue_key,issued_at) VALUES (?,?,?)");
+  for(let n=0;n<14;n++) add.run(String(n).padStart(6,'0'),'v4:'+n,
+    n===0?'2026-12-30 14:59:59':n===13?'2026-12-31 15:00:00':n===12?'2026-12-31 14:59:59':'2026-12-30 15:00:00');
+  assert.equal((await list()).total,12);
+  assert.equal((await list({page:2})).rows.length,2);
+  assert.equal((await list({rowsOnly:true})).hasMore,true);
+  assert.equal((await list({query:'0012'})).total,1);
+  assert.equal((await list({query:'12-31'})).total,12);
+  assert.equal((await list({query:'0013'})).total,0);
+  assert.equal((await list({filter:'clear'})).total,0);
+  assert.equal((await list({day:'all'})).total,14);
+});
+
+test('자정 전 미사용 코드의 5분을 보장하고 새날 입장·재전송과 만료 후 재발급을 구분한다',async t=>{
+  const {db,env,issue,start,admin}=await setup(t);
+  const prepare=env.DB.prepare;
+  const {midnight,today,yesterday}=db.prepare(`SELECT datetime(date('now','+9 hours'),'-9 hours') midnight,
+    date('now','+9 hours') today, date('now','+9 hours','-1 day') yesterday`).get();
+  let utc=midnight;
+  env.DB.prepare=sql=>prepare(sql.replace(/'now'|CURRENT_TIMESTAMP/g,"'"+utc+"'"));
+  db.prepare(`INSERT INTO game_visits(code,issue_key,issued_at) VALUES
+    ('000042','v4:live',datetime(?1,'-1 minute')),('000044','v4:expires',datetime(?1,'-1 minute'))`).run(midnight);
+  let candidate=42;
+  t.mock.method(crypto,'getRandomValues',a=>{a.fill(43);a[0]=candidate;return a;});
+  assert.equal((await issue()).code,'0043');
+  const key=uuid();
+  const visit=await start('0042',key);
+  assert.equal(visit.dailyNo,1);
+  assert.equal((await admin('list',{day:today,query:'0042'})).total,1);
+  assert.equal((await admin('list',{day:yesterday,query:'0042'})).total,0);
+  assert.equal((await issue()).code,'0042');
+  assert.equal((await start('0042',key)).visitNo,visit.visitNo);
+  assert.equal((await start('0042')).dailyNo,2);
+  utc=midnight.slice(0,14)+'04:00';
+  assert.equal((await start('0044')).status,410);
+  candidate=44;
+  assert.equal((await issue()).code,'0044');
 });
 
 test('발급 후 5분에 입장은 만료되고 이미 시작한 판은 결과를 제출할 수 있다', async t => {
@@ -948,6 +1058,8 @@ test('기존 클리어는 집계에 포함하고 동시 저장과 재전송은 �
 
 test('게임별 입장 순번은 한국 날짜별로 부여하며 미사용·실패·재전송은 건너뛴다',async t=>{
   const {admin,db,send,start,issue}=await setup(t);
+  let number=0;
+  t.mock.method(crypto,'getRandomValues',a=>a.fill(++number));
   const first=await issue(), second=await issue(), unused=await issue();
   const game='runner';
   const run=await admin('issue',{game,key:uuid()});
@@ -1145,6 +1257,8 @@ test('신규 입장 네 조합에서 게임 주소와 관리자, 기존 판과 �
 
 test('달리기 발급과 입장은 게임별로 분리하고 동시 제출과 응답 유실을 구별한다',async t=>{
   const {admin, db, issue, start, send, finish}=await setup(t);
+  let number=0;
+  t.mock.method(crypto,'getRandomValues',a=>a.map(()=>++number));
   const game='runner', issueKey=uuid();
   const issueRuns=()=>admin('issue',{game,count:3,key:issueKey});
   const {tickets}=await issueRuns();

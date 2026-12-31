@@ -956,7 +956,7 @@
     }
     #admin.runner :is(.rounds,#play-stats-container),
     #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
-    #admin #report-date { width: 155px; }
+    #admin :is(#report-date,#entry-date) { width: 155px; }
     #report .bar { margin-bottom: 16px; }
     #report h2 { font-size: 1.12rem; }
     #report .metrics, .report-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -1065,6 +1065,7 @@
       #admin #ticket { font-size: 1.6rem; }
       #admin .ledger .bar, #admin .foot { padding: 14px; }
       #admin #find-form { display: grid; grid-template-columns: 1fr auto auto; width: 100%; gap: 6px; }
+      #find-form label { grid-column: 1 / -1; }
       #admin #query { grid-column: 1 / -1; width: 100%; font-size: 1rem; }
       #admin .foot { justify-content: center; }
       #admin thead { display: none; }
@@ -1261,6 +1262,7 @@
         <h2><span id="ledger-title">참여 내역</span> <span id="matches"></span></h2>
         <form id="find-form">
           <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="코드, 날짜, 기기, 경로">
+          <label>입장일 <input type="date" id="entry-date"></label>
           <select id="filter" aria-label="상태 필터">
             <option value="all">전체 상태</option><option value="active">최근 1분 접속</option>
             <option value="auto">코드 자동 발급</option><option value="unused">미사용</option>
@@ -1273,7 +1275,7 @@
           <button type="submit">검색</button><button type="reset">검색 초기화</button>
         </form>
       </div>
-      <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
+      <p id="unused-hint" hidden>입장 전 코드만 표시합니다. 발급 5분 후 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
         <table aria-label="최근 입장 및 발급 순">
           <thead><tr><th>입장 번호</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>진행 상태</th><th>접속 환경</th><th>관리</th></tr></thead>
@@ -1281,7 +1283,7 @@
         </table>
         <p id="empty-list" hidden>조건에 맞는 기록이 없습니다.</p>
       </div>
-      <div class="foot"><span>한국 시각 · 10건씩 · <span id="refresh-note"></span></span>
+      <div class="foot"><span>한국 시각 · 미입장 시 발급일 기준 · 10건씩 · <span id="refresh-note"></span></span>
         <nav aria-label="페이지 이동"><button id="prev-page">이전</button><span id="page-label"></span><button id="next-page">다음</button></nav>
       </div>
     </div>
@@ -2884,7 +2886,8 @@
       const login = get('admin-login');
       const password = get('admin-password');
       const desk = get('admin');
-      const state = { game: 'character', page: 1, query: '', filter: 'all' };
+      const state = { game: 'character', page: 1, query: '', filter: 'all', day: 'all' };
+      const entryDate = get('entry-date');
       const gameNames = { character: '토포키즈 퀴즈', runner: '토포키즈 달리기' };
       const running = () => state.game === 'runner';
       let activeHelp;
@@ -2956,7 +2959,7 @@
       const cellLabels = [...get('ledger-table').querySelectorAll('th')].map(el => el.textContent);
       const kst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit',
         day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-      const stamp = s => s ? kst.format(new Date(s.replace(' ', 'T') + 'Z')).slice(5) : '—';
+      const stamp = (s,from=5) => s ? kst.format(new Date(s.replace(' ', 'T') + 'Z')).slice(from) : '—';
       function playTimes(row) {
         const start = row.started_at ? stamp(row.started_at) : '-';
         const end = row.finished_at ? stamp(row.finished_at) : '-';
@@ -3132,7 +3135,7 @@
         get('admin-note').hidden = !text;
       }
       function failure(error) {
-        if (error === 507) return '남은 4자리 코드가 발급 수량보다 적습니다. 발급 수량을 줄여 주세요.';
+        if (error === 507) return '오늘 남은 코드가 부족합니다. 수량을 줄이거나 내일 다시 시도하세요.';
         if (error === 403) return '관리자 권한을 확인한 뒤 다시 로그인하세요.';
         if (error === 409) return '이미 처리됐거나 상태가 바뀌었습니다. 내역을 다시 확인하세요.';
         return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
@@ -3149,7 +3152,7 @@
         list.textContent=data.rows.length?'':'아직 완료한 판이 없습니다.';
         for (const p of data.rows) {
           const card=el('article'), r=p.run;
-          card.append(el('strong',stamp(p.visited_at)+' · '+entryLabel(p.daily_no)));
+          card.append(el('strong',stamp(p.visited_at,0)+' · '+entryLabel(p.daily_no)));
           const text=game==='runner' ? (r ? r.distance+'m · '+resultSeconds(r.ms)+' · 별 '+r.stars+'개 · 피버 '+r.fevers+'회 · 최대 콤보 '+r.combo : '탈락 · 상세 기록 없음')
             : p.round_no+'R '+labels[p.result]+' · '+resultSeconds(p.elapsed_ms)+(p.prize_at?' · 지급 완료':'');
           card.append(el('p',text));
@@ -3276,7 +3279,6 @@
         const total = data.total ?? (data.hasMore ? null : offset + data.rows.length);
         get('matches').textContent = total === null ? (offset + 1) + '–' + (offset + data.rows.length) + '번째'
           : total.toLocaleString('ko-KR') + '건';
-        get('empty-list').textContent = unused && !state.query ? '남은 미사용 코드가 없습니다.' : '조건에 맞는 기록이 없습니다.';
         get('empty-list').hidden = !!data.rows.length;
         const ticket = get('ticket');
         const usable = code => data.rows.some(row => row.code === code && row.result === 'unused');
@@ -3568,6 +3570,8 @@
           get('issue-count').value = '1';
           state.page = 1;
           state.query = get('query').value = '';
+          entryDate.value = '';
+          state.day = 'all';
           state.filter = get('filter').value = batch || state.filter === 'unused' ? 'unused' : 'all';
           window.scrollTo(0, 0);
         }
@@ -3583,6 +3587,7 @@
         change(pendingIssue);
       }
       function search() {
+        state.day = entryDate.value || 'all';
         state.page = 1;
         state.query = get('query').value.trim();
         state.filter = get('filter').value;
@@ -3595,6 +3600,7 @@
       get('reload-data').onclick = () => refresh();
       get('find-form').onsubmit = event => { event.preventDefault(); search(); };
       get('find-form').onreset = () => setTimeout(search, 0);
+      entryDate.onchange = search;
       get('filter').onchange = search;
       get('manage-game').onchange = event => {
         if (pendingIssue && !confirm('이전 발급 응답이 없습니다. 전환하면 발급 내역을 직접 확인해야 합니다. 전환할까요?')) {
@@ -3622,6 +3628,7 @@
         }
         get('filter').value = 'all';
         get('query').value = '';
+        entryDate.value = '';
         search();
       };
       get('prev-page').onclick = () => { state.page--; refresh(); };
