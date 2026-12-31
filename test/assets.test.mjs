@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
 
@@ -15,6 +16,58 @@ test('메인 카드에는 짧은 이름을 쓰고 게임과 관리자에는 전�
     assert.ok(page.replace(/<\/?em>/g,'').includes('>'+name+'</h1>'));
     assert.ok(quiz.includes('role="switch" disabled>'+name+'</button>'));
   }
+});
+
+test('세 공개 화면의 공유 미리보기는 각 화면의 주소와 제목, 공용 PNG를 쓴다', () => {
+  const root = 'https://game.topokids.workers.dev/';
+  const path = 'images/share-v1.png';
+  const image = read(path);
+  assert.equal(image.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.ok(read('.assetsignore').toString().split(/\r?\n/).includes('!/'+path));
+  for (const route of ['', 'find/', 'runner/']) {
+    const head = read(route+'index.html').toString().split('</head>')[0];
+    const meta = Object.fromEntries(Array.from(head.matchAll(/<meta property="og:([^"]+)" content="([^"]+)"/g), m => [m[1],m[2]]));
+    assert.equal(meta.url,root+route);
+    assert.equal(meta.title,head.match(/<title>(.+)<\/title>/)[1]);
+    assert.equal(meta.image,root+path);
+    assert.equal(+meta['image:width'],image.readUInt32BE(16));
+    assert.equal(+meta['image:height'],image.readUInt32BE(20));
+    assert.ok(meta.description && meta['image:alt']);
+  }
+});
+
+test('QR에서 공용 주소만 공유하고 취소 시 복사하지 않으며 미지원 시 복사로 대체한다', async () => {
+  const home = read('index.html').toString();
+  const url = 'https://game.topokids.workers.dev/';
+  const copies = [];
+  const navigator = { clipboard:{writeText:value=>copies.push(value)} };
+  const dialog = {querySelector:()=>({}),showModal(){}};
+  const nodes = {qr:{},share:{},'share-status':{},'share-url':{select(){}}};
+  const document = {
+    title:'토포키즈를 즐겨라!', documentElement:{dataset:{}}, querySelectorAll:()=>[],
+    querySelector:s=>s==='dialog'?dialog:s==='meta[property="og:url"]'?{content:url}:{},
+    getElementById:id=>nodes[id]
+  };
+  runInNewContext(home.match(/<script>([\s\S]*?)<\/script>/)[1],{document,navigator,addEventListener(){},
+    location:{href:url+'?private=1#private'}});
+  nodes.qr.onclick();
+  let payload;
+  navigator.share = data=>{ payload=data; };
+  await nodes.share.onclick();
+  assert.deepEqual({...payload},{title:document.title,url});
+  navigator.share = ()=>{ throw new DOMException('','AbortError'); };
+  await nodes.share.onclick();
+  assert.deepEqual(copies,[]);
+  delete navigator.share;
+  await nodes.share.onclick();
+  assert.deepEqual(copies,[url]);
+  delete navigator.clipboard;
+  await nodes.share.onclick();
+  assert.equal(nodes['share-url'].value,url);
+  assert.equal(nodes['share-url'].hidden,false);
+  nodes.qr.onclick();
+  assert.equal(nodes['share-url'].hidden,true);
+  assert.equal(nodes['share-status'].textContent,'');
 });
 
 test('토포키즈 퀴즈에서 사용하는 모든 그림과 HTML이 500KB 미만이다', () => {

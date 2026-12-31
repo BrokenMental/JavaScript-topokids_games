@@ -10,7 +10,7 @@ const origin = 'http://' + host + ':' + port;
 async function asset(url) {
   const path = decodeURIComponent(new URL(url).pathname);
   const html = ['/', '/find/', '/runner/'].includes(path);
-  if (!html && path!=='/find/memory.mp3' && !/^\/images\/(?:game-qr\.png|logo\.webp|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path)
+  if (!html && path!=='/find/memory.mp3' && !/^\/images\/(?:game-qr\.png|share-v1\.png|logo\.webp|topokids-v1\.webp|[가-힣]+\/character\.webp)$/.test(path)
       && !/^\/runner\/images\/(?:[a-z]+|[가-힣]+\/character)\.webp$/.test(path))
     return new Response(null, { status: 404 });
   const type = html ? 'text/html; charset=utf-8' : path.endsWith('.mp3') ? 'audio/mpeg' : path.endsWith('.png') ? 'image/png' : 'image/webp';

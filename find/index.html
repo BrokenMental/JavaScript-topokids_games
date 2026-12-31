@@ -6,6 +6,15 @@
   <meta name="theme-color" content="#f4f0ff">
   <link rel="icon" type="image/webp" href="/images/쵸리/character.webp?v=2">
   <title>토포키즈 퀴즈</title>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://game.topokids.workers.dev/find/">
+  <meta property="og:title" content="토포키즈 퀴즈">
+  <meta property="og:description" content="5초 안에 토포키즈 친구를 찾아보세요!">
+  <meta property="og:image" content="https://game.topokids.workers.dev/images/share-v1.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="토포키즈 친구들과 로고">
+  <meta name="twitter:card" content="summary_large_image">
   <style>
     :root {
       font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
@@ -1493,7 +1502,7 @@
   </dialog>
   <script>
     const GAME_CONFIG = {
-      // 미리보기와 일반 정적 서버는 운영 기록에 포함하지 않는다.
+      // 미리보기·정적 서버는 기록 제외
       recordVisits: !!document.documentElement.dataset.access || ['https://game.topokids.workers.dev', 'http://localhost:8787',
         'http://127.0.0.1:8787'].includes(location.origin),
       instagramId: 'topokki_08',
@@ -1508,10 +1517,10 @@
         ['pieces', 'sequence'], ['missingName', 'missingPicture']
       ],
       sequenceLengths: [2, 3, 3, 3, 5],
-      // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
+      // 순서별 힌트 크기 (짧은 변 기준)
       hintSizes: [0.50, 0.65, 0.40, 0.35, 0.30],
       useImages: 'auto',
-      // 각 캐릭터의 바깥 윤곽이 포함되는 세 위치 [가로, 세로]
+      // 윤곽이 보이는 세 위치 [가로, 세로]
       characters: {
         '쵸리': [[0.26, 0.16], [0.33, 0.82], [0.82, 0.58]],
         '꾸리': [[0.30, 0.16], [0.83, 0.39], [0.21, 0.60]],
@@ -1538,7 +1547,7 @@
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
     });
     const get = (id) => document.getElementById(id);
-    // HTML에 먼저 등장한 로고는 스크립트 실행 전에 이미 실패했을 수 있다.
+    // 스크립트 실행 전 로고 실패도 처리한다.
     for (const img of document.images) {
       const retry = () => {
         img.onerror = null;
@@ -1613,7 +1622,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
     }
 
-    // 입장 요청보다 먼저 잠그고, 결과가 저장되거나 탭을 떠나면 반환한다.
+    // 입장 전 잠금, 저장·이탈 시 해제
     const turnKey = STORAGE_KEY + '-active';
     let releaseTurn;
     let claiming = false;
@@ -1632,7 +1641,7 @@
             }).catch(reject);
           });
         } else {
-          // Web Locks를 지원하지 않는 브라우저에서는 닫힌 탭의 표시가 만료되게 한다.
+          // Web Locks 미지원 시 닫힌 탭 표시 만료
           const token = Math.random().toString(36);
           const owner = () => JSON.parse(localStorage.getItem(turnKey) || 'null');
           const renew = () => localStorage.setItem(turnKey, JSON.stringify({ token, until: Date.now() + 45000 }));
@@ -1706,7 +1715,7 @@
       codeDialog.showModal();
     }
 
-    // 새 판이 승인되기 전에는 취소하거나 오류가 나도 이전 결과를 유지한다.
+    // 승인 전 취소·오류에도 이전 결과 유지
     function enterFind(key, code, previous) {
       if (previous) localStorage.removeItem(STORAGE_KEY);
       visitKey = key;
@@ -1727,7 +1736,7 @@
           if (previous?.visitKey !== replay.visitKey) return location.reload();
           if (!characters.length) await prepareArtwork();
         }
-        // 응답이 끊겼을 때 같은 탭의 재시도에만 동일한 번호를 사용한다.
+        // 응답 유실 시 같은 탭에서만 번호 재사용
         const key = sessionStorage.getItem(DIRECT_KEY) || crypto.randomUUID();
         sessionStorage.setItem(DIRECT_KEY, key);
         const answer = await postData('/api/start', { key, direct: true, replay: !!replay });
@@ -1983,7 +1992,7 @@
       restart.disabled = true;
       try {
         if (readResult()?.visitKey !== value.visitKey) return location.reload();
-        // 새 판의 응답을 놓쳐도 같은 키로 다시 확인할 수 있게 먼저 저장한다.
+        // 응답 유실에 대비해 재확인 키부터 저장
         value.nextKey ??= crypto.randomUUID();
         saveResult(value);
         if (!characters.length) await prepareArtwork();
@@ -2007,7 +2016,7 @@
 
     async function loadCharacter([name, centers], retry = false) {
       const url = `/images/${encodeURIComponent(name)}/character.webp?v=2`;
-      // 첫 준비의 대기 예산 6초를 나눠 쓰고, 사용자가 다시 누르면 6초를 온전히 쓴다.
+      // 첫 시도는 6초 분할, 수동 재시도는 6초 전부 사용
       const limits = retry ? [6000] : [3300, 2400];
       for (const [attempt, limit] of limits.entries()) {
         if (attempt) await new Promise(resolve => setTimeout(resolve, 300));
@@ -2048,7 +2057,7 @@
       for (const entry of loaded) {
         if (!entry) continue;
         const { character, sample } = entry;
-        // 폴더명이 달라도 실제 그림이 같으면 한 번만 출제한다.
+        // 폴더가 달라도 같은 그림은 한 번만 출제
         if (samples.some(other => samePixels(other, sample))) continue;
         samples.push(sample);
         characters.push(character);
@@ -2106,7 +2115,7 @@
       return items;
     }
 
-    // 터치에서는 :active가 손을 뗀 뒤에만 적용되는 브라우저도 있다.
+    // 일부 터치 환경은 손을 떼야 :active 적용
     document.addEventListener('pointerdown', event => {
       if (event.pointerType === 'mouse' || !event.isPrimary) return;
       const key = event.target.closest('button:enabled');
@@ -2283,7 +2292,7 @@
           ? '그림과 똑같은 친구를 골라요.' : '그림을 보고 그 친구의 이름을 골라요.' };
       }
       if (type === 'pieces' && characters.every(c => c.centers.length)) {
-        // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
+        // 가장자리 보정 후 원본 픽셀로 겹침 검사
         for (const point of hintPoint ? [hintPoint] : shuffle([...target.centers])) {
           const hintArea = cropBounds(target.image, point);
           const answerPoints = target.centers.filter(other => {
@@ -2331,7 +2340,7 @@
     }
 
     function prepareRound(moveFocus, saved) {
-      // 알림이 지연돼도 힌트와 선택 시간에 영향을 주지 않는다.
+      // 알림 지연과 무관하게 힌트·선택 시간 유지
       if (visitKey && GAME_CONFIG.recordVisits) {
         clearTimeout(readySync?.timer);
         readySync = { attempt: 0 };
@@ -2362,7 +2371,7 @@
       layout = { type: question.type, hintPoint: question.hintPoint, members: question.members?.map(c => c.name),
         entered: sequence && original?.type === 'sequence' ? original.entered : 0,
         deck: deck.map(({ choice, point }) => ({ name: choice.name ?? choice, point })) };
-      // 숨은 카드를 측정하지 않고 게임판에서 간격과 여백을 뺀다.
+      // 숨은 카드 크기는 게임판에서 간격·여백을 빼서 계산
       const cell = Math.ceil(Math.min(innerWidth, 480) / columns) - 14;
       const side = Math.max(128, Math.min(144, cell) * portraitScale);
       cards.replaceChildren(...deck.map((item, i) => makeCard(item, i, side)));
@@ -2460,7 +2469,7 @@
       frame = requestAnimationFrame(wait);
     }
 
-    // 복원용 그림은 결과 화면의 최대 표시 크기(100 CSS px)의 두 배까지만 보관한다.
+    // 복원본은 표시 최대 폭(100px)의 2배로 제한
     function reviewCanvas(canvas) {
       if (canvas.width <= 200) return canvas;
       const copy = document.createElement('canvas');
@@ -2471,7 +2480,7 @@
 
     function prepareReviewHint(current) {
       if (!(current.hint instanceof HTMLCanvasElement)) return;
-      // 힌트를 보여 주는 동안 인코딩한다. 복원 직후 바로 답을 눌러도 저장은 동기적으로 끝낸다.
+      // 힌트 중 인코딩해 복원 직후 선택도 동기 저장
       reviewCanvas(current.hint).toBlob(blob => {
         if (!blob || current !== question) return;
         const reader = new FileReader();
@@ -2531,7 +2540,7 @@
       }
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
       else {
-        // 무작위로 뽑은 힌트와 선택한 조각을 그대로 복원한다.
+        // 힌트와 선택 조각 원본 복원
         const sequence = question.type === 'sequence';
         const hint = sequence ? { path: layout.members }
           : question.type === 'missingPicture' ? { names: layout.members }
@@ -2555,7 +2564,7 @@
       } catch {
         showMessage('결과를 저장할 수 없습니다. 새로고침하면 이 결과가 사라질 수 있습니다.');
       }
-      // 마지막 정답은 표시 도중 새로고침해도 복원되도록 먼저 저장한다.
+      // 표시 중 새로고침에 대비해 마지막 정답 선저장
       if (reason === 'clear') afterFeedback(() => showResult(outcome, true, true));
       else showResult(outcome, true, true);
     }
@@ -2637,7 +2646,7 @@
 
     function showReview(value) {
       const review = get('review');
-      // 이전 기록에는 원래 조각이 없어 탈락한 라운드의 유형과 선택만 사용한다.
+      // 조각 없는 구 기록은 탈락 유형과 선택만 사용
       const previous = value.attempts?.[value.round - 1];
       const mistake = value.mistake ?? (previous && {
         prompt: previous.label,
@@ -2728,7 +2737,7 @@
         item.append(image, friend.name);
         group.append(item);
       }
-      // 두 묶음을 같은 거리만큼 옮겨 한 바퀴가 끝나는 지점을 이어 붙인다.
+      // 두 묶음을 같은 거리만큼 옮겨 끊김 없이 반복
       const copy = group.cloneNode(true);
       copy.setAttribute('aria-hidden', 'true');
       strip.style.setProperty('--parade-time', GAME_CONFIG.paradeSeconds + 's');
@@ -2800,7 +2809,7 @@
       showMessage('');
       intro.hidden = true;
       if (saved) {
-        // 이전 버전의 진행 기록에는 고정 순서만 있었다.
+        // 구 기록은 고정 순서만 사용
         types = saved.types ?? ['picture', 'findByName', 'chooseName', 'pieces', 'pieces'];
         targets = characters.length >= 2 ? saved.targets.map(findFriend) : saved.targets.map(() => null);
         if (!['ready', 'meet'].includes(saved.phase)) return enterRounds(saved);
@@ -3070,7 +3079,7 @@
         if (ready) (setup ? setupKey : password).focus();
       }
       async function passwordProof(value, salt) {
-        // 무료 Worker의 CPU 사용량을 줄이기 위해 브라우저에서 키를 유도한다.
+        // Worker CPU 절약을 위해 브라우저에서 키 유도
         const bytes = new TextEncoder();
         const key = await crypto.subtle.importKey('raw', bytes.encode(value), 'PBKDF2', false, ['deriveBits']);
         const bits = await crypto.subtle.deriveBits({

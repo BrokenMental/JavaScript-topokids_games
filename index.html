@@ -6,6 +6,15 @@
   <meta name="theme-color" content="#fff8df">
   <meta name="application-name" content="토포키즈를 즐겨라!">
   <title>토포키즈를 즐겨라!</title>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://game.topokids.workers.dev/">
+  <meta property="og:title" content="토포키즈를 즐겨라!">
+  <meta property="og:description" content="토포키즈 친구들과 퀴즈와 달리기를 즐겨 보세요!">
+  <meta property="og:image" content="https://game.topokids.workers.dev/images/share-v1.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="토포키즈 친구들과 로고">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/images/쵸리/character.webp?v=2">
   <style>
     :root { --ink:#242340; font-family:system-ui,"Malgun Gothic",sans-serif; color:var(--ink); }
@@ -61,10 +70,16 @@
     footer a { white-space:nowrap; }
     button:hover { background:#ffe8ac; }
     #notice:not(:empty) { margin:20px 0 -10px; font-weight:750; }
-    dialog { padding:18px; border:3px solid; border-radius:24px; color:inherit; max-width:92vw; }
+    dialog { width:clamp(216px,min(68vw,55dvh),290px); box-sizing:content-box; padding:16px;
+      border:3px solid; border-radius:24px; color:inherit; max-width:calc(100vw - 62px); }
     dialog::backdrop { background:rgba(8,7,22,.8); }
-    dialog img { display:block; width:min(68vw,55dvh,290px); height:auto; }
-    dialog button { width:100%; color:inherit; background:#ffe383; font-size:17px; }
+    dialog img { display:block; width:min(100%,55dvh); height:auto; margin:auto; }
+    dialog form { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:6px; }
+    dialog button { color:inherit; font-size:16px; padding:0 14px; }
+    #share { background:#ffe383; padding:0 6px; }
+    #share:hover { background:#ffd04f; }
+    #share-status:not(:empty) { margin-top:10px; font-size:14px; font-weight:700; }
+    #share-url { margin-top:6px; padding:8px; width:100%; font-size:16px; }
     @media (max-width:660px) {
       main { padding:12px 4vw; }
       .logo { width:clamp(108px,21svh,168px); }
@@ -174,7 +189,17 @@
     </footer>
     <dialog aria-label="게임 선택 화면 접속 QR">
       <img width="980" height="980" alt="게임 선택 화면 접속 QR 코드">
-      <form method="dialog"><button>닫기</button></form>
+      <form method="dialog">
+        <button id="share" type="button">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/>
+          </svg>
+          URL 공유
+        </button>
+        <button>닫기</button>
+      </form>
+      <p id="share-status" role="status"></p>
+      <input id="share-url" aria-label="게임 접속 URL" readonly hidden>
     </dialog>
   </main>
   <script>
@@ -204,6 +229,30 @@
       link.href='intent:'+link.href.slice(6)+'#Intent;scheme=https;package=com.instagram.android;S.browser_fallback_url='+encodeURIComponent(link.href)+';end';
     }
     const dialog = document.querySelector('dialog');
+    const shareUrl = document.querySelector('meta[property="og:url"]').content;
+    const shareStatus = document.getElementById('share-status');
+    const urlField = document.getElementById('share-url');
+    document.getElementById('share').onclick = async () => {
+      shareStatus.textContent = '';
+      urlField.hidden = true;
+      if (navigator.share) {
+        try {
+          await navigator.share({title:document.title, url:shareUrl});
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        shareStatus.textContent = '링크를 복사했어요.';
+      } catch {
+        shareStatus.textContent = '아래 링크를 길게 눌러 복사해 주세요.';
+        urlField.value = shareUrl;
+        urlField.hidden = false;
+        urlField.select();
+      }
+    };
     dialog.onclick = event => {
       if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
@@ -211,6 +260,8 @@
           event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
     };
     document.getElementById('qr').onclick = () => {
+      shareStatus.textContent = '';
+      urlField.hidden = true;
       dialog.querySelector('img').src = '/images/game-qr.png?v=1';
       dialog.showModal();
     };
