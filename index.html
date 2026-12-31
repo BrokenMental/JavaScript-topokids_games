@@ -17,10 +17,7 @@
     main { width:min(100%,850px); padding:clamp(16px,4vh,48px) 24px 14px; text-align:center; }
     .logo { width:clamp(100px,21vh,160px); height:auto; vertical-align:middle; }
     h1,h2,p { margin:0; word-break:keep-all; }
-    h1 { font-size:clamp(28px,5vw,41px); margin:12px 0 30px; font-weight:950; letter-spacing:-.065em; }
-    h1 span { background:linear-gradient(transparent 70%,#ffda67 70% 94%,transparent 94%); }
-    h1::before,h1::after { content:'✦'; display:inline-block; color:#ff8d68; font-size:.64em; vertical-align:12%; margin:0 .6em; }
-    h1::after { color:#24af92; }
+    h1 { margin-bottom:clamp(14px,3vh,30px); }
     nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:26px; }
     a,button { font:inherit; color:inherit; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
     a:focus-visible,button:focus-visible { outline:4px solid #3866db; outline-offset:5px; }
@@ -55,7 +52,8 @@
       .card[href]:active { transform:translateY(4px); box-shadow:0 2px var(--ink); }
     }
     footer { display:flex; gap:14px; justify-content:center; align-items:center; margin-top:24px; }
-    button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 12px;
+    footer a[href] { background:linear-gradient(105deg,#7036ae,#bc2062); color:white; text-decoration:none; }
+    button, footer a { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 12px;
       background:#fff8df; border:none; border-radius:12px; cursor:pointer; font-size:14px; font-weight:750; color:#59556b; }
     button:hover { background:#ffe8ac; }
     #notice:not(:empty) { margin:20px 0 -10px; font-weight:750; }
@@ -65,7 +63,7 @@
     @media (max-width:660px) and (orientation:portrait) {
       main { max-width:490px; padding:12px 5vw; }
       .logo { width:clamp(80px,15svh,130px); }
-      h1 { margin:4px 0 16px; font-size:clamp(23px,6.8vw,32px); }
+      h1 { margin-bottom:16px; }
       nav { grid-template-columns:1fr; gap:19px; }
       .card { border-radius:23px; box-shadow:0 4px var(--ink); }
       .art { height:clamp(100px,17svh,188px); }
@@ -93,7 +91,7 @@
       main { padding:8px 3vw 4px; }
       header { display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:10px; }
       .logo { width:clamp(52px,18dvh,90px); }
-      h1 { font-size:clamp(21px,5.5dvh,27px); margin:0; }
+      h1 { margin:0; }
       nav { gap:16px; }
       .art { height:clamp(75px,31dvh,166px); }
       .card { border-radius:20px; box-shadow:0 4px var(--ink); }
@@ -113,8 +111,7 @@
 <body>
   <main>
     <header>
-      <img class="logo" src="/images/topokids-v1.webp?v=2" width="900" height="636" alt="토포키즈">
-      <h1>어떤 <span>게임</span>을 할까요?</h1>
+      <h1><img class="logo" src="/images/topokids-v1.webp?v=2" width="900" height="636" alt="토포키즈"></h1>
     </header>
     <nav aria-label="게임 선택">
       <a id="character" class="card" data-path="/find/">
@@ -180,11 +177,7 @@
           <path d="M1 1h5v5H1zM12 1h5v5h-5zM1 12h5v5H1zM10 10h3v3h4m-7 1v3h4m2-9v2"/>
         </svg>접속 QR
       </button>
-      <button id="refresh">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M16 7a7 7 0 1 0 0 5M16 2v5h-5"/>
-        </svg>새로고침
-      </button>
+      <a href="https://www.instagram.com/topokki_08/" aria-label="토포키즈 인스타그램" rel="noreferrer"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/></svg></a>
     </footer>
     <dialog aria-label="게임 선택 화면 접속 QR">
       <strong>토포키즈 게임 선택</strong>
@@ -213,6 +206,11 @@
         ? '운영 상태를 확인할 수 없어요. 잠시 후 새로고침해 주세요.'
         : '지금은 두 게임 모두 쉬고 있어요.';
     }
+    const ua=globalThis.navigator?.userAgentData;
+    if (ua?.platform==='Android' && ua.brands.some(b=>b.brand==='Google Chrome')) {
+      const link=document.querySelector('a[aria-label="토포키즈 인스타그램"]');
+      link.href='intent:'+link.href.slice(6)+'#Intent;scheme=https;package=com.instagram.android;S.browser_fallback_url='+encodeURIComponent(link.href)+';end';
+    }
     const dialog = document.querySelector('dialog');
     dialog.onclick = event => {
       if (event.target !== dialog) return;
@@ -224,7 +222,6 @@
       dialog.querySelector('img').src = '/images/game-qr.png?v=1';
       dialog.showModal();
     };
-    document.getElementById('refresh').onclick = () => location.reload();
     addEventListener('pageshow', e => { if (e.persisted && state.character) location.reload(); });
   </script>
 </body>

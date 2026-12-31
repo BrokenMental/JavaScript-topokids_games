@@ -18,6 +18,15 @@ class TestStorage {
 
 const resultAt = distance => ({distance,best:distance,total:3,time:8,reason:'rush'});
 
+test('같은 참가 코드의 네 번째 기록은 가장 오래된 판을 밀어내고 최고 거리를 유지한다',()=>{
+  const records=runnerRecords(new TestStorage(),'run');
+  for (const d of [120,30,70,10]) records.save({...resultAt(d),visitCode:'0042',best:120});
+  const {top,last,best}=records.load(true);
+  assert.deepEqual(Array.from(top,r=>r.distance),[70,30,10]);
+  assert.equal(best,120);
+  assert.equal(last.distance,10);
+});
+
 test('오래 열린 탭에서 더 짧은 기록을 저장해도 최고 거리와 상위 다섯 판이 남는다', () => {
   const storage = new TestStorage();
   const first = runnerRecords(storage,'run'), second = runnerRecords(storage,'run');
@@ -412,6 +421,28 @@ test('첫 출발과 처음부터는 3초간 조작과 기록이 멈추고 중단
   frame(8116);
   assert.equal(env.current,second);
   assert.equal(second.time,0);
+});
+
+test('복원한 최종 기록을 10초 안에 10번 누를 때만 같은 코드로 새 입장을 요청한다',async()=>{
+  const storage=new TestStorage(), visitKey=crypto.randomUUID();
+  runnerRecords(storage,'topokids-runner-v1').save({...resultAt(145),visitKey,visitCode:'0042'});
+  const {get,env}=runnerPage(storage,'open'), requests=[];
+  env.fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    requests.push({url,body});
+    return {ok:true,json:async()=>({visitNo:2,code:'0042'})};
+  };
+  for(let i=0;i<9;i++) get('run-title').onclick();
+  env.performance.now=()=>10001;
+  for(let i=0;i<9;i++) get('run-title').onclick();
+  assert.equal(requests.length,0);
+  await get('run-title').onclick();
+  assert.deepEqual(requests.map(r=>r.url),['/api/result','/api/start']);
+  const {key,...entry}=requests[1].body;
+  assert.notEqual(key,visitKey);
+  assert.deepEqual(entry,{game:'runner',restartFrom:visitKey,sameCode:true});
+  assert.equal(get('run-title').textContent,'3');
+  assert.equal(get('run-code').textContent,'0042');
 });
 
 test('결과 상단에 한 판의 네 수치를 복원하고 이전 기록의 빈 값은 0과 구분한다',()=>{
@@ -912,6 +943,22 @@ test('날아오는 양은 달리면 통과하고 같은 높이로 점프하면 �
   }
 });
 
+test('피버 중에는 일반 별과 황금별을 지나쳐도 충전, 콤보, 효과음이 바뀌지 않는다',()=>{
+  const cues=[];
+  const r=start(config,portrait,0,Math.random,name=>cues.push(name));
+  r.stars.splice(0,r.stars.length,{at:1,y:1},{at:3,y:1,gold:true},{at:6,y:1,gold:true});
+  Object.assign(r,{charge:2,total:12,combo:4,maxCombo:4,fevers:1,fever:.3,lastStar:0});
+  advance(r,36);
+  assert.equal(r.fever,0);
+  assert.ok(r.stars.slice(0,2).every(s=>s.skipped&&!s.taken));
+  assert.deepEqual([r.charge,r.total,r.combo,r.maxCombo,r.fevers,r.goldTime],[2,12,4,4,1,-1]);
+  assert.deepEqual(cues,[]);
+  advance(r,15);
+  assert.ok(r.stars[2].taken);
+  assert.deepEqual([r.charge,r.total,r.combo,r.maxCombo],[5,15,5,5]);
+  assert.deepEqual(cues,['star']);
+});
+
 test('황금별은 3개로 합산하고 피버 기준을 넘은 별은 다음 충전에 남긴다', () => {
   for (const count of [6, 7, 8, 9]) {
     const race = createRace(config);
@@ -953,8 +1000,8 @@ test('보호막은 피버 중 유지되고 이미 보유한 상태에서는 중�
   advance(race, 100);
   assert.equal(race.shield, true);
   assert.equal(race.reason, '');
-  assert.equal(race.total, 3);
-  assert.equal(race.charge, 3);
+  assert.equal(race.total, 0);
+  assert.equal(race.charge, 0);
   race.fever = 0;
   race.distance = 776;
   advance(race, 150);
@@ -1381,7 +1428,8 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   assert.equal(env.current,race);
   assert.equal(requests.length,2);
   page.finish(52);
-  assert.deepEqual(requests[2],{game:'runner',key:requests[0].key,reason:'lost'});
+  assert.deepEqual(requests[2],{game:'runner',key:requests[0].key,reason:'lost',
+    run:{distance:52,ms:0,stars:0,fevers:0,combo:0}});
   page.flush();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get('again').hidden,false);

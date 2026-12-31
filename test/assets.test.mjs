@@ -21,6 +21,17 @@ test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만�
   assert.ok(bytes < 500_000, bytes + ' bytes');
 });
 
+test('게임 선택에는 로고와 QR, 인스타그램이 있고 세 화면 모두 웹 프로필을 대체 주소로 쓴다',()=>{
+  const home=read('index.html').toString();
+  assert.doesNotMatch(home,/어떤 게임을 할까요|id="refresh"/);
+  assert.match(home,/id="qr"/);
+  for (const page of [home,read('find/index.html').toString(),read('runner/index.html').toString()]) {
+    assert.match(page,/aria-label="토포키즈 인스타그램"/);
+    assert.match(page,/package=com\.instagram\.android;S\.browser_fallback_url='\+encodeURIComponent/);
+    assert.ok(page.includes('https://www.instagram.com/') && page.includes('topokki_08'));
+  }
+});
+
 test('관리할 게임은 공통 설정 아래에 있고 각 설정 도움말은 버튼으로 연다', () => {
   const page = read('find/index.html').toString();
   assert.doesNotMatch(page, /코드 없(?:이|는) 입장|id="entry-kind"|value="direct"|id="direct-count"/);

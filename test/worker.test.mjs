@@ -313,6 +313,63 @@ test('같은 IP에서도 최근 응답과 진행 라운드는 세션별로 구�
   assert.equal((await active()).rows[0].result, 'wrong');
 });
 
+for (const game of ['character','runner']) {
+  test(game+' 같은 코드 재시작은 완료할 때마다 최근 세 결과만 남기고 발급과 중복 요청을 구분한다',async t=>{
+    const {db,admin,send,finish}=await setup(t);
+    await admin('access',{game,enabled:true,confirmed:true});
+    const {code}=await admin('issue',{key:uuid(),game});
+    let key=uuid(), visit=await send('/api/start',{game,key,code});
+    const first=visit.visitNo;
+    const history=no=>admin('history',{game,no});
+    const keys=[];
+    assert.equal((await send('/admin',{action:'history',game,no:first})).status,401);
+    for (let n=1;n<=6;n++) {
+      keys.push(key);
+      assert.equal(visit.dailyNo,n);
+      const next={game,key:uuid(),restartFrom:key,sameCode:true};
+      const restart=body=>send('/api/start',body);
+      assert.equal((await restart(next)).status,409);
+      const run={distance:n*20,ms:5000,stars:3,fevers:0,combo:3};
+      const outcome=game==='runner'?{game,reason:'lost',run}:n%2?success:wrong;
+      const saved=await finish(key,outcome);
+      assert.equal(saved.status,200);
+      if (outcome===success) assert.deepEqual(saved.standing,{rank:1,total:n===1?1:2});
+      assert.deepEqual(await finish(key,outcome),saved);
+      if (n===1) {
+        await admin('access',{game,enabled:false,confirmed:true});
+        assert.notEqual((await restart(next)).status,200);
+        await admin('access',{game,enabled:true,confirmed:true});
+      }
+      const rows=(await history(visit.visitNo)).rows;
+      const expected=Array.from({length:Math.min(n,3)},(_,i)=>n-i);
+      assert.deepEqual(rows.map(r=>r.daily_no),expected);
+      if(game==='runner') assert.deepEqual(rows[0].run,run);
+      else assert.equal(rows[0].result,outcome.reason);
+      assert.ok(!JSON.stringify(rows).includes(key));
+      assert.equal(db.prepare('SELECT count(*) n FROM game_visits').get().n,Math.min(n,3));
+      if(n>3)assert.equal(db.prepare('SELECT 1 FROM game_visits WHERE visit_key=?').get(keys[n-4]),undefined);
+      if(n===6) break;
+      const other=game==='runner'?'character':'runner';
+      assert.notEqual((await restart({...next,game:other})).status,200);
+      visit=await restart(next);
+      assert.equal(visit.status,200);
+      assert.equal(visit.code,code);
+      assert.deepEqual(await restart(next),visit);
+      assert.equal((await restart({...next,key:uuid()})).status,409);
+      assert.deepEqual((await history(visit.visitNo)).rows.map(r=>r.daily_no),expected);
+      key=next.key;
+    }
+    const list=await admin('list',{game,query:code});
+    assert.deepEqual(list.rows.map(r=>r.daily_no),[6,5,4]);
+    assert.equal(list.issuedCount,1);
+    assert.equal(list.directCount,0);
+    assert.equal(list.rows[0].restarted_from,list.rows[1].visit_no);
+    assert.deepEqual((await history(list.rows[2].visit_no)).rows.map(r=>r.daily_no),[6,5,4]);
+    assert.equal((await send('/api/start',{game,key:uuid(),code})).status,409);
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  });
+}
+
 test('관리자가 승인한 탈락 세션만 한 번 재시작하고 응답 유실과 중복 요청에도 원본을 남긴다', async t => {
   const { db, admin, issue, start, send, finish } = await setup(t);
   const key = uuid();

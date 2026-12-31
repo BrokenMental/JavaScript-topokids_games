@@ -595,7 +595,7 @@
       box-shadow: 0 8px 0 #ffffff42, 0 18px 48px #120d3659;
     }
     .banner { text-align: center; }
-    #result-logo { display: block; margin: 0 auto; width: auto; }
+    #result-logo { touch-action:manipulation; display: block; margin: 0 auto; width: auto; }
     #result-title {
       font-weight: 900;
       touch-action: manipulation;
@@ -631,7 +631,7 @@
     dl { display: grid; gap: 12px; padding: 18px clamp(16px, 6vw, 32px) 22px; }
     dl div { display: flex; justify-content: space-between; gap: 12px; }
     dl div:first-child { align-items: center; padding-bottom: 10px; border-bottom: 1px dashed #d8cee7; }
-    #elapsed { font-size: 1.55rem; color: var(--accent); font-weight: 850; }
+    #elapsed { touch-action:manipulation; font-size: 1.55rem; color: var(--accent); font-weight: 850; }
     dt { color: var(--muted); }
     dd { margin: 0; text-align: end; font-weight: 700; }
     #review {
@@ -790,7 +790,7 @@
     @keyframes pop { from { transform: scale(.6) rotate(-8deg); opacity: 0; } }
 
     #message { margin: 14px 2px 0; color: #8b2b46; font-size: .9rem; }
-    #code-dialog, #recovery-dialog, #pass-dialog {
+    #code-dialog, #recovery-dialog, #pass-dialog, #history {
       width: min(360px, 94vw); max-width: none; max-height: 94dvh;
       padding: 22px; color: #173f3a; border: 2px solid; border-radius: 24px;
     }
@@ -1095,7 +1095,10 @@
     #pass-dialog { width: min(94vw, 520px); padding: 16px; text-align: center; }
     #pass-dialog::backdrop { background: #153e38; }
     #pass-number { display: block; font: 850 min(31vw, 162px, 38dvh)/1.2 system-ui; font-variant-numeric: tabular-nums; }
-    #pass-close { margin: 8px auto 0; padding: 10px 32px; background: #146556; color: white; border-radius: 12px; font-weight: 750; }
+    #history article { margin:12px 0; padding:12px; background:#eef9f6; border-radius:12px; }
+    #history h2 { font-size:clamp(16px,4.6vw,21px); }
+    #history p { margin-top:5px; text-wrap:balance; }
+    #history button, #pass-close { margin: 8px auto 0; padding: 10px 32px; background: #146556; color: white; border-radius: 12px; font-weight: 750; }
     @media (max-height: 560px) {
       #instagram { font-size: .89rem; }
     }
@@ -1445,7 +1448,7 @@
       <div id="result-links">
         <button type="button" id="restart" hidden>다시 하기</button>
         <a class="back" aria-label="홈" href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><use href="#house"/></svg></a>
-        <a id="instagram" target="_blank" rel="noopener noreferrer" aria-label="토포키즈 인스타그램" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/></svg>토포키즈</a>
+        <a id="instagram" rel="noreferrer" aria-label="토포키즈 인스타그램" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/></svg>토포키즈</a>
       </div>
     </section>
     <p id="message" role="status" hidden></p>
@@ -1464,6 +1467,11 @@
       <p id="recovery-note" role="alert"></p>
       <div><button id="cancel-recovery" type="button">취소</button><button type="submit">변경하기</button></div>
     </form>
+  </dialog>
+  <dialog id="history" aria-labelledby="history-title">
+    <h2 id="history-title"></h2>
+    <div id="plays" role="status"></div>
+    <form method="dialog"><button autofocus>닫기</button></form>
   </dialog>
   <dialog id="pass-dialog" aria-labelledby="pass-heading">
     <h2 id="pass-heading">참가 코드</h2>
@@ -1946,15 +1954,25 @@
     document.addEventListener('visibilitychange', resumeSession);
     window.addEventListener('online', resumeSession);
 
-    restart.onclick = async () => {
+    restart.onclick = () => restartGame(false);
+    async function restartGame(sameCode) {
       const value = displayedResult;
-      if (restart.hidden || restart.disabled || !value?.visitNo) return;
-      if (!approvedRestart) {
+      if (!value || restart.disabled || (!sameCode && restart.hidden)) return;
+      if (!GAME_CONFIG.recordVisits) {
+        if (!await claimTurn()) return;
+        if (!characters.length) await prepareArtwork();
+        return enterFind(undefined, undefined, value);
+      }
+      if (!value.visitNo || !value.visitKey) {
+        showMessage('결과 저장을 확인한 뒤 다시 시도해 주세요.');
+        return;
+      }
+      if (!sameCode && !approvedRestart) {
         restart.disabled = true;
         try { await checkEntry(value); } finally { restart.disabled = false; }
         return;
       }
-      if (value.reason === 'clear' || !await claimTurn()) return;
+      if ((!sameCode && value.reason === 'clear') || !await claimTurn()) return;
       restart.disabled = true;
       try {
         if (readResult()?.visitKey !== value.visitKey) return location.reload();
@@ -1962,11 +1980,11 @@
         value.nextKey ??= crypto.randomUUID();
         saveResult(value);
         if (!characters.length) await prepareArtwork();
-        const answer = await postData('/api/start', { key: value.nextKey, restartFrom: value.visitKey });
+        const answer = await postData('/api/start', { key: value.nextKey, restartFrom: value.visitKey, sameCode: sameCode || undefined });
         if (displayedResult !== value || readResult()?.visitKey !== value.visitKey) return location.reload();
         if (!answer.visitNo) {
           if (answer.error === 409) showRestart(false);
-          showMessage(answer.error === 409 ? '재시작 허용이 끝났어요. 운영자에게 문의해 주세요.'
+          showMessage(answer.error === 409 ? '이 판은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
             : [403, 423, 429, 507].includes(answer.error) ? '지금은 재시작할 수 없어요. 운영자에게 문의해 주세요.'
             : '연결을 확인한 뒤 다시 시도해 주세요.');
           return;
@@ -1978,7 +1996,7 @@
         restart.disabled = false;
         if (!result.hidden) endTurn();
       }
-    };
+    }
 
     async function loadCharacter([name, centers], retry = false) {
       const url = `/images/${encodeURIComponent(name)}/character.webp?v=2`;
@@ -2675,7 +2693,7 @@
       }
       result.hidden = false;
       if (won && fresh) celebrate();
-      resetTaps = 0;
+      logoTaps = resetTaps = 0;
       if (moveFocus) title.focus();
     }
 
@@ -2790,7 +2808,7 @@
       else introduce(saved?.phase === 'ready' ? characters.length : (saved?.friendIndex ?? 0) % characters.length);
     }
 
-    get('result-title').addEventListener('click', () => {
+    get('result-title').onclick=get('elapsed').onclick=()=>{
       if (result.hidden) return;
       const now = performance.now();
       if (resetTaps === 0 || now > resetDeadline) {
@@ -2800,6 +2818,16 @@
       if (++resetTaps < RESET_TAP_COUNT) return;
 
       resetTaps = 0;
+      restartGame(true);
+    };
+
+    let logoTaps=0, logoUntil=0;
+    get('result-logo').onclick=()=>{
+      if (result.hidden || restart.disabled) return;
+      const now=performance.now();
+      if (!logoTaps || now>logoUntil) { logoTaps=0; logoUntil=now+RESET_WINDOW_MS; }
+      if (++logoTaps<RESET_TAP_COUNT) return;
+      logoTaps=0;
       try {
         sessionStorage.removeItem(RUN_KEY);
         sessionStorage.removeItem(VISIT_KEY);
@@ -2810,7 +2838,7 @@
         return;
       }
       location.reload();
-    });
+    };
 
     window.addEventListener('storage', (event) => {
       if (event.key !== STORAGE_KEY || location.pathname === '/admin') return;
@@ -2838,6 +2866,10 @@
     const instagram = get('instagram');
     instagram.hidden = !GAME_CONFIG.instagramId;
     instagram.href = 'https://www.instagram.com/' + encodeURIComponent(GAME_CONFIG.instagramId.replace(/^@/, '')) + '/';
+    const ua=globalThis.navigator?.userAgentData;
+    if (ua?.platform==='Android' && ua.brands.some(b=>b.brand==='Google Chrome')) {
+      instagram.href='intent:'+instagram.href.slice(6)+'#Intent;scheme=https;package=com.instagram.android;S.browser_fallback_url='+encodeURIComponent(instagram.href)+';end';
+    }
     timer.max = ROUND_MS;
 
     function adminPage() {
@@ -3004,6 +3036,7 @@
         }
       };
       async function showLogin(message = '', blocked = false) {
+        get('history').close();
         get('pass-dialog').close();
         if (!desk.hidden) {
           desk.hidden = true;
@@ -3099,6 +3132,25 @@
         if (error === 403) return '관리자 권한을 확인한 뒤 다시 로그인하세요.';
         if (error === 409) return '이미 처리됐거나 상태가 바뀌었습니다. 내역을 다시 확인하세요.';
         return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
+      }
+      async function historyFor(row) {
+        const dialog=get('history'), list=get('plays'), game=state.game;
+        get('history-title').textContent=gameNames[game]+' · '+row.code+' 최근 기록';
+        dialog.dataset.no=row.visit_no;
+        list.textContent='불러오는 중…';
+        dialog.showModal();
+        const data=await postData('/admin',{action:'history',game,no:row.visit_no});
+        if (!dialog.open || state.game!==game || +dialog.dataset.no!==row.visit_no) return;
+        if (!data.rows) { list.textContent=failure(data.error); return; }
+        list.textContent=data.rows.length?'':'아직 완료한 판이 없습니다.';
+        for (const p of data.rows) {
+          const card=el('article'), r=p.run;
+          card.append(el('strong',stamp(p.visited_at)+' · '+entryLabel(p.daily_no)));
+          const text=game==='runner' ? (r ? r.distance+'m · '+resultSeconds(r.ms)+' · 별 '+r.stars+'개 · 피버 '+r.fevers+'회 · 최대 콤보 '+r.combo : '탈락 · 상세 기록 없음')
+            : p.round_no+'R '+labels[p.result]+' · '+resultSeconds(p.elapsed_ms)+(p.prize_at?' · 지급 완료':'');
+          card.append(el('p',text));
+          list.append(card);
+        }
       }
       const passDialog = get('pass-dialog');
       get('pass-close').onclick = () => passDialog.close();
@@ -3247,6 +3299,13 @@
           const who = (row.daily_no ? day + ' ' + entryLabel(row.daily_no) : stamp(row.visited_at))
             + (row.code ? ' (코드 ' + row.code + ')' : '');
           const code = addCell(row.code ?? '—');
+          if (row.code && row.visited_at) {
+            const open=button(row.code,()=>historyFor(row));
+            open.setAttribute('aria-label',who+' 최근 기록');
+            code.replaceChildren(open);
+            tr.onclick=e=>{ if (!e.target.closest('button,a,input')) historyFor(row); };
+            tr.style.cursor='pointer';
+          }
           if (row.automatic) code.append(el('small', '자동 발급'));
           else if (row.code && row.visited_at && !row.restarted_from) code.append(el('small', '수동 입력'));
           if (row.restarted_from) code.append(el('small', row.previous_number ? row.previous_day.slice(5) + ' ' + row.previous_number + '번 재시작' : '재시작'));
