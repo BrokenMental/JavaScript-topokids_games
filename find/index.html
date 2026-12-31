@@ -653,12 +653,9 @@
       grid-column: 1 / -1;
       border-top: 1px dashed #d8cee7;
       padding-top: 10px;
-      text-align: left;
     }
     #review h3 {
       margin: 0 0 4px;
-      padding-left: 7px;
-      border-left: 4px solid var(--purple);
       color: var(--purple); font-size: .84rem; line-height: 1.2;
     }
     #review-question {
@@ -851,7 +848,7 @@
     #login-note:empty, #recovery-note:empty { display: none; }
     #admin {
       --find:#146556; --run:#653ba7; --accent:var(--find); --panel:#184e44; --tint:#e4efeb;
-      --soft: #59716b; --edge: #dce6e2;
+      --soft: #59716b; --edge: #dce6e2; --card-border: #8bbdae;
       padding: 24px clamp(12px, 3vw, 36px) 40px; max-width: 1400px; margin: auto;
       font-size: .93rem; color: #173e37; font-variant-numeric: tabular-nums;
     }
@@ -873,8 +870,7 @@
     #admin button:hover:not(:disabled) { box-shadow: 0 0 0 2px #21927355; }
     #admin .primary, #admin [type=submit] { background: var(--accent); color: white; border-color: var(--accent); }
     #admin .danger { color: #9f2638; border-color: #edbdba; }
-    #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--edge); border-radius: 14px; word-break: keep-all; }
-    #admin #entry-mode { border-left: 5px solid var(--accent); }
+    #entry-mode { margin-bottom: 16px; padding: 12px 16px; background: white; border: 1px solid var(--card-border); border-radius: 14px; word-break: keep-all; }
     #admin #mode-game { color:var(--accent); font-weight:800; }
     #entry-mode.enabled { background: var(--tint); border-color: var(--accent); }
     #entry-mode .duration, #period-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -886,7 +882,7 @@
     #admin .tabs button[aria-pressed=true] { background: var(--accent); color: white; }
     #admin.runner {
       --accent:var(--run); --panel:#442977; --tint:#f0eaff;
-      --soft:#67597d; --edge:#e5dcf3; color:#382452;
+      --soft:#67597d; --edge:#e5dcf3; --card-border:#bca5df; color:#382452;
     }
     #admin .games {
       display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:16px 0; padding:12px; border-radius:14px; background:var(--tint);
@@ -952,9 +948,9 @@
     #report .metrics > div:first-child small { color: #daf2ec; }
     #report small { word-break: keep-all; text-wrap: pretty; }
     #report article > small { margin: 6px 0 12px; line-height: 1.55; }
-    #report article h2 { display: flex; align-items: center; gap: 8px; }
-    #report article h2::before { content: ''; width: 4px; height: 1em; background: #248670; border-radius: 3px; }
-    #report .rounds h2::before { background: #d77542; }
+    #report article { border-color: var(--card-border); }
+    #report article h2 { color: var(--accent); }
+    #report .rounds h2 { color: #954720; }
     #report .measure { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--edge); }
     #report .measure:last-child { border: none; }
     #report .measure span { color: var(--soft); }
@@ -964,7 +960,7 @@
     #report .bar-row b { min-width: 5ch; text-align: right; }
     #report .track { height: 10px; background: #edf3f0; border-radius: 5px; overflow: hidden; }
     #report .track i { display: block; height: 100%; border-radius: inherit; background: #248670; }
-    #report .rounds { grid-column: 1 / -1; }
+    #report .rounds { grid-column: 1 / -1; border-color: #eab999; }
     #report .rounds .track { margin-top: 5px; }
     #report .rounds i { background: #d77542; }
     #report .rounds td { letter-spacing: normal; font-size: .9rem; font-weight: 500; }
