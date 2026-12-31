@@ -2143,7 +2143,7 @@ function openRunner() {
 
   function screen(next) {
     mode = next;
-    get('run-number').textContent=access && Number.isSafeInteger(entryNo) && entryNo>0 ? '입장 #'+entryNo : '';
+    get('run-number').textContent=access && Number.isSafeInteger(dailyNo) && dailyNo>0 ? '입장 '+dailyNo+'번' : '';
     const playing = next === 'playing';
     root.classList.remove('ending', 'in-gap');
     root.classList.toggle('playing', playing);
@@ -2166,7 +2166,7 @@ function openRunner() {
   }
 
   function menu(result, animate = false) {
-    entryNo=result?.entryNo;
+    dailyNo=result?.dailyNo;
     cancelAnimationFrame(animation);
     const party = result?.record;
     const playParty = party && animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2229,7 +2229,7 @@ function openRunner() {
     const record=previous>0 && distance>previous && distance>=best;
     const gain=record ? distance-previous : 0;
     best=Math.max(best,distance);
-    const result={reason,time,total,fevers,maxCombo,distance,best,record,gain,entryNo};
+    const result={reason,time,total,fevers,maxCombo,distance,best,record,gain,dailyNo};
     cue('hit');
     best=Math.max(best,records.save(result).best);
     if (visitKey) {
@@ -2342,7 +2342,7 @@ function openRunner() {
   const gate=get('entry'), input=get('code'), feedback=get('feedback');
   const pendingKey=key+'-entry';
   const enter=get('enter'), cancel=get('cancel');
-  let attempt,visitKey,entryNo;
+  let attempt,visitKey,dailyNo;
   function clearAttempt(){
     attempt=null;
     try { sessionStorage.removeItem(pendingKey); } catch {}
@@ -2400,7 +2400,7 @@ function openRunner() {
       const data=await res.json();
       if (res.ok && Number.isSafeInteger(data.visitNo) && data.visitNo>0) {
         visitKey=attempt.key;
-        entryNo=data.visitNo;
+        dailyNo=data.dailyNo;
         clearAttempt();
         root.inert=false;
         gate.close();

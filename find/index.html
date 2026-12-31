@@ -961,13 +961,11 @@
     .scroll-table { overflow-x: auto; }
     #admin table { width: 100%; border-collapse: collapse; font-size: .87rem; }
     #admin th, #admin td { padding: 12px; text-align: center; border-bottom: 1px solid var(--edge); white-space: nowrap; }
-    #admin th { background: #eaf2ef; color: #3a6057; }
+    #admin th { background:var(--tint); color:var(--accent); }
     #admin td:nth-child(2) { font-size: 1rem; font-weight: 750; letter-spacing: .05em; }
     #ledger-table:not(.unused-only) :is(th,td):nth-child(2) { text-align: left; }
     #ledger-table :is(th,td) { padding-inline: 8px; }
-    #ledger-table th:first-child::after { content:' ↓'; }
     #entries .entry-number { font-weight:800; color:var(--accent); }
-    #entries .entry-number::before { color:var(--soft); }
     #entries td:nth-child(7) { white-space:normal; overflow-wrap:anywhere; }
     #admin .tag { display: inline-block; padding: 5px 8px; border-radius: 8px; background: #eef1f2; font-weight: 700; }
     #admin .preparing { background: #f0ebff; color: #583e9d; }
@@ -1007,7 +1005,7 @@
       #admin table, #admin tbody { display: block; }
       #admin tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-top: 1px solid var(--edge); }
       #admin td { display: block; text-align: left; white-space: normal; padding: 0; border: none; overflow-wrap: anywhere; }
-      #admin td::before { content: attr(data-label); font-size: .76rem; font-weight: 500; letter-spacing: normal; display: block; color: var(--soft); margin-bottom: 2px; }
+      #admin td::before { content: attr(data-label); font-size: .76rem; font-weight: 500; letter-spacing: normal; display: block; color: var(--accent); margin-bottom: 2px; }
       #admin td:last-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
       #entries tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       #entries td { grid-column: span 2; }
@@ -1180,7 +1178,7 @@
       <div class="bar">
         <h2><span id="ledger-title">참여 내역</span> <span id="matches"></span></h2>
         <form id="find-form">
-          <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="#번호, 코드, 날짜, 기기">
+          <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="코드, 날짜, 기기, 경로">
           <select id="filter" aria-label="상태 필터">
             <option value="all">전체 상태</option><option value="active">최근 1분 접속</option>
             <option value="auto">코드 자동 발급</option><option value="unused">미사용</option>
@@ -1196,7 +1194,7 @@
       </div>
       <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
-        <table aria-label="입장 번호 내림차순">
+        <table aria-label="최근 입장 및 발급 순">
           <thead><tr><th>입장 번호</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>진행 상태</th><th>접속 환경</th><th>관리</th></tr></thead>
           <tbody id="entries"></tbody>
         </table>
@@ -1558,8 +1556,8 @@
 
     let visitKey;
     // 결과의 visitNo는 서버 저장이 확인된 뒤에만 설정한다.
-    let entryNo;
-    const entryLabel = no => Number.isSafeInteger(no) && no > 0 ? '입장 #' + no : '';
+    let dailyNo;
+    const entryLabel = no => Number.isSafeInteger(no) && no > 0 ? '입장 ' + no + '번' : '';
     let displayedResult;
     let submitting = false;
     const codeDialog = get('code-dialog');
@@ -1614,7 +1612,7 @@
           sessionStorage.removeItem(DIRECT_KEY);
           sessionStorage.removeItem(VISIT_KEY);
           visitKey = key;
-          entryNo = answer.visitNo;
+          dailyNo = answer.dailyNo;
           play();
         } else {
           showMessage(answer.error === 423 ? '지금은 신규 입장을 받지 않아요.'
@@ -1667,7 +1665,7 @@
         sessionStorage.removeItem(VISIT_KEY);
         codeDialog.close();
         visitKey = key;
-        entryNo = answer.visitNo;
+        dailyNo = answer.dailyNo;
         play();
       } catch {
         error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
@@ -1737,7 +1735,7 @@
       summary.textContent = value.rejected ? '운영자에게 문의해 주세요.'
         : value.visitNo ? '상품을 받아가세요!' : '기록을 확인하고 있어요.';
       get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey;
-      get('visit-label').textContent = entryLabel(value.visitNo || value.entryNo) || '결과 저장';
+      get('visit-label').textContent = entryLabel(value.dailyNo) || '결과 저장';
       get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '저장 완료' : '저장 중';
       showStanding(value);
     }
@@ -1859,7 +1857,7 @@
           return;
         }
         visitKey = value.nextKey;
-        entryNo = answer.visitNo;
+        dailyNo = answer.dailyNo;
         localStorage.removeItem(STORAGE_KEY);
         play();
       } catch {
@@ -2174,7 +2172,7 @@
     let layout;
     function checkpoint(phase, until, friendIndex) {
       // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
-      const snapshot = { visitKey, entryNo, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
+      const snapshot = { visitKey, dailyNo, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
         targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
@@ -2212,7 +2210,7 @@
       question.label = TYPE_LABELS[question.type];
       const sequence = question.type === 'sequence';
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
-      const number = entryLabel(entryNo);
+      const number = entryLabel(dailyNo);
       get('preview-round').textContent = '라운드 ' + progress + (number ? ' · ' + number : '');
       get('play-number').textContent = number;
       get('play-number').hidden = !number;
@@ -2399,7 +2397,7 @@
         types: types.slice(0, roundIndex + 1) };
       if (visitKey) {
         outcome.visitKey = visitKey;
-        outcome.entryNo = entryNo;
+        outcome.dailyNo = dailyNo;
         outcome.readyAt = readyAt;
       }
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
@@ -2621,7 +2619,7 @@
       get('meet-prev').disabled = index === 0;
       get('meet-step').textContent = ready ? '토포키즈 친구들'
         : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
-      if (entryLabel(entryNo)) get('meet-step').textContent += ' · ' + entryLabel(entryNo);
+      if (entryLabel(dailyNo)) get('meet-step').textContent += ' · ' + entryLabel(dailyNo);
       if (ready) {
         showParade();
         get('ready-title').focus();
@@ -2655,7 +2653,7 @@
       displayedResult = null;
       if (saved) {
         visitKey = saved.visitKey;
-        entryNo = saved.entryNo;
+        dailyNo = saved.dailyNo;
       }
       watchSession(!!saved);
       result.hidden = true;
@@ -3047,7 +3045,7 @@
         get('warning-list').replaceChildren(...alerts.map(item => {
           const box = el('div');
           const info = el('div');
-          const context = item.visit_no ? [gameNames[item.game], entryLabel(item.visit_no), item.device, item.browser].filter(Boolean).join(' · ')
+          const context = item.daily_no ? [gameNames[item.game], stamp(item.visited_at).slice(0,5), entryLabel(item.daily_no), item.device, item.browser].filter(Boolean).join(' · ')
             : '입장 기록 없음 · ' + kst.format(new Date(item.last_seen * 1000)).slice(-8);
           info.append(el('b', (item.blocked ? '차단 중 · ' : '') + context),
             el('small', `접속 ${item.visits}회 · 입장 시도 ${item.attempts}회 · 실패 ${item.failed}회 · ${kst.format(new Date(item.last_seen * 1000)).slice(5)}`));
@@ -3087,11 +3085,16 @@
             tr.append(td);
             return td;
           }
-          addCell('#' + n).className = 'entry-number';
+          const day = stamp(row.visited_at).slice(0, 5);
+          const entry = addCell(row.daily_no ? row.daily_no + '번' : '—');
+          entry.className = 'entry-number';
+          if (row.daily_no) entry.append(el('small', day));
+          const who = (row.daily_no ? day + ' ' + entryLabel(row.daily_no) : stamp(row.visited_at))
+            + (row.code ? ' (코드 ' + row.code + ')' : '');
           const code = addCell(row.code ?? '코드 없이');
           if (row.automatic) code.append(el('small', '자동 발급'));
           else if (row.code && row.visited_at && !row.restarted_from) code.append(el('small', '수동 입력'));
-          if (row.restarted_from) code.append(el('small', row.restarted_from + '번 재시작'));
+          if (row.restarted_from) code.append(el('small', row.previous_number ? row.previous_day.slice(5) + ' ' + row.previous_number + '번 재시작' : '재시작'));
           if (row.seconds_left != null && row.code?.length === 4) {
             const line = el('div', row.code, 'pass-line');
             line.append(codeButton(row.code));
@@ -3125,14 +3128,13 @@
           if (row.prize_at) action.append('지급 완료', el('small', stamp(row.prize_at)));
           else if (row.result === 'clear') {
             action.append(button('상품 지급', () => {
-              if (confirm(n + '번에 상품을 지급하고 완료 처리할까요?')) change({ action: 'prize', no: n });
+              if (confirm(who + '에 상품을 지급하고 완료 처리할까요?')) change({ action: 'prize', no: n });
             }, 'primary'));
           } else if (['wrong', 'timeout'].includes(row.result)) {
-            if (row.next_visit) action.textContent = row.next_visit + '번으로 연결됨';
+            if (row.next_visit) action.textContent = row.next_number ? row.next_day.slice(5) + ' ' + row.next_number + '번으로 연결됨' : '재시작됨';
             else if (row.restart_until) {
               action.append('재시작 허용 중', el('small', kst.format(new Date(row.restart_until * 1000)).slice(-8) + '까지'));
             } else action.append(button('재시작 허용', () => {
-              const who = row.code ? n + '번 (코드 ' + row.code + ')' : n + '번';
               if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? 새 코드가 사용됩니다.'))
                 change({ action: 'allowRestart', no: n, confirmed: true });
             }, 'primary'));
@@ -3346,7 +3348,7 @@
           get('ticket').textContent = batch ? response.tickets.length + '개 발급' : response.code;
           get('ticket-buttons').replaceChildren(...(batch ? [] : [codeButton(response.code)]));
           get('issue-title').textContent = batch ? '최근 일괄 발급'
-            : response.visit_no + '번 · 참가 코드';
+            : '최근 발급 · 참가 코드';
           get('issue-count').value = '1';
           state.page = 1;
           state.query = get('query').value = '';

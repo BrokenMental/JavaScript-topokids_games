@@ -174,23 +174,32 @@ function entryInfo(request, source) {
   return [device, browser, source === 'lobby' ? '게임 선택' : source === 'external' ? '외부 링크' : null];
 }
 
+// 같은 SQL 안에서 번호를 정하고 입장을 기록한다. 날짜와 visited_at은 같은 DB 시각을 사용한다.
+const nextDaily = game => `(SELECT coalesce(max(daily_no),0)+1 FROM game_visits
+  WHERE game=${game} AND date(visited_at,'+9 hours')=date('now','+9 hours') AND daily_no IS NOT NULL)`;
+
+function admitted(row, withCode = false) {
+  return reply(200, { visitNo: row.visit_no, dailyNo: row.daily_no,
+    ...(withCode ? { code: row.code.slice(-4) } : {}) });
+}
+
 async function startDirect(db, key, network, info) {
   // 직전 상태 조회 후 운영자가 모드를 껐거나 IP를 차단했을 수도 있다.
   const row = await db.prepare(`
-    INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result, last_seen, device, browser, entry_source)
-    SELECT 'direct:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending', unixepoch('now'), ?3, ?4, ?5
+    INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result, last_seen, device, browser, entry_source, daily_no)
+    SELECT 'direct:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending', unixepoch('now'), ?3, ?4, ?5, ${nextDaily("'character'")}
     FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=0
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?2 AND blocked=1)
-    ON CONFLICT DO NOTHING RETURNING visit_no
+    ON CONFLICT DO NOTHING RETURNING visit_no, daily_no
   `).bind(key, network, ...info).first();
-  if (row) return reply(200, { visitNo: row.visit_no });
-  const same = await db.prepare(`SELECT visit_no FROM game_visits v
+  if (row) return admitted(row);
+  const same = await db.prepare(`SELECT visit_no, daily_no FROM game_visits v
     WHERE visit_key=? AND code IS NULL AND result='pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of=v.visit_no)
       AND EXISTS (SELECT 1 FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=0)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=? AND blocked=1)`).bind(key, network).first();
-  return same ? reply(200, { visitNo: same.visit_no }) : reply(428);
+  return same ? admitted(same) : reply(428);
 }
 
 async function start(db, body, network, info) {
@@ -200,25 +209,25 @@ async function start(db, body, network, info) {
   // 한 요청만 코드를 사용할 수 있다. 다른 브라우저와 경쟁해도 같은 행을 두 번 소비하지 않는다.
   const row = await db.prepare(`
     UPDATE game_visits SET visit_key = ?1, network = ?2, visited_at = CURRENT_TIMESTAMP, result = 'pending',
-      device = ?5, browser = ?6, entry_source = ?7,
+      device = ?5, browser = ?6, entry_source = ?7, daily_no = ${nextDaily('?4')},
       started_at = CASE WHEN game='runner' THEN CURRENT_TIMESTAMP END,
       last_seen = CASE WHEN game='character' THEN unixepoch('now') END
     WHERE code = ?3 AND game = ?4 AND EXISTS (SELECT 1 FROM game_access WHERE game=?4 AND enabled=1)
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
       AND issue_key GLOB 'v4:*' AND result = 'unused' AND issued_at > ${cutoff}
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network = ?2 AND blocked = 1)
-    RETURNING visit_no
+    RETURNING visit_no, daily_no
   `).bind(key, network, code, game, ...info).first();
-  if (row) return reply(200, { visitNo: row.visit_no });
+  if (row) return admitted(row);
   // 응답 유실로 같은 요청을 다시 보낸 경우만 허용한다.
   if (!(await db.prepare('SELECT enabled FROM game_access WHERE game=?').bind(game).first())?.enabled)
     return reply(423);
-  const same = await db.prepare(`SELECT visit_no, game, result, issued_at <= ${cutoff} AS expired,
+  const same = await db.prepare(`SELECT visit_no, daily_no, game, result, issued_at <= ${cutoff} AS expired,
       visit_key=?2 AND result='pending' AND ${retryWindow}
       AND NOT EXISTS (SELECT 1 FROM game_visits WHERE retry_of=v.visit_no) AS retry
     FROM game_visits v WHERE code=?1 AND issue_key GLOB 'v4:*'`).bind(code, key).first();
   if (same?.game === game) {
-    if (same.retry && (game==='runner' || !same.expired)) return reply(200, { visitNo: same.visit_no });
+    if (same.retry && (game==='runner' || !same.expired)) return admitted(same);
     if (same.expired && (same.result==='unused' || same.retry)) return reply(410);
   }
   await db.prepare('UPDATE ip_activity SET failed = failed + 1 WHERE network = ?').bind(network).run();
@@ -336,21 +345,21 @@ async function startWithCode(db, { key, restartFrom, game }, network, info) {
     // 승인 확인, 번호 선택, 입장을 한 문장으로 묶는다. retry_of의 UNIQUE로 중복 재시작을 막는다.
     const row = await db.prepare(`${sql}
       INSERT INTO game_visits(code, issue_key, visit_key, network, visited_at, result, game, device, browser, entry_source,
-        started_at, last_seen, retry_of)
+        started_at, last_seen, retry_of, daily_no)
       SELECT code, ?3, ?4, ?5, CURRENT_TIMESTAMP, 'pending', ?6, ?7, ?8, ?9,
         CASE WHEN ?6='runner' THEN CURRENT_TIMESTAMP END,
-        CASE WHEN ?6='character' THEN unixepoch('now') END, parent
+        CASE WHEN ?6='character' THEN unixepoch('now') END, parent, ${nextDaily('?6')}
       FROM available CROSS JOIN (${eligible})
       WHERE NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?5 AND blocked=1)
         AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?4)
-      ON CONFLICT DO NOTHING RETURNING visit_no, code
+      ON CONFLICT DO NOTHING RETURNING visit_no, daily_no, code
     `).bind(values, 1, issueKey, key, network, game, ...info, ...parent).first();
-    if (row) return reply(200, { visitNo: row.visit_no, code: row.code.slice(-4) });
-    const same = await db.prepare(`SELECT v.visit_no, v.code, v.issue_key=? AND v.game=? AND v.result='pending' AND ${retryWindow}
+    if (row) return admitted(row, true);
+    const same = await db.prepare(`SELECT v.visit_no, v.daily_no, v.code, v.issue_key=? AND v.game=? AND v.result='pending' AND ${retryWindow}
       ${restartFrom ? 'AND v.retry_of=(SELECT visit_no FROM game_visits WHERE visit_key=?)' : ''}
       AS matches FROM game_visits v WHERE v.visit_key=?
     `).bind(issueKey, game, ...parent, key).first();
-    if (same) return same.matches ? reply(200, { visitNo: same.visit_no, code: same.code.slice(-4) }) : reply(409);
+    if (same) return same.matches ? admitted(same, true) : reply(409);
     const check = db.prepare(eligible);
     const stillOpen = await (restartFrom ? check.bind(restartFrom) : check).first();
     if (!stillOpen) {
@@ -416,13 +425,12 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     || typeof filter !== 'string' || !Object.hasOwn(filters, filter)) return reply(400);
   const term = query.trim().toLowerCase();
   const displayCode = "CASE WHEN v.issue_key GLOB 'v4:*' THEN substr(v.code, 3) ELSE v.code END";
-  const exact = /^#\d+$/.test(term);
-  const args = term ? [exact ? term.slice(1) : term] : [];
-  const search = exact ? ' AND v.visit_no = ?1' : term ? ` AND (CAST(v.visit_no AS TEXT) = ?1
-    OR instr(${displayCode}, ?1) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?1) > 0
+  const args = term ? [term] : [];
+  const search = term ? ` AND (instr(${displayCode}, ?1) > 0 OR instr(datetime(v.issued_at, '+9 hours'), ?1) > 0
     OR instr(lower(v.device), ?1) > 0 OR instr(lower(v.browser), ?1) > 0 OR instr(v.entry_source, ?1) > 0)` : '';
   // 과거에 교체되어 결과 제출이 막힌 판은 준비·진행 중으로 되돌리지 않는다.
   const selection = `FROM game_visits v LEFT JOIN game_visits c ON c.retry_of = v.visit_no
+    LEFT JOIN game_visits p ON p.visit_no = v.retry_of
     WHERE v.game='${game}' AND ${filters[filter]}${search}`;
   const now = Math.floor(Date.now() / 1000);
   const mode = admissionFor(game);
@@ -439,11 +447,12 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
       count(*) FILTER (WHERE ${filters.lost}) AS lost,
       count(v.prize_at) AS paid, count(*) FILTER (WHERE ${filters.unused}) AS unused
       FROM game_visits v WHERE game='${game}'`),
-    db.prepare(`SELECT v.visit_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
+    db.prepare(`SELECT v.visit_no, v.daily_no, ${displayCode} AS code, v.issued_at, v.visited_at, v.round_no,
         ${playStart} AS started_at, ${failedType} AS failed_type,
         v.last_seen, v.live_round, (${recent}) AS active, (${filters.auto}) AS automatic,
         CASE WHEN v.issue_key GLOB 'v4:restart:*' THEN v.retry_of END AS restarted_from,
-        c.visit_no AS next_visit,
+        p.daily_no AS previous_number, date(p.visited_at,'+9 hours') AS previous_day,
+        c.visit_no AS next_visit, c.daily_no AS next_number, date(c.visited_at,'+9 hours') AS next_day,
         CASE WHEN c.visit_no IS NULL AND v.restart_until > unixepoch('now') THEN v.restart_until END AS restart_until,
         CASE WHEN v.runner_lost_at IS NOT NULL THEN 'lost'
           WHEN v.game='runner' AND v.visited_at IS NOT NULL THEN 'admitted'
@@ -452,9 +461,10 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
         CASE WHEN v.result='unused' THEN datetime(v.issued_at, '+${codeLifetime} seconds') END AS expires_at,
         CASE WHEN ${filters.unused} THEN unixepoch(v.issued_at) + ${codeLifetime} - unixepoch('now') END AS seconds_left,
         v.elapsed_ms, v.finished_at, v.device, v.browser, v.entry_source, v.prize_at
-      ${selection} ORDER BY v.visit_no DESC LIMIT ? OFFSET ?`).bind(...args, rowsOnly ? pageSize + 1 : pageSize, (page - 1) * pageSize),
+      ${selection} ORDER BY coalesce(v.visited_at,v.issued_at) DESC, v.daily_no DESC, v.visit_no DESC
+      LIMIT ? OFFSET ?`).bind(...args, rowsOnly ? pageSize + 1 : pageSize, (page - 1) * pageSize),
     db.prepare(`SELECT a.network, a.visits, a.attempts, a.failed, a.blocked, a.last_seen, a.window_start,
-        v.visit_no, v.device, v.browser, v.game
+        v.visit_no, v.daily_no, v.visited_at, v.device, v.browser, v.game
       FROM ip_activity a LEFT JOIN game_visits v ON v.visit_no = (
         SELECT visit_no FROM game_visits WHERE network=a.network AND visited_at >= datetime(a.window_start,'unixepoch')
         ORDER BY visit_no DESC LIMIT 1)
@@ -675,7 +685,7 @@ async function handle(request, env) {
   let mode;
   if (direct) {
     // 자동 발급 직후 응답을 잃은 탭은 허용 시간이 지나도 이미 입장한 판을 찾을 수 있다.
-    mode = await env.DB.prepare(`SELECT enabled, auto_code, v.visit_no, v.code
+    mode = await env.DB.prepare(`SELECT enabled, auto_code, v.visit_no, v.daily_no, v.code
       FROM ${admissionFor(body.game)} LEFT JOIN game_visits v
         ON v.visit_key=? AND v.game=? AND v.issue_key GLOB 'v4:auto:*' AND v.result='pending'
         AND ${retryWindow}`).bind(body.key, body.game).first();
@@ -688,7 +698,7 @@ async function handle(request, env) {
     const state = await env.DB.prepare('SELECT blocked FROM ip_activity WHERE network = ?').bind(network).first();
     return reply(state?.blocked ? 403 : 429);
   }
-  if (mode?.visit_no) return reply(200, { visitNo: mode.visit_no, code: mode.code.slice(-4) });
+  if (mode?.visit_no) return admitted(mode, true);
   if (!attempt) return reply(200);
   const info = entryInfo(request, body.source);
   if (restart || mode?.auto_code) return startWithCode(env.DB, body, network, info);

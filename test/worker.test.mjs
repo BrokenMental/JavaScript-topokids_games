@@ -32,6 +32,17 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
   const old=db.prepare('SELECT code,device,browser,entry_source FROM game_visits').get();
   assert.deepEqual({...old},{code:'001234',device:null,browser:null,entry_source:null});
   assert.equal(db.prepare('SELECT runner_lost_at FROM game_visits').get().runner_lost_at,null);
+  const add=db.prepare(`INSERT INTO game_visits(game,issue_key,visit_key,visited_at,network,result)
+    VALUES (?,?,?,?,'test','pending')`);
+  for (const [game,time] of [['character','15:00:01'],['character','14:59:59'],['character','15:00:00'],
+    ['runner','15:00:00'],['character','15:00:00']]) add.run(game,uuid(),uuid(),'2026-12-31 '+time);
+  const daily=migration('0010_daily_entry');
+  db.exec(daily);
+  db.exec(daily.slice(daily.indexOf('WITH numbered')));
+  assert.deepEqual(db.prepare('SELECT daily_no FROM game_visits ORDER BY visit_no').all().map(r=>r.daily_no),
+    [null,3,1,1,1,2]);
+  assert.throws(()=>db.exec('UPDATE game_visits SET daily_no=1 WHERE visit_no=2'),/UNIQUE/);
+  assert.throws(()=>db.exec('UPDATE game_visits SET daily_no=1 WHERE visit_no=1'),/CHECK/);
 });
 
 async function setup(t, authorized = true) {
@@ -662,12 +673,13 @@ test('이전 버전의 연결 기록과 상품 지급을 보존하고 중단된 
   assert.equal(db.prepare('SELECT retry_of FROM game_visits WHERE visit_no=?').get(second.visit_no).retry_of, first.visit_no);
 });
 
-test('발급 내림차순 10건 페이징, 검색, 조건별 총계', async t => {
-  const { admin, issue, start, finish } = await setup(t);
+test('최근 입장·발급 순 10건 페이징, 검색, 조건별 총계', async t => {
+  const { admin, issue, start, finish, db } = await setup(t);
   const first = await issue();
   const key = uuid();
   await start(first.code, key);
   await finish(key, success);
+  db.prepare("UPDATE game_visits SET visited_at=datetime('now','-1 minute') WHERE visit_no=?").run(first.visit_no);
   for (let i=0; i<12; i++) await issue();
   const list = await admin('list');
   assert.equal(list.rows.length, 10);
@@ -679,7 +691,7 @@ test('발급 내림차순 10건 페이징, 검색, 조건별 총계', async t =>
   const when = dbTimeInKorea(row.issued_at);
   assert.equal((await admin('list', { query: when, filter: 'clear' })).total, 1);
   assert.equal('network' in row, false);
-  assert.deepEqual((await admin('list', { query: '#1' })).rows.map(r=>r.visit_no), [1]);
+  assert.equal((await admin('list', { query: '#1' })).total, 0);
   assert.equal((await admin('list', { query: '없는 기록' })).total, 0);
   assert.equal((await admin('list', { filter: 'due' })).total, 1);
   assert.equal((await admin('list', { filter: 'unused' })).total, 12);
@@ -784,10 +796,42 @@ test('기존 클리어는 집계에 포함하고 동시 저장과 재전송은 �
   assert.equal(b.standing.rank, 2);
 });
 
+test('게임별 입장 순번은 한국 날짜별로 부여하며 미사용·실패·재전송은 건너뛴다',async t=>{
+  const {admin,db,send,start,issue}=await setup(t);
+  const first=await issue(), second=await issue(), unused=await issue();
+  const game='runner';
+  const run=await admin('issue',{game,key:uuid()});
+  assert.ok((await admin('list')).rows.every(r=>r.daily_no===null));
+  await admin('access',{game,enabled:true,confirmed:true});
+  assert.equal((await start(run.code)).status,409);
+  const key=uuid();
+  assert.equal((await start(second.code,key)).dailyNo,1);
+  assert.equal((await start(second.code,key)).dailyNo,1);
+  assert.equal((await send('/api/start',{game,key:uuid(),code:run.code})).dailyNo,1);
+  assert.equal((await start(first.code)).dailyNo,2);
+  const list=await admin('list');
+  assert.deepEqual(list.rows.filter(r=>r.daily_no).map(r=>[r.visit_no,r.daily_no]),
+    [[first.visit_no,2],[second.visit_no,1]]);
+  db.exec("UPDATE game_visits SET visited_at=datetime(visited_at,'-1 day') WHERE visited_at IS NOT NULL");
+  assert.equal((await start(unused.code)).dailyNo,1);
+  await admin('directEntry',{confirmed:true,enabled:true});
+  const direct={direct:true,key:uuid()};
+  assert.equal((await send('/api/start',direct)).dailyNo,2);
+  assert.equal((await send('/api/start',direct)).dailyNo,2);
+  await admin('directEntry',{game,confirmed:true,enabled:true,autoCode:true});
+  const auto={direct:true,key:uuid(),game};
+  assert.equal((await send('/api/start',auto)).dailyNo,1);
+  assert.equal((await send('/api/start',auto)).dailyNo,1);
+  const more=await Promise.all([uuid(),uuid()].map(key=>send('/api/start',{...auto,key})));
+  assert.deepEqual(more.map(r=>r.dailyNo).sort(),[2,3]);
+  db.exec("UPDATE game_visits SET daily_no=9876543 WHERE visit_no=1");
+  assert.equal((await admin('list',{query:'9876543'})).total,0);
+});
+
 test('입장 번호별 기기와 경로는 최초 입장 때만 기록하고 일반 조회에서 네트워크를 제외한다', async t => {
   const { db, send, admin, issue, finish } = await setup(t);
   const enter = (data, ua) => send('/api/start', data, '', origin, ip, ua);
-  const row = async (visitNo, game='character') => (await admin('list',{game,query:'#'+visitNo})).rows[0];
+  const row = async (visitNo, game='character') => (await admin('list',{game})).rows.find(r=>r.visit_no===visitNo);
   const manual = await issue();
   assert.equal((await row(manual.visit_no)).device, null);
   const key = uuid(), data = {code:manual.code,key,source:'lobby'};
@@ -804,6 +848,9 @@ test('입장 번호별 기기와 경로는 최초 입장 때만 기록하고 일
   await admin('allowRestart',{no:first.visitNo,confirmed:true});
   const retry = await enter({key:uuid(),restartFrom:key,source:'external'},'Android 14; SM-S921N Build/PRIVATE SamsungBrowser/25 Chrome/123');
   const next = await row(retry.visitNo);
+  assert.equal(next.daily_no,2);
+  assert.equal(next.previous_number,1);
+  assert.equal((await row(first.visitNo)).next_number,2);
   assert.equal(next.restarted_from,first.visitNo);
   assert.deepEqual([next.device,next.browser,next.entry_source],['SM-S921N','삼성 인터넷','외부 링크']);
   const alert = (await admin('list')).alerts[0];
@@ -818,6 +865,7 @@ test('입장 번호별 기기와 경로는 최초 입장 때만 기록하고 일
   await admin('directEntry',{game,enabled:true,autoCode:true,confirmed:true});
   const auto = await enter({key:uuid(),game,direct:true},'Windows NT 10.0 Chrome/123 Edg/123');
   const run = await row(auto.visitNo,game);
+  assert.equal(run.daily_no,1);
   assert.deepEqual([run.device,run.browser,run.automatic],['Windows','Edge',1]);
   assert.ok(!JSON.stringify(db.prepare('SELECT * FROM game_visits').all()).includes('PRIVATE'));
   assert.ok(!JSON.stringify(await admin('list')).includes('example.test'));

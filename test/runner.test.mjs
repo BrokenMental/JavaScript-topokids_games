@@ -1301,7 +1301,7 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
     if (path==='/api/result') return Response.json({visitNo:1});
     requests.push(data);
     if(requests.length===1) throw Error('offline');
-    return Response.json({visitNo:requests.length,code:'0042'});
+    return Response.json({visitNo:requests.length+100,dailyNo:requests.length,code:'0042'});
   };
   assert.equal(requests.length,0);
   page.action();
@@ -1314,20 +1314,20 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   await get('form').onsubmit({preventDefault(){}});
   assert.deepEqual(requests[0],requests[1]);
   assert.ok(!get('entry').open);
-  assert.equal(get('run-number').textContent,'입장 #2');
+  assert.equal(get('run-number').textContent,'입장 2번');
   get('run-pause').onclick();
-  assert.equal(get('run-number').textContent,'입장 #2');
+  assert.equal(get('run-number').textContent,'입장 2번');
   page.action();
   env.frame(3200);
   assert.equal(requests.length,2);
   page.finish(10);
   page.flush();
-  assert.equal(get('run-number').textContent,'입장 #2');
-  assert.equal(runnerPage(storage,'open').get('run-number').textContent,'입장 #2');
+  assert.equal(get('run-number').textContent,'입장 2번');
+  assert.equal(runnerPage(storage,'open').get('run-number').textContent,'입장 2번');
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(requests.length,3);
-  assert.equal(get('run-number').textContent,'입장 #3');
+  assert.equal(get('run-number').textContent,'입장 3번');
   assert.notEqual(requests[0].key,requests[2].key);
 });
 
