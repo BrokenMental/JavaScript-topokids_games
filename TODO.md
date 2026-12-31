@@ -2,7 +2,9 @@
 
 ## 두 게임의 다음 작업
 
-- [ ] [토포키즈 링크 미리보기와 QR 팝업 공유](todo_logs/todo_log_2026-12-31.md#토포키즈-링크-미리보기와-qr-팝업-공유)를 로컬에서 검증했다. 배포 후 실제 휴대폰에서 QR 아래 **URL 공유**를 눌러 공용 주소가 전달되는지, 카카오톡에서 게임 선택·퀴즈·달리기 링크별 제목과 토포키즈 이미지가 보이는지 확인한다.
+- [링크 썸네일과 QR 공유 버튼을 main에 푸시](todo_logs/todo_log_2026-12-31.md#링크-썸네일과-qr-공유-버튼-푸시)했다. 4299d04의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163962516048)이 성공했다.
+
+- [ ] 실제 휴대폰에서 QR 아래 **URL 공유**를 눌러 공용 주소가 전달되는지, 카카오톡에서 게임 선택·퀴즈·달리기 링크별 제목과 토포키즈 이미지가 보이는지 확인한다.
 
 - [일일 코드와 결과 조회 최적화 6개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#일일-코드와-결과-조회-최적화-푸시)했다. ef981cf의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163956510021)이 성공했다. 0014 적용과 [0015 콘솔 입력 오류](todo_logs/todo_log_2026-12-31.md#d1-콘솔의-0015-입력-오류-점검) 해결 후 구조 조회 6개 항목 일치는 사용자 확인 기준이다.
 
