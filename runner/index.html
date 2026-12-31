@@ -128,14 +128,14 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
 #sound,#gear { width:44px; height:var(--height,44px); padding:0; font-size:19px; }
 .result #run-title { font-size:min(11vw,8dvh,64px); transform:none; }
 #run-best { display:flex; align-items:center; gap:6px; min-height:40px; pointer-events:auto; background:#171637dc; border:1px solid #fff7; color:white; padding:0 14px; border-radius:12px; font-size:14px; }
-.result #run-copy { inset:3% 0 32%; gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-#logo { height:min(26dvh,210px); min-height:0; border:5px solid white; border-radius:16px; box-shadow:0 4px 12px #17163755; }
+.result #run-copy { inset:8% 0 19%; gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+#logo { height:min(40dvh,84vw,330px); min-height:0; filter:drop-shadow(0 3px 4px #15163a77); }
 #run-links { display:flex; gap:7px; width:min(94%,400px); }
 #run-links > * { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; min-height:44px; border:0; border-radius:13px; background:#e7f6ef; color:#174d44; font-size:14px; text-decoration:none; }
 #run-links button { background:#146556; color:white; }
 #run-links a:last-child { flex:1; background:linear-gradient(105deg,#7036ae,#bc2062); color:white; }
 @media(max-height:530px) {
-  .result #run-copy { bottom:40%; gap:2px; }
+  .result #run-copy { inset:44px 0 100px; gap:2px; }
   .result #run-code { top:8px; }
   .result #run-controls { flex-direction:column; gap:4px; padding:4px; }
   .result #run-detail { margin-top:0; }
@@ -145,7 +145,7 @@ svg { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; }
   #run-best { min-height:32px; font-size:13px; }
 }
 @media(max-height:530px) and (orientation:landscape) {
-  #logo { position:absolute; left:3%; width:min(20%,36dvh); height:auto; }
+  #logo { position:absolute; left:2%; width:22%; height:auto; }
 }
 #run-hud #run-stars { font-size:.86em; }
 #run-meters, #run-stars { display: flex; align-items: center; gap: .32em; }
@@ -377,11 +377,11 @@ dialog button { margin: auto; }
     </div>
     <span id="run-code" title="참가 코드"></span>
     <div id="run-copy" aria-live="polite">
-      <img id="logo" alt="" hidden>
       <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
       <p id="run-detail"></p>
       <button id="run-best" aria-haspopup="dialog" title="개인 기록 TOP 5"></button>
+      <canvas id="logo" width="0" hidden></canvas>
     </div>
     <p id="run-tip" role="status"></p>
     <div id="run-controls">
@@ -1002,7 +1002,7 @@ const GAME_CONFIG = {
 };
 const RESET_TAP_COUNT = 10;
 const RESET_WINDOW_MS = 10_000;
-const PARTY_SECONDS = 3.77; // 마지막 폭죽이 펼쳐지고 다섯 주자가 모두 착지한 장면
+const PARTY_SECONDS = 3.77;
 const get = (id) => document.getElementById(id);
 // 구간별 풍경과 지형은 각각 한 장에 왼쪽 위부터 2×2로 담았다. 첫 구간은 별도 그림을 쓴다.
 const stages = [
@@ -1081,9 +1081,9 @@ function runnerScene(canvas, redraw) {
   }
 
   // 테두리에서 이어지는 흰 배경만 지운다. 두루뭉의 흰 몸과 그리미의 눈은 그대로 둔다.
-  function portrait(image) {
-    const side = 320;
-    const canvas = document.createElement('canvas');
+  function portrait(image, logo) {
+    const side = logo ? image.height+22 : 320;
+    const canvas = logo || document.createElement('canvas');
     canvas.width = canvas.height = side;
     const g = canvas.getContext('2d');
     const scale = (side - 22) / Math.max(image.width, image.height);
@@ -1094,16 +1094,17 @@ function runnerScene(canvas, redraw) {
     try {
       pixels = g.getImageData(0, 0, side, side);
     } catch {
+      if (logo) { logo.hidden=true; logo.width=0; }
       return null;
     }
     const data = pixels.data;
     // 외곽선의 작은 틈을 메우고 밤하늘과 구분되는 흰 여백을 남긴다.
     const mask = new Uint8Array(side*side);
-    const rim = 6;
+    const rim = logo ? 2 : 6, threshold = logo ? 160 : 196;
     let bottom = 0;
     for (let pos = 0; pos < mask.length; pos++) {
       const i = pos*4;
-      if (Math.min(data[i], data[i+1], data[i+2]) > 196) continue;
+      if (Math.min(data[i], data[i+1], data[i+2]) > threshold) continue;
       bottom = Math.floor(pos / side);
       for (let y = -rim; y <= rim; y++) {
         const center = pos + y*side;
@@ -1128,7 +1129,8 @@ function runnerScene(canvas, redraw) {
       if (pos < side*(side-1)) visit(pos + side);
     }
     g.clearRect(0, 0, side, side);
-    g.putImageData(pixels, 0, side-1-bottom-rim);
+    g.putImageData(pixels, 0, logo ? 0 : side-1-bottom-rim);
+    if (logo) return;
     // 원본 실루엣에만 위쪽의 따뜻한 빛과 아래쪽의 차가운 반사광을 입힌다.
     g.globalCompositeOperation = 'source-atop';
     const light = g.createRadialGradient(106,74,12,146,125,192);
@@ -1879,7 +1881,6 @@ function runnerScene(canvas, redraw) {
   function draw(race, celebration = null, hit = null) {
     if (!w) return;
     const t = race?.time || 0;
-    const won = celebration !== null;
     const d = race?.distance || 0;
     const leg = race?.leg || 0;
     // 세로 화면에서 속도가 오르면 시야를 넓힌다. 점프와 충돌은 미터 단위 그대로다.
@@ -1890,15 +1891,13 @@ function runnerScene(canvas, redraw) {
     landscape(d,leg,race);
     if (!race) {
       platform(-pad, w+pad, 0, leg);
-      if (won) fireworks(celebration);
-      const size = Math.min(h * .143, w * .187);
-      for (let i = 0; i < config.characters.length; i++) {
-        const x = w/2 + (i - (config.characters.length-1)/2) * size;
-        const phase = won && !reduceMotion.matches ? (celebration-i*.09) % .96 : 0;
-        const p = Math.max(0,Math.min(1,phase/.52));
-        const hop = 4*p*(1-p)*Math.min(size*.55,h*.07);
-        oval(x, floor, size*.43-hop*.26, size*.048, '#1d113986');
-        character(i, x, floor-hop, size);
+      if (celebration !== null) fireworks(celebration);
+      if (get('runner').classList.contains('result')) return;
+      const count=config.characters.length, size=Math.min(h*.143,w*.187);
+      for (let i=0;i<count;i++) {
+        const x=w/2+(i-(count-1)/2)*size;
+        oval(x, floor, size*.43, size*.048, '#1d113986');
+        character(i, x, floor, size);
       }
       return;
     }
@@ -2018,7 +2017,7 @@ function runnerScene(canvas, redraw) {
     ctx.restore();
   }
   return {
-    draw,
+    draw, portrait,
     setQuality(low) {
       get('runner').classList.toggle('light', low);
       if (light===low) return;
@@ -2048,7 +2047,6 @@ function openRunner() {
     if (score.classList.contains('temp')!==records.temporary) refresh();
   });
   const ranks=get('ranking'), score=get('run-best'), restart=get('restart'), logo=get('logo');
-  logo.onerror=()=>logo.hidden=true;
   let best = 0, race, last, pending = 0, animation, ending;
   const number=n=>n.toLocaleString('ko-KR');
   const causes={clear:'이전 코스 완주',fall:'낭떠러지',low:'낮은 벽',box:'벽',tower:'높은 벽',rush:'지상 장애물',sky:'공중 장애물'};
@@ -2222,7 +2220,12 @@ function openRunner() {
     const home=globalThis.location?.pathname?.startsWith('/runner/');
     get('result-lobby').hidden=get('lobby').hidden=paused || !home;
     logo.hidden=!done || !home;
-    if(!logo.hidden && !logo.naturalWidth) logo.src='/images/logo.webp?v=1';
+    if(!logo.hidden && !logo.width) {
+      const image=new Image();
+      image.onload=()=>field.portrait(image,logo);
+      image.onerror=()=>logo.hidden=true;
+      image.src='/images/logo.webp?v=1';
+    }
     goal.textContent='무한 릴레이 · '+config.legMeters+'m마다 교대';
     restart.hidden=!paused;
     goal.hidden=paused;

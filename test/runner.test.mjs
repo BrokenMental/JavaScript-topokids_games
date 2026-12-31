@@ -402,6 +402,43 @@ test('독립 실행에 필요한 그림이 WebP이고 HTML 포함 전송량이 8
   assert.ok(integrated < 1_000_000, integrated + ' bytes');
 });
 
+test('시작 화면에만 주자 다섯 명을 그리고 결과에서는 최고 기록 폭죽만 유지한다', () => {
+  const calls = [];
+  let result = false;
+  const source = html.slice(html.indexOf('function draw(race,'), html.indexOf('return {\n    draw,'));
+  const draw = runInNewContext(source + ';draw', {
+    w:390, h:844, floor:680, config, landscape(){}, platform(){}, oval(){},
+    get:()=>({classList:{contains:name=>name==='result' && result}}),
+    character:i=>calls.push(i), fireworks:t=>calls.push('폭죽 '+t)
+  });
+  draw(null);
+  assert.deepEqual(calls.splice(0),[0,1,2,3,4]);
+  result = true;
+  draw(null);
+  assert.deepEqual(calls,[]);
+  draw(null,0);
+  assert.deepEqual(calls,['폭죽 0']);
+});
+
+test('결과 로고는 바깥 흰색만 투명하게 하고 윤곽선 안쪽 흰색을 보존한다', () => {
+  const source = html.slice(html.indexOf('function portrait('), html.indexOf('const friends = []'));
+  const portrait = runInNewContext(source + ';portrait');
+  const data = new Uint8ClampedArray(64*64*4).fill(255);
+  const index = (x,y)=>(y*64+x)*4;
+  for (let p=16;p<=48;p++) {
+    for (const i of [index(p,16),index(p,48),index(16,p),index(48,p)]) data.fill(0,i,i+3);
+  }
+  const logo = { getContext:()=>({
+    fillRect(){}, drawImage(){}, getImageData:()=>({data}), clearRect(){},
+    putImageData(pixels,x,y){ assert.deepEqual([x,y],[0,0]); }
+  }) };
+  portrait({width:42,height:42},logo);
+  assert.equal(logo.width,64);
+  assert.equal(data[index(5,5)+3],0);
+  assert.equal(data[index(32,32)+3],255);
+  assert.equal(data[index(16,32)+3],255);
+});
+
 test('첫 구간 이미지가 끝나거나 지연되면 후반 두 장을 한 번씩 요청한다', () => {
   const scene = html.slice(html.indexOf('function runnerScene('), html.indexOf('function openRunner('));
   for (const delayed of [false, true]) {
