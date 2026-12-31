@@ -112,7 +112,7 @@ button > span { pointer-events: none; }
 }
 #run-hud {
   --height: clamp(46px, 6.6dvh, 56px);
-  display: grid; grid-template-columns: 1.45fr 1fr 44px 44px; gap: 5px; max-width: 610px; margin: auto;
+  display:grid; grid-template-columns:1.45fr 1fr repeat(3,44px); gap:5px; max-width:610px; margin:auto;
 }
 #run-hud > div {
   position: relative; height: var(--height); padding: 0 2px 12px;
@@ -121,10 +121,10 @@ button > span { pointer-events: none; }
 .run-bar > * { padding-inline: 8px; }
 #lobby { width:44px; flex:none; color:white; }
 @media (max-width:420px) {
-  #run-menu { gap:4px; left:2%; right:2%; }
-  #run-menu > * { padding-inline:4px; }
-  }
-#sound { width:44px; height:var(--height,44px); padding:0; font-size:19px; }
+  #run-menu,#run-hud { gap:4px; left:2%; right:2%; }
+}
+#run-help { margin-right:auto; }
+#sound,#gear { width:44px; height:var(--height,44px); padding:0; font-size:19px; }
 #runner.result #run-title { font-size:min(11vw,8dvh,64px); }
 #run-best { display:flex; align-items:center; gap:6px; min-height:40px; pointer-events:auto; background:#171637dc; border:1px solid #fff7; color:white; padding:0 14px; border-radius:12px; font-size:14px; }
 #runner.result #run-copy { inset:9% 0 44%; gap:6px; }
@@ -236,7 +236,7 @@ button > span { pointer-events: none; }
 }
 #runner.playing { touch-action: none; cursor: pointer; }
 #runner.playing #run-action { touch-action: none; }
-#runner.ending #run-pause { visibility: hidden; }
+#runner.ending :is(#run-pause,#gear) { visibility:hidden; }
 #runner.in-gap #run-goal { visibility: hidden; }
 @media (min-height: 531px) {
   #runner.in-gap #run-action { width: min(56%, 300px); margin-left: 30%; }
@@ -249,8 +249,17 @@ dialog {
 }
 dialog::backdrop { background: #1233479e; }
 dialog h2 { margin: 0; }
-#rules p { margin-block: 14px; line-height: 1.55; word-break: keep-all; font-weight: 550; text-align: left; }
-#rules strong { color: #a4421d; }
+#rules { padding:16px; }
+#rules p { margin:14px 0; font:550 clamp(14px,4vw,16px)/1.5 system-ui; word-break:keep-all; text-wrap:balance; text-align:left; }
+#rules strong { color:#a4421d; }
+@media(max-height:400px) {
+  #rules { padding:10px 16px; }
+  #rules p { margin:6px 0; font-size:14px; line-height:1.35; }
+  #ready { min-height:48px; }
+}
+#settings label { display:flex; align-items:center; justify-content:space-between; min-height:48px; }
+#shake { width:20px; height:20px; }
+#settings p { margin:8px 0 16px; font:14px/1.5 system-ui; word-break:keep-all; }
 dialog button { margin: auto; }
 #entry { text-align:center; width:330px; }
 #entry form { display:grid; gap:12px; }
@@ -347,12 +356,13 @@ dialog button { margin: auto; }
 </head>
 <body>
   <main id="runner" aria-label="별빛 달리기">
-    <canvas id="track" aria-label="달려오는 양은 뛰어넘고 날아오는 양은 아래로 지나가세요"></canvas>
+    <canvas id="track" aria-label="장애물을 피해 멀리 달려요"></canvas>
     <div class="run-bar" id="run-menu">
       <a id="lobby" href="/" aria-label="게임 선택으로 돌아가기" title="게임 선택" hidden>
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg>
       </a>
       <button id="run-help" aria-haspopup="dialog">게임 방법</button>
+      <button id="gear" aria-label="화면 설정" aria-haspopup="dialog">⚙️</button>
       <button id="sound" aria-label="효과음"></button>
     </div>
     <div id="run-hud" hidden>
@@ -405,16 +415,18 @@ dialog button { margin: auto; }
     </dialog>
     <dialog id="rules" aria-labelledby="rules-title">
       <h2 id="rules-title" tabindex="-1" autofocus>게임 방법</h2>
-      <p><strong>화면 터치 또는 스페이스바</strong>로 벽과 달려오는 양을 뛰어넘어요. 날개 달린 양은 아래로 지나가세요.</p>
-      <p><strong id="double-rule"></strong>부터 공중에서 한 번 더 누르면 2단 점프! 낭떠러지에 빠지면 바로 눌러 빠져나오세요.</p>
-      <p>별 <strong id="star-rule"></strong>를 모으면 피버 타임! 무지개 발판 위에서 무적이에요. 황금별은 별 3개, 방패는 충돌이나 추락을 한 번 막아요.</p>
-      <p id="relay-rule"></p>
-      <details><summary>화면 설정</summary>
+      <p>장애물을 피해 최대한 멀리 달려요!</p>
+      <p><strong>화면 터치나 스페이스바</strong>로 점프!<br><strong id="double-rule"></strong>부터 2단 점프! 공중에서 한 번 더!</p>
+      <p><strong>낭떠러지</strong>에 떨어질 때도 한 번 더 점프!<br>너무 늦으면 발판에 닿지 않아요.</p>
+      <p>별 <strong id="star-rule"></strong>로 피버 타임! 잠시 무적이 돼요.<br>황금별은 별 3개, 방패는 한 번 지켜 줘요.</p>
+      <button id="ready" class="action key"><span>시작하기</span></button>
+    </dialog>
+    <dialog id="settings" aria-label="화면 설정">
+      <h2>화면 설정</h2>
       <label>화질 <select id="quality"><option value="auto">자동</option><option value="high">고화질</option><option value="low">저화질</option></select></label>
-      <label><input type="checkbox" id="shake" checked> 화면 흔들림</label>
-      <p>기기의 동작 줄이기가 켜져 있으면 화면이 흔들리지 않아요.</p>
-      </details>
-      <button id="ready" class="action key"><span>달리기 시작</span></button>
+      <label>화면 흔들림<input type="checkbox" id="shake" checked></label>
+      <p>기기에서 동작 줄이기를 켜면 화면이 흔들리지 않아요.</p>
+      <form method="dialog"><button class="action key"><span>닫기</span></button></form>
     </dialog>
   </main>
   <script id="runner-engine">
@@ -436,13 +448,13 @@ function feverLook(seconds, reduceMotion, elapsed=Infinity) {
 
 function runningTip(distance, fever, doubleAt, below = false, rescue = false) {
   if (distance >= 100) return '';
-  if (below) return rescue ? '지금 한 번 더 눌러요!' : '';
+  if (below) return rescue ? '지금 한 번 더 점프!' : '';
   if (fever) return '★ 피버 타임! 무적 질주 ★';
   if (distance < 15) return '터치 또는 스페이스바로 점프!';
-  if (distance >= 22 && distance <= 33) return '달려오는 양은 점프로 넘어요!';
+  if (distance >= 22 && distance <= 33) return '장애물을 뛰어넘어요!';
   if (distance >= 38 && distance <= 49) return '낭떠러지 앞에서 점프!';
   if (distance >= doubleAt && distance < doubleAt + 22) return '2단 점프! 공중에서 한 번 더';
-  if (distance >= 75 && distance <= 87) return '날아오는 양은 아래로 지나가요!';
+  if (distance >= 75 && distance <= 87) return '점프하지 말고 아래로!';
   return '';
 }
 
@@ -560,7 +572,7 @@ function createRace(config, field, route = 0, random = Math.random, cue = () => 
         const dx = h.at-end;
         if (h.gap && dx > EDGE_SUPPORT-h.width/2 && dx <= speedAt(end)*.45+h.width/2-EDGE_SUPPORT) return '낭떠러지';
         if (!h.gap && dx > 0 && dx <= speedAt(end)*.7)
-          return { tower:'높은 벽', sky:'공중 양', rush:'지상 양' }[h.kind] || '벽';
+          return h.kind==='sky' ? '아래로' : h.kind==='tower' ? '2단 점프' : '점프';
       }
       return '';
     },
@@ -2038,7 +2050,7 @@ function openRunner() {
   const ranks=get('ranking'), score=get('run-best'), restart=get('restart');
   let best = 0, race, last, pending = 0, animation, ending;
   const number=n=>n.toLocaleString('ko-KR');
-  const causes={clear:'이전 코스 완주',fall:'낭떠러지',low:'낮은 벽',box:'벽',tower:'높은 벽',rush:'달려오는 양',sky:'날아오는 양'};
+  const causes={clear:'이전 코스 완주',fall:'낭떠러지',low:'낮은 벽',box:'벽',tower:'높은 벽',rush:'지상 장애물',sky:'공중 장애물'};
   function displayBest() {
     score.textContent='최고 거리 '+number(best)+' m';
     score.classList.toggle('temp',records.temporary);
@@ -2157,9 +2169,10 @@ function openRunner() {
   };
   get('run-progress').parentElement.style.setProperty('--tick','20%');
   get('run-energy').parentElement.style.setProperty('--tick',100/config.stars+'%');
-  get('relay-rule').textContent = config.legMeters + 'm마다 다른 친구에게 무작위로 바통을 넘겨요. 끝없이 달려 최고 거리를 기록하세요!';
   get('double-rule').textContent = config.doubleAt + 'm';
   get('star-rule').textContent = config.stars + '개';
+  const gear=get('gear'), settings=get('settings');
+  gear.onclick=()=>{ pauseRace(); settings.showModal(); };
   const rules=get('rules'), again=get('again'), ready=get('ready');
   function guide(){
     if(closed) return location.reload();
@@ -2195,8 +2208,8 @@ function openRunner() {
     root.classList.remove('ending', 'in-gap');
     root.classList.toggle('playing', playing);
     root.classList.toggle('result',next==='result');
-    if (playing) get('run-hud').insertBefore(sound,pause);
-    else get('run-menu').insertBefore(sound,null);
+    for(const button of [gear,sound])
+      get(playing?'run-hud':'run-menu').insertBefore(button,playing?pause:null);
     root.classList.toggle('paused', next === 'paused');
     const done=next==='result';
     get('run-menu').hidden=playing||done;
@@ -2207,7 +2220,7 @@ function openRunner() {
     again.hidden=true;
     replay();
     get('result-lobby').hidden=get('lobby').hidden=next==='paused' || !globalThis.location?.pathname?.startsWith('/runner/');
-    get('run-goal').textContent = '무한 릴레이 · 200m마다 교대';
+    get('run-goal').textContent = '무한 릴레이 · '+config.legMeters+'m마다 교대';
     restart.hidden = next!=='paused';
     get('run-goal').hidden = !restart.hidden;
     get('fever').hidden = true;
@@ -2233,14 +2246,11 @@ function openRunner() {
       tag.textContent = (badge ? badge+' · ' : '')+time.toFixed(1)+'초 · 별 '+total+'개'+(fevers==null?'':' · 피버 '+fevers+'회');
       title.textContent = distance.toLocaleString('ko-KR')+' m';
       detail.textContent = {
-        clear: '이전 코스 완주 기록입니다.\n이제 끝없이 이어 달릴 수 있어요!',
-        low: '낮은 벽에 부딪혔어요.\n별을 따라 점프해 보세요!',
-        box: '벽에 부딪혔어요.\n벽에 닿기 전에 뛰어 보세요!',
-        fall: '낭떠러지에 떨어졌어요.\n빠지기 시작할 때 바로 한 번 더 눌러 보세요!',
-        tower: '높은 벽에 부딪혔어요.\n점프가 가장 높을 때 한 번 더 누르세요.',
-        rush: '달려오는 양에 부딪혔어요.\n조금 더 일찍 점프해 보세요.',
-        sky: '날아오는 양에 부딪혔어요.\n낮은 별을 따라 아래로 지나가세요.'
-      }[reason] || '장애물에 부딪혔어요.\n별을 따라 점프해 보세요.';
+        clear:'이전 코스 완주 기록이에요.',
+        fall:'낭떠러지에 떨어지는 순간 한 번 더 점프!',
+        tower:'높은 벽은 2단 점프로 넘어요!',
+        sky:'공중 장애물은 아래로 지나가요!'
+      }[reason] || '장애물 앞에서 점프해요!';
     } else {
       tag.textContent = '';
       title.innerHTML = originalTitle;
@@ -2351,7 +2361,7 @@ function openRunner() {
       text(get('fever-time'), Math.max(.1,race.fever).toFixed(1) + '초');
       get('fever-fill').style.transform = 'scaleX(' + race.fever/config.feverSeconds + ')';
     }
-    const shield = race.shield ? '보호막 1개' : race.burst ? '보호막 사용' : '';
+    const shield = race.shield ? '방패 1개' : race.burst ? '방패 사용' : '';
     text(get('shield-state'), shield);
     text(get('run-meters'), d<1000000 ? d.toLocaleString('ko-KR')+'m' : Math.floor(d/1000)+'km');
     get('run-progress').style.transform = 'scaleX(' + race.distance%config.legMeters / config.legMeters + ')';
@@ -2367,7 +2377,7 @@ function openRunner() {
     tip.classList.toggle('award',award);
     text(tip, award ? '✦ '+milestone/1000+' km 달성!'+badge+' ✦' : help && !active ? help : notice || help);
     if (!active) text(get('run-goal'),record && help ? notice : config.characters[race.leg] + ' · ' + stage.name);
-    text(label, race.lifting ? '보호막 구조 중' : race.rescue ? '구출 점프!' :
+    text(label, race.lifting ? '방패로 구조 중' : race.rescue ? '구출 점프!' :
       (active ? '피버 점프' : '점프') + (double ? '  × ' + (2-race.used) : ''));
   }
   function tick(now) {
@@ -2486,13 +2496,13 @@ function openRunner() {
     cancelAnimationFrame(animation);
     if (mode==='paused') {
       mode='counting';
-      get('run-help').disabled=score.disabled=restart.disabled=true;
+      gear.disabled=get('run-help').disabled=score.disabled=restart.disabled=true;
       label.textContent='준비';
       detail.textContent='잠시 후 계속 달려요';
       const end=performance.now()+3000;
       function count(now) {
         if (now>=end) {
-          get('run-help').disabled=score.disabled=restart.disabled=false;
+          gear.disabled=get('run-help').disabled=score.disabled=restart.disabled=false;
           return play();
         }
         title.textContent=Math.ceil((end-now)/1000);
@@ -2512,11 +2522,11 @@ function openRunner() {
   function pauseRace() {
     if (mode!=='playing' && mode!=='counting') return;
     cancelAnimationFrame(animation);
-    get('run-help').disabled=score.disabled=restart.disabled=false;
+    gear.disabled=get('run-help').disabled=score.disabled=restart.disabled=false;
     savePeak();
     tag.textContent=Math.floor(race.distance).toLocaleString('ko-KR')+' m';
     title.textContent='잠깐 쉬기';
-    detail.textContent='3초 뒤에 이어 달릴 수 있어요.';
+    detail.textContent='‘계속 달리기’를 누르면 3초 뒤에 출발해요.';
     screen('paused');
     action.focus({preventScroll:true});
   }
@@ -2534,7 +2544,7 @@ function openRunner() {
   });
   window.addEventListener('pagehide', pauseRace);
   root.addEventListener('pointerdown', event => {
-    if (mode!=='playing' || event.button!==0 || pause.contains(event.target) || sound.contains(event.target)) return;
+    if (mode!=='playing' || event.button!==0 || event.target.closest('#run-hud button')) return;
     event.preventDefault();
     if (!event.isPrimary || event.timeStamp-lastTap<85) return;
     lastTap=event.timeStamp;
@@ -2547,7 +2557,7 @@ function openRunner() {
     else if (!event.detail) race.jump();
   };
   document.addEventListener('keydown', event => {
-    if (enter.disabled || gate.open || get('rules').open || ranks.open || event.target.closest('select,summary,a') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (enter.disabled || event.target.closest('dialog,a') || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.code === 'Escape') return pauseRace();
     if (!['Space', 'ArrowUp', 'Enter'].includes(event.code)) return;
     if (event.target.closest('button') && event.target !== action) return;

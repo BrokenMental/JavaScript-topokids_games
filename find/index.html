@@ -1314,11 +1314,11 @@
             <path d="M22 16v11l7 4"/>
             <circle cx="22" cy="27" r="2.4" fill="#173f3a" stroke="none"/>
           </svg>
-          <span>힌트를 보고 <strong id="round-rule"></strong> 안에 선택!
+          <span>카드가 뜨면 <strong id="round-rule"></strong> 안에 선택!
             <small>순서 문제는 차례대로 모두 눌러요!</small>
           </span>
         </p>
-        <p id="cast-rule" hidden>문제에는 아래 그림만 나와요</p>
+        <p id="cast-rule" hidden>친구들의 얼굴과 이름을 기억해요!</p>
         <div id="friends" hidden></div>
         <div id="art-notice" hidden>
           <p id="art-status" role="status"></p>
@@ -1334,13 +1334,13 @@
       <div id="meet-friend">
         <div id="portrait"></div>
         <p id="meet-name" aria-live="polite"></p>
-        <p id="meet-tip">문제에는 <strong>여기서 본 그림</strong>만 나와요.</p>
+        <p id="meet-tip">그림의 <strong>일부분</strong>만 나올 때도 있어요.</p>
       </div>
       <div id="ready-panel" hidden>
         <button id="strip-toggle" type="button" aria-label="일시 정지" aria-controls="friend-strip"></button>
         <div id="friend-strip"></div>
         <h2 tabindex="-1" id="ready-title">준비됐나요?</h2>
-        <p>준비가 됐으면 아래 버튼을 눌러 게임을 시작하세요.</p>
+        <p>첫 문제 설명부터 확인해요.<br>틀리거나 시간이 다 되면 탈락!</p>
       </div>
       <div id="meet-nav">
         <button type="button" class="action key" id="meet-prev"><span>이전</span></button>
@@ -2207,29 +2207,29 @@
     function makeQuestion(target, original) {
       const hintPoint = original?.hintPoint;
       if (!target) {
-        return { type: 'text', target: '정답', prompt: '힌트와 같은 글자를 선택하세요.', hint: '정답' };
+        return { type: 'text', target: '정답', prompt: '힌트와 같은 글자를 골라요.', hint: '정답' };
       }
       const type = types[roundIndex];
       const restored = original?.members?.map(findFriend);
       if (type === 'sequence' && characters.length >= 3 && characters.length <= 5) {
         const members = restored?.every(Boolean) ? restored : makeSequence(target);
-        return { target, type, members, prompt: '캐릭터 ' + members.length + '명을 순서대로 눌러요.', hint: sequenceHint(members) };
+        return { target, type, members, prompt: '힌트에 나온 순서대로 카드를 총 ' + members.length + '번 눌러요.', hint: sequenceHint(members) };
       }
       if ((type === 'missingName' || type === 'missingPicture') && characters.length === 5) {
         const members = restored?.every(Boolean) ? restored : shuffle(characters.filter(c => c !== target));
         const namesOnly = type === 'missingPicture';
         return { target, type, members, hint: groupHint(members, namesOnly), prompt: namesOnly
-          ? '토포키즈 다섯 친구 중 이름이 나오지 않은 친구의 얼굴을 골라요.'
-          : '토포키즈 다섯 친구 중 그림에 없는 친구의 이름을 골라요.' };
+          ? '다섯 친구 중 이름이 안 나온 친구의 얼굴을 골라요.'
+          : '다섯 친구 중 그림에 없는 친구의 이름을 골라요.' };
       }
       if (type === 'findByName') {
-        return { target, type, prompt: '이름을 보고 알맞은 캐릭터를 선택하세요.', hint: target.name };
+        return { target, type, prompt: '이름을 보고 그 친구의 얼굴을 골라요.', hint: target.name };
       }
       if (type === 'chooseName') {
         const hint = drawPortrait(target.image);
         hint.setAttribute('role', 'img');
         hint.setAttribute('aria-label', '캐릭터');
-        return { target, type, prompt: '그림을 보고 캐릭터의 이름을 선택하세요.', hint };
+        return { target, type, prompt: '그림을 보고 그 친구의 이름을 골라요.', hint };
       }
       if (type === 'pieces' && characters.every(c => c.centers.length)) {
         // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
@@ -2242,13 +2242,13 @@
           });
           if (answerPoints.length) {
             return { target, type, hint: crop(target.image, point), hintPoint: point, answerPoints,
-              prompt: '같은 캐릭터의 다른 조각을 선택하세요.' };
+              prompt: '힌트 속 친구의 다른 그림 조각을 골라요.' };
           }
         }
       }
       const point = hintPoint ?? pick(target.centers) ?? [0.5, 0.5];
       return { target, type: 'picture', hint: crop(target.image, point), hintPoint: point,
-        prompt: '캐릭터의 한 부분을 보고 알맞은 캐릭터를 선택하세요.' };
+        prompt: '그림 조각을 보고 어떤 친구인지 맞혀요.' };
     }
 
     let layout;

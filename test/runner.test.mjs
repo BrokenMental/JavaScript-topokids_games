@@ -185,6 +185,34 @@ function runnerPage(storage, access) {
   };
 }
 
+test('화면 설정은 게임 방법과 따로 열리고 달리던 판은 직접 재개할 때까지 멈춘다',()=>{
+  const storage=new TestStorage(), page=runnerPage(storage);
+  const gear=page.get('gear'), settings=page.get('settings');
+  gear.onclick();
+  assert.ok(settings.open && !page.get('rules').open);
+  page.get('quality').value='low';
+  page.get('quality').onchange();
+  page.get('shake').checked=false;
+  page.get('shake').onchange();
+  settings.close();
+  const restored=runnerPage(storage);
+  assert.equal(restored.get('quality').value,'low');
+  assert.equal(restored.get('shake').checked,false);
+  page.action();
+  const race=page.env.current;
+  race.distance=42;
+  gear.onclick();
+  assert.ok(settings.open);
+  settings.close();
+  assert.equal(page.get('run-action').firstElementChild.textContent,'계속 달리기');
+  page.action();
+  assert.ok(gear.disabled);
+  page.env.frame(3100);
+  assert.equal(gear.disabled,false);
+  assert.equal(page.env.current,race);
+  assert.equal(race.distance,42);
+});
+
 test('일시 정지 때 최고 거리를 갱신하고 경신 폭은 이번 판의 중간 기록과 구분한다',()=>{
   const storage=new TestStorage(), key='topokids-runner-v1';
   const page=runnerPage(storage);
@@ -677,7 +705,7 @@ test('열 번째 별로 가속해 벽과 낭떠러지를 통과한 뒤에는 다
 });
 
 test('피버 직후의 점프와 피버 중 시작한 점프 모두 양과 충돌하고 방패만 한 번 막는다', () => {
-  for (const [at,kind,note] of [[33,'rush','지상 양'],[87,'sky','공중 양']]) {
+  for (const [at,kind,note] of [[33,'rush','점프'],[87,'sky','아래로']]) {
     for (const shield of [false,true]) {
       for (const early of [false,true]) {
         const race = createRace(config);
