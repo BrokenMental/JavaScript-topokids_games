@@ -1,4 +1,27 @@
 /originals/
 /.local/
-/.wrangler/
-/.dev.vars
+.wrangler/
+
+# Local settings, credentials and private keys
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+secrets.json
+wrangler.local.*
+
+# Local participation records and SQLite journals
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+*.sqlite3-*
+*.db-*
