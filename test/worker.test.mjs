@@ -27,17 +27,21 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
   db.exec(sql.slice(sql.indexOf('CREATE INDEX')));
   assert.equal(db.prepare('SELECT sum(enabled) AS n FROM game_access').get().n,2);
   db.exec(migration('0007_runner_loss'));
+  db.exec(migration('0008_runner_auto_code'));
+  db.exec(migration('0009_entry_info'));
+  const old=db.prepare('SELECT code,device,browser,entry_source FROM game_visits').get();
+  assert.deepEqual({...old},{code:'001234',device:null,browser:null,entry_source:null});
   assert.equal(db.prepare('SELECT runner_lost_at FROM game_visits').get().runner_lost_at,null);
 });
 
 async function setup(t, authorized = true) {
   const { db, env, run, close } = fixture();
   t.after(close);
-  const send = async (path, data, token = '', from = origin, address = ip) => {
+  const send = async (path, data, token = '', from = origin, address = ip, ua = '') => {
     const response = await run(new Request(origin + path, {
       method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined,
       headers: { Origin: from, 'Content-Type': 'application/json', 'CF-Connecting-IP': address,
-        Cookie: token }
+        Cookie: token, 'User-Agent': ua }
     }));
     const result = response.headers.get('content-type').includes('json') ? await response.json() : {};
     const cookie = response.headers.get('Set-Cookie');
@@ -221,7 +225,7 @@ test('자동 발급은 시작할 때 한 번만 사용하고 수동 코드, 차�
   assert.equal(list.directCount, 0);
   assert.equal(list.rows[0].code, a.code);
   assert.equal(list.rows[0].result, 'preparing');
-  const network = list.rows[0].network;
+  const {network} = db.prepare('SELECT network FROM game_visits WHERE visit_no=?').get(a.visitNo);
   await admin('block', { network, blocked: true });
   assert.equal((await enter(uuid())).status, 403);
   await admin('block', { network, blocked: false });
@@ -311,13 +315,13 @@ test('관리자가 승인한 탈락 세션만 한 번 재시작하고 응답 유
 });
 
 test('코드 없는 입장도 시간 초과 후 재시작할 수 있고 차단 중에는 승인을 소모하지 않는다', async t => {
-  const { admin, send, finish } = await setup(t);
+  const { admin, send, finish, db } = await setup(t);
   await admin('directEntry', { enabled: true, confirmed: true });
   const key = uuid();
   const { visitNo: no } = await send('/api/start', { key, direct: true });
   await admin('directEntry', { enabled: false });
   await finish(key, timeout);
-  const { network } = (await admin('list')).rows[0];
+  const { network } = db.prepare('SELECT network FROM game_visits WHERE visit_no=?').get(no);
   assert.equal((await admin('allowRestart', { no, confirmed: true })).status, 200);
   const restart = () => send('/api/start', { key: uuid(), restartFrom: key });
   await admin('block', { network, blocked: true });
@@ -674,7 +678,8 @@ test('발급 내림차순 10건 페이징, 검색, 조건별 총계', async t =>
   const row = last.rows.at(-1);
   const when = dbTimeInKorea(row.issued_at);
   assert.equal((await admin('list', { query: when, filter: 'clear' })).total, 1);
-  assert.equal((await admin('list', { query: row.network.slice(0, 10) })).total, 1);
+  assert.equal('network' in row, false);
+  assert.deepEqual((await admin('list', { query: '#1' })).rows.map(r=>r.visit_no), [1]);
   assert.equal((await admin('list', { query: '없는 기록' })).total, 0);
   assert.equal((await admin('list', { filter: 'due' })).total, 1);
   assert.equal((await admin('list', { filter: 'unused' })).total, 12);
@@ -777,6 +782,45 @@ test('기존 클리어는 집계에 포함하고 동시 저장과 재전송은 �
   assert.deepEqual([a.standing.total, b.standing.total].sort(), [2, 3]);
   assert.equal(a.standing.rank, 2);
   assert.equal(b.standing.rank, 2);
+});
+
+test('입장 번호별 기기와 경로는 최초 입장 때만 기록하고 일반 조회에서 네트워크를 제외한다', async t => {
+  const { db, send, admin, issue, finish } = await setup(t);
+  const enter = (data, ua) => send('/api/start', data, '', origin, ip, ua);
+  const row = async (visitNo, game='character') => (await admin('list',{game,query:'#'+visitNo})).rows[0];
+  const manual = await issue();
+  assert.equal((await row(manual.visit_no)).device, null);
+  const key = uuid(), data = {code:manual.code,key,source:'lobby'};
+  const first = await enter(data,'Mozilla/5.0 (iPhone; CPU iPhone OS 18) Version/18 Mobile Safari/604.1');
+  assert.equal(first.visitNo,manual.visit_no);
+  assert.equal((await enter({...data,source:'external'},'Android Chrome/131')).visitNo,first.visitNo);
+  const saved = await row(first.visitNo);
+  assert.deepEqual([saved.device,saved.browser,saved.entry_source],['iPhone','Safari','게임 선택']);
+  assert.ok(!('network' in saved));
+  for (const query of ['iphone','SAFARI','게임 선택']) assert.equal((await admin('list',{query})).total,1);
+  const {network} = db.prepare('SELECT network FROM game_visits WHERE visit_no=?').get(first.visitNo);
+  assert.equal((await admin('list',{query:network})).total,0);
+  await finish(key,wrong);
+  await admin('allowRestart',{no:first.visitNo,confirmed:true});
+  const retry = await enter({key:uuid(),restartFrom:key,source:'external'},'Android 14; SM-S921N Build/PRIVATE SamsungBrowser/25 Chrome/123');
+  const next = await row(retry.visitNo);
+  assert.equal(next.restarted_from,first.visitNo);
+  assert.deepEqual([next.device,next.browser,next.entry_source],['SM-S921N','삼성 인터넷','외부 링크']);
+  const alert = (await admin('list')).alerts[0];
+  assert.equal(alert.visit_no,retry.visitNo);
+  assert.equal(alert.browser,'삼성 인터넷');
+  await admin('directEntry',{enabled:true,confirmed:true});
+  const direct = await enter({key:uuid(),direct:true,source:'https://example.test/private'},'Android 10; K; wv) Chrome/123 KAKAOTALK');
+  const noCode = await row(direct.visitNo);
+  assert.deepEqual([noCode.device,noCode.browser,noCode.entry_source],['Android','카카오톡',null]);
+  const game='runner';
+  await admin('access',{game,enabled:true,confirmed:true});
+  await admin('directEntry',{game,enabled:true,autoCode:true,confirmed:true});
+  const auto = await enter({key:uuid(),game,direct:true},'Windows NT 10.0 Chrome/123 Edg/123');
+  const run = await row(auto.visitNo,game);
+  assert.deepEqual([run.device,run.browser,run.automatic],['Windows','Edge',1]);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM game_visits').all()).includes('PRIVATE'));
+  assert.ok(!JSON.stringify(await admin('list')).includes('example.test'));
 });
 
 test('IP 식별값 경고·차단·해제와 진행 중 결과 보존', async t => {
@@ -1015,7 +1059,7 @@ test('달리기 자동 발급은 찾기와 독립적이고 게임 접속·만료
   assert.equal(data.rows[0].result,'admitted');
   assert.equal(data.rows[0].started_at,data.rows[0].visited_at);
   assert.equal(data.rows[0].last_seen,null);
-  const network=data.rows[0].network;
+  const {network}=db.prepare('SELECT network FROM game_visits WHERE visit_no=?').get(a.visitNo);
   await admin('block',{network,blocked:true});
   assert.equal((await enter()).status,403);
   await admin('block',{network,blocked:false});

@@ -47,6 +47,8 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 ## 현장 운영
 
+참가자 화면의 **입장 #123**을 확인하고 관리자의 해당 게임 **참여 내역**에서 `#123`을 검색하세요. 한 판에 부여된 번호입니다. 입장할 때 입력하는 4자리 참가 코드와 구분하세요. [기기·브라우저 정보 읽기](docs/knowledge/booth-admin.md#입장-번호와-접속-환경)
+
 <details>
 <summary><strong>공용 QR과 참가 코드 사용하기</strong></summary>
 
@@ -97,7 +99,7 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 ### Cloudflare D1 참여 기록 준비
 
-[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 `0008`까지 확인하세요. 이미 있는 열을 다시 추가하지 마세요.
+[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0009](migrations/0009_entry_info.sql)까지 확인하세요. 접속 환경 열이 없으면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
 
 ### 현재 배포 방식
 

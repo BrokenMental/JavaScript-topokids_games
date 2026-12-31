@@ -1292,7 +1292,8 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
 });
 
 test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 달리기·재도전을 구분한다',async ()=>{
-  const page=runnerPage(new TestStorage(),'open');
+  const storage=new TestStorage();
+  const page=runnerPage(storage,'open');
   const {env,get}=page, requests=[];
   env.location.hash='';
   env.fetch=async (path,options)=>{
@@ -1313,15 +1314,20 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   await get('form').onsubmit({preventDefault(){}});
   assert.deepEqual(requests[0],requests[1]);
   assert.ok(!get('entry').open);
+  assert.equal(get('run-number').textContent,'입장 #2');
   get('run-pause').onclick();
+  assert.equal(get('run-number').textContent,'입장 #2');
   page.action();
   env.frame(3200);
   assert.equal(requests.length,2);
   page.finish(10);
   page.flush();
+  assert.equal(get('run-number').textContent,'입장 #2');
+  assert.equal(runnerPage(storage,'open').get('run-number').textContent,'입장 #2');
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(requests.length,3);
+  assert.equal(get('run-number').textContent,'입장 #3');
   assert.notEqual(requests[0].key,requests[2].key);
 });
 

@@ -473,6 +473,12 @@
     }
 
     #round-title { font-size: 1rem; }
+    #play-number { color:var(--purple); font-size:.82rem; font-weight:750; white-space:nowrap; }
+    @media (max-width:374px) {
+      .round-header { gap:4px; }
+      #round-title { font-size:.88rem; }
+      #meet-step { font-size:.8rem; padding-inline:8px; }
+    }
     #seconds { font-size: 1.28rem; font-weight: 750; color: var(--purple); }
     #seconds, #cleared-at, #elapsed { font-variant-numeric: tabular-nums; }
 
@@ -781,7 +787,7 @@
     #code-form #confirm-code { background: #ffda61; }
     #visit-row, #visit-row dd { align-items: center; }
     #visit-row dd { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-    #visit-row dt { white-space: nowrap; }
+    #visit-row dt { white-space: nowrap; color:var(--purple); font-weight:800; }
     #visit-row button { font-size: .8rem; font-weight: 700; background: #ffe6e5; color: #9b2236; border-radius: 10px; min-height: 36px; padding: 6px 10px; place-items: center; }
     #visit-row #restart { background: #12654c; color: white; border: 0; min-height: 44px; padding-inline: 16px; }
     @media (max-height: 460px) { #visit-row button { min-height: 30px; padding: 4px 6px; } }
@@ -959,6 +965,10 @@
     #admin td:nth-child(2) { font-size: 1rem; font-weight: 750; letter-spacing: .05em; }
     #ledger-table:not(.unused-only) :is(th,td):nth-child(2) { text-align: left; }
     #ledger-table :is(th,td) { padding-inline: 8px; }
+    #ledger-table th:first-child::after { content:' ↓'; }
+    #entries .entry-number { font-weight:800; color:var(--accent); }
+    #entries .entry-number::before { color:var(--soft); }
+    #entries td:nth-child(7) { white-space:normal; overflow-wrap:anywhere; }
     #admin .tag { display: inline-block; padding: 5px 8px; border-radius: 8px; background: #eef1f2; font-weight: 700; }
     #admin .preparing { background: #f0ebff; color: #583e9d; }
     #admin .pending { background: #fff5d3; color: #744b14; }
@@ -1163,14 +1173,14 @@
     </div>
     <details id="warnings" hidden>
       <summary id="warning-label"></summary>
-      <p>두 게임 공통입니다. 5분 동안 접속 또는 입장 시도가 3회 이상인 IP입니다. 같은 와이파이를 쓰면 여러 사람이 함께 차단될 수 있습니다.</p>
+      <p>두 게임에서 5분 동안 접속 또는 입장 시도가 3회 이상인 네트워크와 차단 내역입니다. 입장 번호는 같은 네트워크의 기록 한 건입니다. 차단하면 같은 와이파이의 다른 참가자도 입장할 수 없습니다.</p>
       <div id="warning-list"></div>
     </details>
     <div class="ledger">
       <div class="bar">
         <h2><span id="ledger-title">참여 내역</span> <span id="matches"></span></h2>
         <form id="find-form">
-          <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="번호, 코드, 발급일, IP 식별값">
+          <input type="search" id="query" aria-label="참여 내역 검색" maxlength="32" placeholder="#번호, 코드, 날짜, 기기">
           <select id="filter" aria-label="상태 필터">
             <option value="all">전체 상태</option><option value="active">최근 1분 접속</option>
             <option value="auto">코드 자동 발급</option><option value="unused">미사용</option>
@@ -1186,8 +1196,8 @@
       </div>
       <p id="unused-hint" hidden>전달한 코드도 게임을 시작하기 전까지 표시됩니다. 발급 후 5분이 지나면 만료됩니다.</p>
       <div class="scroll-table" id="ledger-table">
-        <table aria-label="접속 번호 내림차순">
-          <thead><tr><th>번호 ↓</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>진행 상태</th><th>IP 식별값</th><th>관리</th></tr></thead>
+        <table aria-label="입장 번호 내림차순">
+          <thead><tr><th>입장 번호</th><th>참가 코드</th><th>발급 시각</th><th>시작 시간 / 종료 시간</th><th>소요 시간</th><th>진행 상태</th><th>접속 환경</th><th>관리</th></tr></thead>
           <tbody id="entries"></tbody>
         </table>
         <p id="empty-list" hidden>조건에 맞는 기록이 없습니다.</p>
@@ -1315,6 +1325,7 @@
     <section id="game" aria-labelledby="round-title" hidden>
       <div class="round-header">
         <h2 id="round-title" tabindex="-1" aria-live="polite"></h2>
+        <span id="play-number" hidden></span>
         <span id="seconds" aria-hidden="true"></span>
       </div>
       <progress id="timer" aria-label="라운드 남은 시간"></progress>
@@ -1546,7 +1557,9 @@
     });
 
     let visitKey;
-    let visitCode;
+    // 결과의 visitNo는 서버 저장이 확인된 뒤에만 설정한다.
+    let entryNo;
+    const entryLabel = no => Number.isSafeInteger(no) && no > 0 ? '입장 #' + no : '';
     let displayedResult;
     let submitting = false;
     const codeDialog = get('code-dialog');
@@ -1555,6 +1568,11 @@
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
+        if (path === '/api/start' && document.referrer) {
+          const from = new URL(document.referrer);
+          if (from.origin !== location.origin) data.source = 'external';
+          else if (['/', '/index', '/index.html'].includes(from.pathname)) data.source = 'lobby';
+        }
         const response = await fetch(path, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data), signal: controller.signal, keepalive: true, redirect: 'error'
@@ -1596,7 +1614,7 @@
           sessionStorage.removeItem(DIRECT_KEY);
           sessionStorage.removeItem(VISIT_KEY);
           visitKey = key;
-          visitCode = answer.code;
+          entryNo = answer.visitNo;
           play();
         } else {
           showMessage(answer.error === 423 ? '지금은 신규 입장을 받지 않아요.'
@@ -1649,7 +1667,7 @@
         sessionStorage.removeItem(VISIT_KEY);
         codeDialog.close();
         visitKey = key;
-        visitCode = code;
+        entryNo = answer.visitNo;
         play();
       } catch {
         error.textContent = '브라우저의 사이트 저장 설정을 확인해 주세요.';
@@ -1718,10 +1736,9 @@
       summary.hidden = value.reason !== 'clear' || !value.visitKey || !GAME_CONFIG.recordVisits;
       summary.textContent = value.rejected ? '운영자에게 문의해 주세요.'
         : value.visitNo ? '상품을 받아가세요!' : '기록을 확인하고 있어요.';
-      get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey || (value.reason === 'clear' && !!value.visitNo);
-      get('visit-label').textContent = !value.visitNo ? '결과 저장'
-        : value.visitCode ? '코드 ' + value.visitCode : '참여 ' + value.visitNo + '번';
-      get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '완료' : '';
+      get('visit-row').hidden = !GAME_CONFIG.recordVisits || !value.visitKey;
+      get('visit-label').textContent = entryLabel(value.visitNo || value.entryNo) || '결과 저장';
+      get('save-state').textContent = value.rejected ? '등록 불가' : value.visitNo ? '저장 완료' : '저장 중';
       showStanding(value);
     }
 
@@ -1765,7 +1782,7 @@
         }
         const delay = retryDelays[sync.attempt++];
         if (delay) {
-          status.textContent = delay + '초 후 자동 재시도';
+          status.textContent = delay + '초 후 재시도';
           sync.timer = setTimeout(recordResult, delay * 1000);
         } else {
           status.textContent = '저장 미확인';
@@ -1842,7 +1859,7 @@
           return;
         }
         visitKey = value.nextKey;
-        visitCode = answer.code;
+        entryNo = answer.visitNo;
         localStorage.removeItem(STORAGE_KEY);
         play();
       } catch {
@@ -2157,7 +2174,7 @@
     let layout;
     function checkpoint(phase, until, friendIndex) {
       // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
-      const snapshot = { visitKey, visitCode, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
+      const snapshot = { visitKey, entryNo, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
         targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
@@ -2195,7 +2212,10 @@
       question.label = TYPE_LABELS[question.type];
       const sequence = question.type === 'sequence';
       const progress = `${roundIndex + 1}/${GAME_CONFIG.roundCardCounts.length}`;
-      get('preview-round').textContent = '라운드 ' + progress + (visitCode ? ' · 코드 ' + visitCode : '');
+      const number = entryLabel(entryNo);
+      get('preview-round').textContent = '라운드 ' + progress + (number ? ' · ' + number : '');
+      get('play-number').textContent = number;
+      get('play-number').hidden = !number;
       get('round-title').textContent = progress + ' · ' + question.label;
       get('preview-art').replaceChildren();
       game.hidden = true;
@@ -2379,7 +2399,7 @@
         types: types.slice(0, roundIndex + 1) };
       if (visitKey) {
         outcome.visitKey = visitKey;
-        outcome.visitCode = visitCode;
+        outcome.entryNo = entryNo;
         outcome.readyAt = readyAt;
       }
       if (reason === 'clear') outcome.clearedAt = new Date().toISOString();
@@ -2601,7 +2621,7 @@
       get('meet-prev').disabled = index === 0;
       get('meet-step').textContent = ready ? '토포키즈 친구들'
         : '이름을 기억해요!  ' + (index + 1) + ' / ' + characters.length;
-      if (visitCode) get('meet-step').textContent += ' · 코드 ' + visitCode;
+      if (entryLabel(entryNo)) get('meet-step').textContent += ' · ' + entryLabel(entryNo);
       if (ready) {
         showParade();
         get('ready-title').focus();
@@ -2635,7 +2655,7 @@
       displayedResult = null;
       if (saved) {
         visitKey = saved.visitKey;
-        visitCode = saved.visitCode;
+        entryNo = saved.entryNo;
       }
       watchSession(!!saved);
       result.hidden = true;
@@ -3023,15 +3043,17 @@
         if (data.stats) renderTotals(data);
         const alerts = data.alerts;
         get('warnings').hidden = !alerts.length;
-        get('warning-label').textContent = '반복 접속 및 차단 IP ' + alerts.length + '개 · 확인하기';
+        get('warning-label').textContent = '반복 접속 및 차단 네트워크 ' + alerts.length + '개 · 확인하기';
         get('warning-list').replaceChildren(...alerts.map(item => {
           const box = el('div');
           const info = el('div');
-          info.append(el('b', (item.blocked ? '차단 중 · ' : '') + item.network.slice(0, 10)),
+          const context = item.visit_no ? [gameNames[item.game], entryLabel(item.visit_no), item.device, item.browser].filter(Boolean).join(' · ')
+            : '입장 기록 없음 · ' + kst.format(new Date(item.last_seen * 1000)).slice(-8);
+          info.append(el('b', (item.blocked ? '차단 중 · ' : '') + context),
             el('small', `접속 ${item.visits}회 · 입장 시도 ${item.attempts}회 · 실패 ${item.failed}회 · ${kst.format(new Date(item.last_seen * 1000)).slice(5)}`));
           const label = item.blocked ? '차단 해제' : '차단';
           box.append(info, button(label, () => {
-            if (confirm(`IP ${item.network.slice(0, 10)}의 신규 참여를 ${label}할까요? 같은 와이파이의 다른 참가자에게도 적용됩니다.`))
+            if (confirm(`${context}\n이 네트워크의 신규 참여를 ${label}할까요? 같은 와이파이의 다른 참가자에게도 적용됩니다.`))
               change({ action: 'block', network: item.network, blocked: !item.blocked });
           }, item.blocked ? '' : 'danger'));
           return box;
@@ -3065,9 +3087,10 @@
             tr.append(td);
             return td;
           }
-          addCell(n);
+          addCell('#' + n).className = 'entry-number';
           const code = addCell(row.code ?? '코드 없이');
           if (row.automatic) code.append(el('small', '자동 발급'));
+          else if (row.code && row.visited_at && !row.restarted_from) code.append(el('small', '수동 입력'));
           if (row.restarted_from) code.append(el('small', row.restarted_from + '번 재시작'));
           if (row.seconds_left != null && row.code?.length === 4) {
             const line = el('div', row.code, 'pass-line');
@@ -3095,7 +3118,9 @@
             result.append(el('small', row.active ? '최근 응답 ' + time.slice(-8) : '마지막 ' + time.slice(5),
               row.active ? 'recent' : ''));
           }
-          addCell(row.network?.slice(0, 10) || '—');
+          const client = addCell(row.visited_at ? row.device || '기기 미확인' : '—');
+          if (row.visited_at) client.append(el('small', row.browser || '브라우저 미확인'),
+            el('small', row.entry_source || '경로 미확인'));
           const action = addCell();
           if (row.prize_at) action.append('지급 완료', el('small', stamp(row.prize_at)));
           else if (row.result === 'clear') {

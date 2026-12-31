@@ -165,6 +165,14 @@
       border-color: #9dffff; background: linear-gradient(#2268bf,#213372);
     }
     #run-hud #shield-state:empty { display: none; }
+    #run-number {
+      position:absolute; left:4%; top:calc(max(10px, env(safe-area-inset-top), 3%) + clamp(46px,6.6dvh,56px) + 8px);
+      background:#171637dc; color:white; font-size:13px; padding:4px 9px; border-radius:7px; pointer-events:none; z-index:1;
+    }
+    #run-number:empty { display:none; }
+    @media (min-height:531px) {
+      #runner:not(.playing) #run-number { left:50%; transform:translateX(-50%); top:56%; font-size:16px; }
+    }
     #run-copy {
       position: absolute; inset: 12% 0 46%; display: grid; align-content: center;
       justify-items: center; gap: clamp(8px, 2dvh, 18px); pointer-events: none;
@@ -307,6 +315,7 @@
       #runner.playing #run-action { width: min(94%,224px); }
     }
     @media (max-height: 400px) {
+      #runner.paused #run-title { transform:none; }
       #run-copy { inset: 17% 0 41%; }
       #run-tag { font-size: 12px; }
       #run-title { font-size: 8.5dvh; }
@@ -335,6 +344,7 @@
       <button id="run-pause" aria-label="일시 정지"></button>
       <span id="shield-state" role="status"></span>
     </div>
+    <span id="run-number"></span>
     <div id="run-copy" aria-live="polite">
       <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
@@ -2133,6 +2143,7 @@ function openRunner() {
 
   function screen(next) {
     mode = next;
+    get('run-number').textContent=access && Number.isSafeInteger(entryNo) && entryNo>0 ? '입장 #'+entryNo : '';
     const playing = next === 'playing';
     root.classList.remove('ending', 'in-gap');
     root.classList.toggle('playing', playing);
@@ -2155,6 +2166,7 @@ function openRunner() {
   }
 
   function menu(result, animate = false) {
+    entryNo=result?.entryNo;
     cancelAnimationFrame(animation);
     const party = result?.record;
     const playParty = party && animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2217,7 +2229,7 @@ function openRunner() {
     const record=previous>0 && distance>previous && distance>=best;
     const gain=record ? distance-previous : 0;
     best=Math.max(best,distance);
-    const result={reason,time,total,fevers,maxCombo,distance,best,record,gain};
+    const result={reason,time,total,fevers,maxCombo,distance,best,record,gain,entryNo};
     cue('hit');
     best=Math.max(best,records.save(result).best);
     if (visitKey) {
@@ -2330,7 +2342,7 @@ function openRunner() {
   const gate=get('entry'), input=get('code'), feedback=get('feedback');
   const pendingKey=key+'-entry';
   const enter=get('enter'), cancel=get('cancel');
-  let attempt,visitKey;
+  let attempt,visitKey,entryNo;
   function clearAttempt(){
     attempt=null;
     try { sessionStorage.removeItem(pendingKey); } catch {}
@@ -2366,6 +2378,11 @@ function openRunner() {
     unlock();
     if (!attempt || attempt.code!==code) {
       attempt={game:'runner',key:crypto.randomUUID(),...(code ? {code} : {direct:true})};
+      if (document.referrer) {
+        const from=new URL(document.referrer);
+        if (from.origin!==location.origin) attempt.source='external';
+        else if (['/','/index','/index.html'].includes(from.pathname)) attempt.source='lobby';
+      }
     }
     try { sessionStorage.setItem(pendingKey,JSON.stringify(attempt)); } catch {}
     const original=label.textContent;
@@ -2381,8 +2398,9 @@ function openRunner() {
       const res=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(attempt),signal:controller.signal,redirect:'error'});
       const data=await res.json();
-      if (res.ok && data.visitNo>0) {
+      if (res.ok && Number.isSafeInteger(data.visitNo) && data.visitNo>0) {
         visitKey=attempt.key;
+        entryNo=data.visitNo;
         clearAttempt();
         root.inert=false;
         gate.close();
