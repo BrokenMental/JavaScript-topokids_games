@@ -490,14 +490,14 @@
     }
     #participant-code {
       position:absolute; top:max(8px, env(safe-area-inset-top)); right:max(5%, env(safe-area-inset-right));
-      background:#174f47; color:white; padding:5px 12px; border-radius:10px;
-      font:750 15px/18px system-ui; font-variant-numeric:tabular-nums; letter-spacing:.04em;
+      background:#174f47; color:white; padding:1px 6px; border-radius:5px;
+      font:750 11px/14px system-ui; font-variant-numeric:tabular-nums; letter-spacing:.04em;
       pointer-events:none;
     }
     #participant-code:empty { display:none; }
     @media (max-height:460px) {
       main:has(#participant-code:not(:empty), > #music:not([hidden])) { padding-top:calc(max(4px, env(safe-area-inset-top)) + 28px); }
-      #participant-code { top:max(4px, env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); padding:3px 10px; font-size:14px; }
+      #participant-code { top:max(4px, env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); }
     }
     @media (max-width:374px) {
       .round-header { gap:4px; }
@@ -873,8 +873,6 @@
     #admin #entry-mode { border-left: 5px solid var(--accent); }
     #admin #mode-game { color:var(--accent); font-weight:800; }
     #entry-mode.enabled { background: var(--tint); border-color: var(--accent); }
-    #admin #direct-entry { color:var(--accent); border-color:var(--accent); }
-    #admin #direct-entry[aria-checked=true] { background:var(--accent); color:white; }
     #entry-mode .duration, #period-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     #admin .countdown { color: #12654c; font-size: .9rem; font-weight: 750; }
     #admin .countdown.urgent { color: #b12138; }
@@ -903,14 +901,26 @@
     #manage-game label { color:var(--tone); }
     #manage-game label:has(:checked) { background:var(--tone); color:white; }
     #manage-game label:has(:focus-visible) { outline:3px solid #2466b8; outline-offset:2px; }
-    #admin .games [aria-checked=true] { color:white; background:var(--tone); }
-    #admin .games [aria-checked=false] { color: #9f2638; }
-    .game-switches button[aria-checked]::after {
-      content:""; margin-left:7px; flex:0 0 29px; height:17px; border-radius:12px;
-      background:radial-gradient(circle at 9px 50%,white 5px,transparent 6px),#aa5866;
+    #admin [role=switch] {
+      gap:10px; padding:6px; border:0; background:transparent; color:var(--tone,var(--accent));
+      min-height:44px; font-weight:750;
     }
-    .game-switches button[aria-checked=true]::after {
-      background:radial-gradient(circle at 20px 50%,var(--tone) 5px,transparent 6px),white;
+    #admin [role=switch] .track {
+      position:relative; display:flex; align-items:center; width:58px; height:26px; border-radius:20px;
+      background:#64716f; color:white; font:800 11px system-ui; letter-spacing:0; padding:0 7px;
+      justify-content:flex-end;
+    }
+    #admin .track::before {
+      content:""; position:absolute; left:3px; width:20px; height:20px; border-radius:50%; background:white;
+      box-shadow:0 1px 3px #0003;
+    }
+    #admin [aria-checked=true] .track { background:var(--tone,var(--accent)); justify-content:flex-start; }
+    #admin [aria-checked=true] .track::before { transform:translateX(32px); }
+    @media (prefers-reduced-motion:no-preference) {
+      #admin .track::before { transition:transform .16s; }
+    }
+    @media (max-width:560px) {
+      #admin .game-switches button { flex-direction:column; gap:4px; padding:3px 0; }
     }
     #admin.runner :is(#direct-count,.rounds,#play-stats-container),
     #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
@@ -1047,8 +1057,6 @@
       #admin .games { padding-inline:8px; }
       #manage-game, .game-switches { grid-template-columns:4.2rem repeat(2,minmax(0,1fr)); gap:4px; }
       #admin .games strong, #admin .game-switches button { font-size:.75rem; }
-      #admin .game-switches button { padding-inline:2px; letter-spacing:-.04em; }
-      .game-switches button[aria-checked]::after { display:none; }
     }
     @media (max-width: 440px) {
       #admin #find-form { grid-template-columns: 1fr 1fr; }
@@ -1198,7 +1206,7 @@
           <option value="0">직접 끌 때까지</option><option value="10">10분</option>
           <option value="30">30분</option><option value="60">1시간</option>
         </select>
-        <button id="direct-entry" role="switch" aria-checked="false">코드 자동 발급 OFF</button>
+        <button id="direct-entry" role="switch" disabled>코드 자동 발급</button>
       </div>
     </div>
     <details id="warnings" hidden>
@@ -1274,7 +1282,7 @@
   <canvas id="fireworks" hidden aria-hidden="true"></canvas>
   <main>
     <audio id="bgm" src="/find/memory.mp3" preload="none" loop></audio>
-    <span id="participant-code"></span>
+    <span id="participant-code" title="참가 코드"></span>
     <section id="intro" aria-labelledby="intro-title">
       <div>
         <img id="intro-logo" src="/images/topokids-v1.webp?v=2" width="900" height="636" alt="토포키즈">
@@ -1612,7 +1620,7 @@
     let visitKey;
     let visitCode;
     function showCode(code) {
-      get('participant-code').textContent = GAME_CONFIG.recordVisits && typeof code === 'string' && /^\d{4}$/.test(code) ? '코드 ' + code : '';
+      get('participant-code').textContent = GAME_CONFIG.recordVisits && typeof code === 'string' && /^\d{4}$/.test(code) ? code : '';
     }
     let displayedResult;
     let submitting = false;
@@ -2810,12 +2818,24 @@
           for (const action of ['access','replay']) showAccess(game, data?.[action]?.[game], action);
         }
       }
-      function showAccess(game, enabled, action) {
-        const control = get(game + '-' + action);
+      function showSwitch(control, label, enabled) {
         control.disabled = typeof enabled !== 'boolean';
         if (control.disabled) control.removeAttribute('aria-checked');
         else control.setAttribute('aria-checked', String(enabled));
-        control.textContent = gameNames[game] + (control.disabled ? ' 미확인' : enabled ? ' ON' : ' OFF');
+        control.textContent = label;
+        if (control.disabled) {
+          control.append(' 미확인');
+          return;
+        }
+        const track = el('span', enabled ? 'ON' : 'OFF', 'track');
+        track.setAttribute('aria-hidden', 'true');
+        control.append(track);
+      }
+      function showAccess(game, enabled, action) {
+        const control = get(game + '-' + action);
+        showSwitch(control, gameNames[game], enabled);
+        control.setAttribute('aria-label', gameNames[game] + ' ' + get(action + '-label').textContent
+          + (control.disabled ? ' 미확인' : ''));
         control.onclick = () => {
           const question = action === 'replay'
             ? (enabled ? ' 결과에서 다시 하기를 숨길까요?' : ' 결과에서 다시 하기를 표시할까요? 새 판에는 현재 입장 설정이 적용됩니다.')
@@ -3030,7 +3050,7 @@
       const directEntry = get('direct-entry');
       const entryKind = get('entry-kind');
       const modeName = () => entryKind.selectedOptions[0].textContent;
-      entryKind.onchange = () => { directEntry.textContent = modeName() + ' OFF'; };
+      entryKind.onchange = () => { if (!directEntry.disabled) showSwitch(directEntry, modeName(), false); };
       const duration = get('direct-minutes');
       let modeEnd;
       let countdowns = [];
@@ -3082,9 +3102,7 @@
         if (running()) entryKind.value = 'auto';
         else if (enabled) entryKind.value = autoCode ? 'auto' : 'direct';
         entryKind.hidden = entryKind.labels[0].hidden = enabled || running();
-        directEntry.disabled = false;
-        directEntry.setAttribute('aria-checked', String(enabled));
-        directEntry.textContent = modeName() + (enabled ? ' ON' : ' OFF');
+        showSwitch(directEntry, modeName(), enabled);
         get('entry-mode').classList.toggle('enabled', enabled);
         get('mode-note').textContent = !enabled ? '게임 시작에 참가 코드가 필요합니다.'
           : (autoCode ? '4자리 자동 발급' : '코드 없이 입장') + ' · ' + (directUntil
@@ -3096,7 +3114,7 @@
         get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
         const totals = running() ? [['전체 발급', s.total], ['미사용', s.unused], ['입장', s.admitted],
           ['만료', s.total - s.unused - s.admitted], ['탈락', s.lost]] :
-          [['전체 발급', s.total - data.directCount], ['미사용', s.unused], ['참여 완료', s.finished],
+          [['전체 발급', data.issuedCount], ['미사용', s.unused], ['참여 완료', s.finished],
           ['클리어', s.cleared], ['탈락', s.lost]];
         get('totals').replaceChildren(...totals.map(([label, value]) => {
           const box = el('div');
@@ -3173,7 +3191,7 @@
             line.append(codeButton(row.code));
             code.replaceChildren(line);
           }
-          const issued = addCell(row.code ? stamp(row.issued_at) : '—');
+          const issued = addCell(row.code && row.issued_at ? stamp(row.issued_at) : '—');
           if (row.expires_at) issued.append(el('small', stamp(row.expires_at).slice(-8) + ' 만료'));
           if (row.seconds_left != null) {
             const node = el('small', '', 'countdown');
@@ -3208,7 +3226,8 @@
             else if (row.restart_until) {
               action.append('재시작 허용 중', el('small', kst.format(new Date(row.restart_until * 1000)).slice(-8) + '까지'));
             } else action.append(button('재시작 허용', () => {
-              if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? 새 코드가 사용됩니다.'))
+              if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? '
+                + (row.code ? '참가 코드는 그대로 유지됩니다.' : '코드 없이 다시 시작합니다.')))
                 change({ action: 'allowRestart', no: n, confirmed: true });
             }, 'primary'));
           } else {
@@ -3391,8 +3410,7 @@
           if (body.action === 'access' || body.action === 'replay') showAccess(body.game, undefined, body.action);
           if (body.action === 'directEntry' && response.error >= 500) {
             get('mode-time').hidden = true;
-            directEntry.disabled = true;
-            directEntry.textContent = '상태 미확인';
+            showSwitch(directEntry, modeName(), undefined);
             get('mode-note').textContent = '입장 설정 변경 여부를 확인할 수 없습니다. 새로고침하세요.';
             return;
           }
@@ -3409,7 +3427,7 @@
         if (body.action === 'access' || body.action === 'replay') {
           if (response.game !== body.game || response.enabled !== body.enabled) {
             showAccess(body.game, undefined, body.action);
-            note('신규 입장 변경을 확인할 수 없습니다. 새로고침하세요.');
+            note('설정 변경을 확인할 수 없습니다. 새로고침하세요.');
             return;
           }
           showAccess(response.game, response.enabled, body.action);

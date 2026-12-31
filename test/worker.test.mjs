@@ -43,6 +43,14 @@ test('기존 코드와 관리자 설정을 유지하며 두 게임의 공개 기
     [null,3,1,1,1,2]);
   assert.throws(()=>db.exec('UPDATE game_visits SET daily_no=1 WHERE visit_no=2'),/UNIQUE/);
   assert.throws(()=>db.exec('UPDATE game_visits SET daily_no=1 WHERE visit_no=1'),/CHECK/);
+  db.exec("INSERT INTO game_visits(code,issue_key,retry_of) VALUES ('004321','v4:old',2)");
+  db.exec(migration('0011_replay'));
+  db.exec(migration('0012_restart_code'));
+  assert.deepEqual({...db.prepare("SELECT code,parent_no,inherited_code FROM game_visits WHERE issue_key='v4:old'").get()},
+    {code:'004321',parent_no:2,inherited_code:null});
+  assert.throws(()=>db.exec('UPDATE game_visits SET resumed_from=2 WHERE visit_no=3'),/UNIQUE/);
+  assert.throws(()=>db.exec("UPDATE game_visits SET inherited_code='000042' WHERE visit_no=3"),/CHECK/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
 });
 
 async function setup(t, authorized = true) {
@@ -314,15 +322,54 @@ test('관리자가 승인한 탈락 세션만 한 번 재시작하고 응답 유
   assert.equal((await status()).allowed, false);
   assert.equal((await status(next)).allowed, true);
   assert.deepEqual(await restart(next), results[i]);
-  assert.notEqual(results[i].code, code);
+  assert.equal(results[i].code, code);
+  assert.equal(results[i].dailyNo, 2);
+  assert.equal((await start(code)).status, 409);
   assert.equal((await allow()).status, 409);
   assert.equal((await finish(next, success)).status, 200);
   assert.equal((await admin('allowRestart', { ...props, no: results[i].visitNo })).status, 409);
   const list = await admin('list');
   assert.deepEqual(list.rows.map(r => r.result), ['clear', 'wrong']);
   assert.equal(list.rows[0].restarted_from, no);
+  assert.equal(list.rows[0].issued_at,null);
+  assert.deepEqual(list.rows.map(r=>r.code),[code,code]);
+  assert.equal((await admin('list',{query:code})).total,2);
+  assert.equal((await admin('list',{filter:'direct'})).total,0);
+  assert.equal(list.issuedCount,1);
+  assert.equal(list.directCount,0);
+  const report = await admin('statistics',{day:'all'});
+  assert.equal(report.codes.issued,1);
+  assert.equal(report.codes.used,1);
+  assert.equal(report.plays.direct,0);
+  assert.equal(report.plays.finished,2);
   assert.equal(list.rows[1].next_visit, results[i].visitNo);
   assert.equal((await admin('list', { filter: 'active' })).total, 1);
+});
+
+test('코드 소진 후 연속 개별 승인도 처음 자동 발급한 0000을 유지한다', async t => {
+  const {db,admin,send,finish}=await setup(t);
+  db.exec("WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<9999) " +
+    "INSERT INTO game_visits(code,issue_key) SELECT printf('%06d',n),'v4:'||n FROM nums");
+  await admin('directEntry',{enabled:true,autoCode:true,confirmed:true});
+  let key=uuid();
+  let visit=await send('/api/start',{key,direct:true});
+  assert.equal(visit.code,'0000');
+  for (const n of [2,3]) {
+    await finish(key,timeout);
+    assert.equal((await admin('allowRestart',{no:visit.visitNo,confirmed:true})).status,200);
+    const restartFrom=key;
+    key=uuid();
+    visit=await send('/api/start',{key,restartFrom});
+    assert.equal(visit.status,200);
+    assert.equal(visit.code,'0000');
+    assert.equal(visit.dailyNo,n);
+    assert.deepEqual(await send('/api/start',{key,restartFrom}),visit);
+  }
+  const list=await admin('list',{query:'0000'});
+  assert.equal(list.issuedCount,10000);
+  assert.deepEqual(list.rows.map(r=>r.daily_no),[3,2,1]);
+  assert.equal((await admin('list',{filter:'auto'})).total,1);
+  assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
 });
 
 test('코드 없는 입장도 시간 초과 후 재시작할 수 있고 차단 중에는 승인을 소모하지 않는다', async t => {
@@ -338,7 +385,11 @@ test('코드 없는 입장도 시간 초과 후 재시작할 수 있고 차단 �
   await admin('block', { network, blocked: true });
   assert.equal((await restart()).status, 403);
   await admin('block', { network, blocked: false });
-  assert.match((await restart()).code, /^\d{4}$/);
+  const child = await restart();
+  assert.equal(child.status, 200);
+  assert.equal(child.code, undefined);
+  assert.equal((await admin('list')).issuedCount,0);
+  assert.equal((await admin('list',{filter:'direct'})).total,2);
 });
 
 test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 중 결과를 보존한다', async t => {

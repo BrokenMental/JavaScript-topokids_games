@@ -51,7 +51,7 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 캐릭터 찾기의 **♫** 버튼으로 배경음악을 켜고 끌 수 있습니다. 별빛 달리기는 첫 출발 전에 **게임 방법**을 보여 줍니다. **화면 설정**을 펼치면 화질과 화면 흔들림을 조절할 수 있습니다.
 
-참가자 화면 오른쪽 위에 표시되는 **코드 0042**와 같은 4자리 참가 코드를 해당 게임의 **참여 내역**에서 검색하세요. 앞자리 0도 입력하세요. 게임별 일일 입장 번호는 관리자에게만 표시됩니다. [기기·브라우저 정보 읽기](docs/knowledge/booth-admin.md#입장-번호와-접속-환경)
+참가자 화면 오른쪽 위에 표시되는 **0042**와 같은 작은 4자리 참가 코드를 해당 게임의 **참여 내역**에서 검색하세요. 앞자리 0도 입력하세요. 게임별 일일 입장 번호는 관리자에게만 표시됩니다. [기기·브라우저 정보 읽기](docs/knowledge/booth-admin.md#입장-번호와-접속-환경)
 
 <details>
 <summary><strong>공용 QR과 참가 코드 사용하기</strong></summary>
@@ -71,7 +71,7 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 <details>
 <summary><strong>결과 저장, 재도전과 공용 기기 초기화</strong></summary>
 
-- **캐릭터 찾기**에서 상품을 지급하기 전에 서버의 참여 내역과 결과를 대조합니다. 탈락 후 [관리자가 재시작을 허용](docs/knowledge/booth-admin.md#세션-확인과-재시작)하면 같은 브라우저에서 5분 안에 한 번 다시 시작할 수 있습니다.
+- **캐릭터 찾기**에서 상품을 지급하기 전에 서버의 참여 내역과 결과를 대조합니다. 탈락 후 [관리자가 재시작을 허용](docs/knowledge/booth-admin.md#세션-확인과-재시작)하면 같은 브라우저에서 5분 안에 한 번 다시 시작할 수 있습니다. 이때 참가 코드는 그대로이고 입장 번호와 결과는 새로 기록합니다.
 - 다음 참가자에게 기기를 넘길 때는 **저장 완료를 확인한 뒤** 결과 제목을 **10초 안에 10번** 누릅니다. 해당 브라우저의 결과만 지웁니다.
 - **별빛 달리기**는 새 판마다 새 코드가 필요합니다. 일시 정지한 판을 이어 달릴 때는 코드를 다시 쓰지 않습니다.
 
@@ -103,7 +103,7 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 ### Cloudflare D1 참여 기록 준비
 
-[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0011](migrations/0011_replay.sql)까지 확인하세요. 접속 환경, 입장 번호 또는 다시 하기 열이 빠지면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
+[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0012](migrations/0012_restart_code.sql)까지 확인하세요. 접속 환경, 입장 번호, 다시 하기 또는 재시작 관련 열이 빠지면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
 
 ### 현재 배포 방식
 

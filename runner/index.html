@@ -178,7 +178,7 @@ button > span { pointer-events: none; }
 #run-hud #shield-state:empty { display: none; }
 #run-code {
   position:absolute; right:max(4%,env(safe-area-inset-right)); top:max(8px,env(safe-area-inset-top));
-  background:#171637ed; color:white; font-size:15px; padding:4px 11px; border-radius:9px;
+  background:#171637ed; color:white; font:750 11px/14px system-ui; padding:1px 6px; border-radius:5px;
   font-variant-numeric:tabular-nums; letter-spacing:.04em; pointer-events:none; z-index:1;
 }
 #run-code:empty { display:none; }
@@ -187,7 +187,7 @@ button > span { pointer-events: none; }
   #runner.playing:not(.ending):has(#run-code:not(:empty)) #run-tip { top:max(17%,calc(132px + env(safe-area-inset-top))); }
 }
 @media (max-height:530px) {
-  #run-code { top:calc(max(10px,env(safe-area-inset-top),3%) + 54px); font-size:13px; }
+  #run-code { top:calc(max(10px,env(safe-area-inset-top),3%) + 54px); }
 }
 #run-copy {
   position: absolute; inset: 12% 0 46%; display: grid; align-content: center;
@@ -360,7 +360,7 @@ dialog button { margin: auto; }
       <button id="run-pause" aria-label="일시 정지"></button>
       <span id="shield-state" role="status"></span>
     </div>
-    <span id="run-code"></span>
+    <span id="run-code" title="참가 코드"></span>
     <div id="run-copy" aria-live="polite">
       <p id="run-tag"></p>
       <h1 id="run-title"><em>별빛</em> 달리기</h1>
@@ -2189,7 +2189,7 @@ function openRunner() {
 
   function screen(next) {
     mode = next;
-    get('run-code').textContent=access && typeof visitCode==='string' && /^\d{4}$/.test(visitCode) ? '코드 '+visitCode : '';
+    get('run-code').textContent=access && typeof visitCode==='string' && /^\d{4}$/.test(visitCode) ? visitCode : '';
     const playing = next === 'playing';
     root.classList.remove('ending', 'in-gap');
     root.classList.toggle('playing', playing);
