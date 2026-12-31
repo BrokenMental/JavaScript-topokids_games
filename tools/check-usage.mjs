@@ -1,8 +1,14 @@
 // 가상의 행사 하루를 메모리 SQLite에서 재현한다. D1 청구 행 수나 처리 속도는 측정하지 않는다.
 import assert from 'node:assert/strict';
 import { fixture } from '../test/fixture.mjs';
+import { resultPolls } from '../test/result-polls.mjs';
 
-const { db, run, close, setupKey } = fixture();
+const { db, run, close, setupKey, env } = fixture();
+const polls = {};
+for (const reason of ['lost','clear','wrong']) polls[reason] = await resultPolls(reason);
+let statements = 0;
+const prepare = env.DB.prepare;
+env.DB.prepare = sql => { statements++; return prepare(sql); };
 const uuid = () => crypto.randomUUID();
 const origin = 'https://game.example';
 let requests = 0, cookie = '', simulatedUpdates = 0;
@@ -44,8 +50,7 @@ async function play(game, {code}, i) {
     const loss = {game,key,reason:'lost'};
     await post('result',loss);
     if (i%10===0) await post('result',loss);
-    // 결과를 5분간 열어 두고 다시 하기 설정을 30초 간격으로 확인한다.
-    for (let n=0;n<11;n++) await call('/api/replay?game=runner');
+    for (const {path} of polls.lost) await call(path);
     return;
   }
   for (let round=1;round<=5;round++) await post('ready',{key,round});
@@ -53,11 +58,13 @@ async function play(game, {code}, i) {
     types:['picture','chooseName','sequence','pieces','findByName']};
   await post('result',result);
   if (i%10===0) await post('result',result);
-  // 22회 모두 마지막 응답이 갱신되는 경우를 잡는다. 이 시각 조정 자체는 서비스 쓰기에서 뺀다.
-  const age = db.prepare('UPDATE game_visits SET last_seen=0 WHERE visit_key=?');
-  for (let n=0;n<22;n++) {
-    simulatedUpdates += age.run(key).changes;
-    await post('session',{key});
+  // 직전 응답에서 흐른 시간만큼 시각을 조정한다. 시험용 UPDATE는 집계에서 뺀다.
+  const age = db.prepare("UPDATE game_visits SET last_seen=last_seen-? WHERE visit_key=?");
+  let previous = 0;
+  for (const {path,at,peek} of polls[result.reason]) {
+    simulatedUpdates += age.run((at-previous)/1000,key).changes;
+    previous = at;
+    await call(path,{key,peek},ip);
   }
   if (i%2) {
     await admin('prize',{no:visitNo});
@@ -91,6 +98,7 @@ for (let i=0;i<12;i++) {
   assert.equal(report.plays.finished,500);
   assert.equal(report.codes.used,500);
 }
-console.log({requests, tableChanges:changes()-before-simulatedUpdates,
+console.log({requests, statements, tableChanges:changes()-before-simulatedUpdates,
+  polls: Object.fromEntries(Object.entries(polls).map(([reason,calls])=>[reason,calls.length])),
   visits:db.prepare('SELECT game, count(*) AS n FROM game_visits GROUP BY game').all()});
 close();

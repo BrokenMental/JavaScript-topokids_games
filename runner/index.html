@@ -2118,22 +2118,32 @@ function openRunner() {
     if(mode==='menu') requestRace();
   };
   let replayTimer,replayId=0;
-  async function replay(left=10){
+  async function replay(saved, left=6){
     const id=++replayId;
     clearTimeout(replayTimer);
     if(!access||closed||mode!=='result'||document.hidden) return;
-    let on=false;
-    try {
-      const r=await fetch('/api/replay?game=runner');
-      on=r.ok && (await r.json()).enabled===true;
-    } catch {}
-    if(mode!=='result'||id!==replayId) return;
-    again.hidden=!on;
-    if(left) replayTimer=setTimeout(()=>replay(left-1),30000);
+    const current=()=>mode==='result' && id===replayId && !document.hidden;
+    // 결과 저장이 지연되거나 구버전 응답이면 설정만 따로 확인한다.
+    let on;
+    if(saved){
+      let timer;
+      on=await Promise.race([saved,new Promise(resolve=>{timer=setTimeout(resolve,1500)})]);
+      clearTimeout(timer);
+      if(!current()) return;
+    }
+    if(typeof on!=='boolean'){
+      try {
+        const r=await fetch('/api/replay?game=runner');
+        on=r.ok && (await r.json()).enabled===true;
+      } catch {}
+    }
+    if(!current()) return;
+    again.hidden=on!==true;
+    if(left) replayTimer=setTimeout(()=>replay(null,left-1),left>4?30000:60000);
   }
   again.onclick=()=>{if(mode==='result'&&!again.hidden) requestRace()};
 
-  function screen(next) {
+  function screen(next, saved) {
     mode = next;
     get('run-code').textContent=access && typeof visitCode==='string' && /^\d{4}$/.test(visitCode) ? visitCode : '';
     const playing=next==='playing', paused=next==='paused', done=next==='result', counting=next==='counting';
@@ -2152,7 +2162,7 @@ function openRunner() {
     action.hidden=done;
     get('run-links').hidden=!done;
     again.hidden=true;
-    replay();
+    replay(saved);
     const home=globalThis.location?.pathname?.startsWith('/runner/');
     get('result-lobby').hidden=get('lobby').hidden=paused || !home;
     logo.hidden=!done || !home;
@@ -2174,7 +2184,7 @@ function openRunner() {
     draw(race, celebration);
   }
 
-  function menu(result, animate = false) {
+  function menu(result, animate = false, saved) {
     logoTaps=0;
     lastResult=result;
     visitCode=result?.visitCode;
@@ -2199,7 +2209,7 @@ function openRunner() {
         config.stars + '개를 모으면 커져서 무적 질주!';
     }
     shownRecord=party ? result : null;
-    screen(result ? 'result' : 'menu');
+    screen(result ? 'result' : 'menu',saved);
     if (playParty) {
       const start = performance.now();
       function celebrate(now) {
@@ -2218,9 +2228,10 @@ function openRunner() {
     try {
       const res=await fetch('/api/result',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({game:'runner',key,reason:'lost',run}),keepalive:true,signal,redirect:'error'});
-      if (res.ok && (await res.json()).visitNo>0) {
+      const data=res.ok ? await res.json() : null;
+      if (data?.visitNo>0) {
         reportedKey=key;
-        return;
+        return data.replay;
       }
       if (res.status>=400 && res.status<500) return;
     } catch {}
@@ -2242,10 +2253,8 @@ function openRunner() {
     const result={reason,time,total,fevers,maxCombo,distance,best,record,gain,visitCode,visitKey};
     cue('hit');
     best=Math.max(best,records.save(result).best);
-    if (visitKey) {
-      reportLoss(result);
-      visitKey=null;
-    }
+    const savedReplay=visitKey && reportLoss(result);
+    visitKey=null;
     // 충돌 직후 점프 입력으로 재시작되지 않게 한다.
     mode = 'ending';
     root.classList.add('ending');
@@ -2263,7 +2272,7 @@ function openRunner() {
     hud();
     tip.textContent = reason === 'fall' ? '앗, 낭떠러지!' : '앗, 충돌!';
     label.textContent = distance + ' m';
-    ending=setTimeout(() => menu(result, true), reason === 'fall' ? 180 : 650);
+    ending=setTimeout(() => menu(result, true, savedReplay), reason === 'fall' ? 180 : 650);
   }
   logo.onclick=()=>{
     if (mode!=='result'||enter.disabled) return;

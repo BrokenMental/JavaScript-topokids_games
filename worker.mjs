@@ -221,12 +221,15 @@ async function start(db, body, network, info) {
   return reply(409, { reason: !same ? 'invalid' : same.game !== game ? 'otherGame' : 'used' });
 }
 
-// 캐릭터 문제의 라운드나 풀이 시간은 달리기에 적용하지 않는다.
+// 저장 응답에 현재 설정을 실어 결과 화면을 여는 즉시 한 번 더 조회하지 않게 한다.
+const replayField = game => `(SELECT enabled AND replay FROM game_access WHERE game='${game}') AS replay`;
+
 async function runnerLoss(db, key, record) {
   const row = await db.prepare(`UPDATE game_visits SET runner_lost_at=CURRENT_TIMESTAMP, runner_record=?
-    WHERE game='runner' AND visit_key=? AND runner_lost_at IS NULL RETURNING visit_no`).bind(record, key).first();
+    WHERE game='runner' AND visit_key=? AND runner_lost_at IS NULL
+    RETURNING visit_no, ${replayField('runner')}`).bind(record, key).first();
   if (row) return row;
-  return db.prepare(`SELECT visit_no FROM game_visits
+  return db.prepare(`SELECT visit_no, ${replayField('runner')} FROM game_visits
     WHERE game='runner' AND visit_key=? AND runner_lost_at IS NOT NULL`).bind(key).first();
 }
 
@@ -245,20 +248,21 @@ async function ready(db, { key, readyAge = 0, round = 1 }) {
   `).bind(readyAge, round, key).first();
 }
 
-async function sessionStatus(db, { key, nextKey }) {
-  // 승인 조회가 잦아도 마지막 응답은 20초마다 한 번만 기록한다.
-  const [, status] = await db.batch([
-    db.prepare(`UPDATE game_visits SET last_seen=unixepoch('now')
-      WHERE game='character' AND visit_key=? AND (last_seen IS NULL OR last_seen <= unixepoch('now')-20)
-        AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.parent_no=game_visits.visit_no)`).bind(key),
-    db.prepare(`SELECT a.enabled AND a.replay AS replay,
+async function sessionStatus(db, { key, nextKey, peek = false }) {
+  if (typeof peek !== 'boolean') return reply(400);
+  const status = db.prepare(`SELECT a.enabled AND a.replay AS replay,
       a.enabled AND coalesce(v.code,v.inherited_code) IS NOT NULL AND v.result IN ('wrong','timeout') AND
       ((v.restart_until > unixepoch('now') AND c.visit_no IS NULL)
        OR (c.visit_key=? AND c.result='pending')) AS allowed
       FROM game_visits v JOIN game_access a ON a.game=v.game LEFT JOIN game_visits c ON c.parent_no=v.visit_no
-      WHERE v.game='character' AND v.visit_key=?`).bind(nextKey ?? null, key)
-  ]);
-  const row = status.results[0];
+      WHERE v.game='character' AND v.visit_key=?`).bind(nextKey ?? null, key);
+  // 개별 승인만 확인할 때는 쓰기 문장 자체를 보내지 않는다.
+  const row = peek ? await status.first() : (await db.batch([
+    db.prepare(`UPDATE game_visits SET last_seen=unixepoch('now')
+      WHERE game='character' AND visit_key=? AND (last_seen IS NULL OR last_seen <= unixepoch('now')-20)
+        AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.parent_no=game_visits.visit_no)`).bind(key),
+    status
+  ]))[1].results[0];
   return row ? reply(200, { allowed: row.allowed === 1, replay: row.replay === 1 }) : reply(404);
 }
 
@@ -298,11 +302,11 @@ async function finish(db, { key, reason, round, elapsedMs, types, readyAge }) {
       ) END
     WHERE game='character' AND visit_key = ? AND result = 'pending'
       AND NOT EXISTS (SELECT 1 FROM game_visits child WHERE child.parent_no = game_visits.visit_no)
-    RETURNING visit_no, clear_standing
+    RETURNING visit_no, clear_standing, ${replayField('character')}
   `).bind(reason, round, elapsedMs, history, readyAge ?? null, Number(ranked), lowerMs, key, key).first();
   if (row) return row;
   return db.prepare(`
-    SELECT visit_no, clear_standing FROM game_visits
+    SELECT visit_no, clear_standing, ${replayField('character')} FROM game_visits
     WHERE game='character' AND visit_key = ? AND result = ? AND round_no = ? AND elapsed_ms = ? AND question_types IS ?
   `).bind(key, reason, round, elapsedMs, history).first();
 }
@@ -541,34 +545,45 @@ async function statistics(db, { game, day = 'today' }) {
       WHERE v.game='${game}' AND ${codes ? 'code' : playStart} IS NOT NULL ${scope} ${suffix}`);
     return day === 'all' ? q : q.bind(day);
   }
-  const [plays, codes, rounds, dates, hours, types] = await db.batch([
-    group(`${accessFields}, count(*) AS started, count(${game === 'runner' ? 'runner_lost_at' : 'finished_at'}) AS finished,
+  const runner = game === 'runner';
+  const summary = runner ? `count(runner_lost_at) AS finished` : `count(finished_at) AS finished,
       count(*) FILTER (WHERE result='clear') AS cleared,
       count(*) FILTER (WHERE result='wrong') AS wrong,
       count(*) FILTER (WHERE result='timeout') AS timeout,
-      count(*) FILTER (WHERE v.game='character' AND result='pending' AND NOT EXISTS
+      count(*) FILTER (WHERE result='pending' AND NOT EXISTS
         (SELECT 1 FROM game_visits r WHERE r.parent_no=v.visit_no)) AS pending,
-      count(*) FILTER (WHERE v.play_code IS NULL) AS direct,
       count(*) FILTER (WHERE result='clear' AND prize_at IS NULL) AS due,
       avg(elapsed_ms) FILTER (WHERE result='clear') AS average,
       min(elapsed_ms) FILTER (WHERE result='clear') AS fastest,
-      max(elapsed_ms) FILTER (WHERE result='clear') AS slowest`),
+      max(elapsed_ms) FILTER (WHERE result='clear') AS slowest`;
+  const queries = [
+    group(`${accessFields}, count(*) AS started, count(*) FILTER (WHERE v.play_code IS NULL) AS direct, ${summary}`),
     group(`count(*) AS issued, count(visited_at) AS used,
       count(*) FILTER (WHERE ${expiredCode}) AS expired`, '', true),
+    group(`strftime('%H',${playStart},'+9 hours') AS hour, count(*) AS n`, 'GROUP BY hour ORDER BY hour')
+  ];
+  if (!runner) queries.push(
     group(`round_no AS round, count(*) FILTER (WHERE result='wrong') AS wrong,
       count(*) FILTER (WHERE result='timeout') AS timeout`,
       "AND result IN ('wrong','timeout') GROUP BY round_no ORDER BY round_no"),
-    group(`date(${playStart}, '+9 hours') AS day, count(*) AS n`, 'GROUP BY day ORDER BY day DESC'),
-    group(`strftime('%H',${playStart},'+9 hours') AS hour, count(*) AS n`, 'GROUP BY hour ORDER BY hour'),
     // 마지막 문제에서만 탈락한다. 같은 판의 앞선 문제는 출제 횟수에만 더한다.
     group(`q.value AS type, count(*) AS shown,
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='wrong') AS wrong,
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='timeout') AS timeout`,
       'GROUP BY q.value ORDER BY shown DESC, q.value', false, 'JOIN json_each(v.question_types) q')
-  ]);
+  );
+  // 하루만 조회할 때는 이미 구한 시작 건수가 곧 그 날짜의 막대 값이다.
+  if (day === 'all') queries.push(group(`date(${playStart}, '+9 hours') AS day, count(*) AS n`,
+    'GROUP BY day ORDER BY day DESC'));
+  const results = await db.batch(queries);
+  const dates = day === 'all' ? results.pop().results : [];
+  const [plays, codes, hours, rounds, types] = results;
   const { access, replay, automatic, clock, ...playStats } = withAccess(plays.results[0]);
+  if (day !== 'all' && playStats.started) dates.push({ day, n: playStats.started });
+  if (runner) Object.assign(playStats, { cleared:0, wrong:0, timeout:0, pending:0, due:0,
+    average:null, fastest:null, slowest:null });
   return reply(200, { game, day, today, access, replay, automatic, clock, plays: playStats, codes: codes.results[0],
-    rounds: rounds.results, dates: dates.results, hours: hours.results, types: types.results });
+    rounds: rounds?.results ?? [], dates, hours: hours.results, types: types?.results ?? [] });
 }
 
 async function admin(db, body) {
@@ -711,7 +726,7 @@ async function handle(request, env) {
       if (r!==undefined && (!r || Object.keys(r).length!==5 ||
           ![r.distance,r.ms,r.stars,r.fevers,r.combo].every(n=>Number.isSafeInteger(n)&&n>=0))) return reply(400);
       const row = await runnerLoss(env.DB, body.key, r ? JSON.stringify(r) : null);
-      return row ? reply(200, { visitNo: row.visit_no }) : reply(409);
+      return row ? reply(200, { visitNo: row.visit_no, replay: !!row.replay }) : reply(409);
     }
     if (route !== '/api/start' || (body.restartFrom !== undefined && body.sameCode!==true) ||
         (body.direct !== undefined && (body.direct !== true || body.code !== undefined))) return reply(400);
@@ -731,7 +746,7 @@ async function handle(request, env) {
     const row = await finish(env.DB, body);
     if (!row) return reply(409);
     const standing = row.clear_standing && !body.types?.includes('text') ? JSON.parse(row.clear_standing) : undefined;
-    return reply(200, { visitNo: row.visit_no, standing });
+    return reply(200, { visitNo: row.visit_no, standing, replay: !!row.replay });
   }
 
   const attempt = route === '/api/start';

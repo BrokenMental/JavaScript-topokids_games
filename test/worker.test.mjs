@@ -521,6 +521,23 @@ test('시간제 자동 발급은 DB 시각으로 종료되고 수동 전환과 �
   assert.equal((await startAuto(uuid())).visitNo, 2);
 });
 
+test('상세 통계는 달리기에서 퀴즈 집계를 생략하고 단일 날짜는 시작 건수로 표시한다',async t=>{
+  const {env,admin}=await setup(t);
+  const batch=env.DB.batch;
+  const counts=[];
+  env.DB.batch=queries=>{counts.push(queries.length);return batch(queries);};
+  for (const game of ['character','runner']) {
+    for (const day of ['today','all']) {
+      const report=await admin('statistics',{game,day});
+      assert.equal(report.status,200);
+      for (const key of ['dates','hours','rounds','types']) assert.deepEqual(report[key],[]);
+      assert.equal(report.plays.pending,0);
+      assert.equal(report.plays.average,null);
+    }
+  }
+  assert.deepEqual(counts,[5,6,3,4]);
+});
+
 test('상세 통계는 수동·자동 코드의 발급일과 시작일을 한국 시각으로 나눈다', async t => {
   const { send, admin, db, issue, start, finish } = await setup(t);
   const stats = day => admin('statistics', { day });
@@ -1169,6 +1186,43 @@ test('미발급·잘못된 값은 거부하고 DB 오류를 노출하지 않는�
   }
   db.exec('DROP TABLE game_visits');
   assert.deepEqual(await finish(key, success), { status: 503 });
+});
+
+test('결과와 재전송 응답은 게임별 다시 하기와 신규 입장 설정을 함께 확인한다',async t=>{
+  const {admin,send,finish}=await setup(t);
+  for(const game of ['character','runner']){
+    const toggle=(action,enabled)=>admin(action,{game,enabled,confirmed:true});
+    await toggle('access',true);
+    await toggle('replay',true);
+    const {code}=await admin('issue',{key:uuid(),game});
+    const key=uuid();
+    await send('/api/start',{game,key,code});
+    const save=()=>finish(key,game==='runner'?{game,reason:'lost'}:wrong);
+    assert.equal((await save()).replay,true);
+    await toggle('access',false);
+    assert.equal((await save()).replay,false);
+    await toggle('access',true);
+    await toggle('replay',false);
+    assert.equal((await save()).replay,false);
+  }
+});
+
+test('승인만 확인할 때는 접속 시각 갱신 쿼리 없이 최신 허용 상태를 받는다',async t=>{
+  const {db,env,admin,send,issue,start,finish}=await setup(t);
+  const key=uuid();
+  const {visitNo:no}=await start((await issue()).code,key);
+  await finish(key,wrong);
+  await admin('allowRestart',{no,confirmed:true});
+  db.exec('UPDATE game_visits SET last_seen=0');
+  const prepare=env.DB.prepare, queries=[];
+  env.DB.prepare=sql=>{queries.push(sql);return prepare(sql);};
+  assert.equal((await send('/api/session',{key,peek:true})).allowed,true);
+  assert.equal(queries.length,1);
+  assert.match(queries[0],/^SELECT/);
+  assert.equal(db.prepare('SELECT last_seen FROM game_visits').get().last_seen,0);
+  assert.equal((await send('/api/session',{key,peek:'true'})).status,400);
+  assert.equal((await send('/api/session',{key})).allowed,true);
+  assert.ok(db.prepare('SELECT last_seen FROM game_visits').get().last_seen>0);
 });
 
 test('다시 하기는 게임별 기본 OFF이며 관리자 두 탭, 결과와 재입장에 적용된다',async t=>{

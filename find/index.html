@@ -1864,10 +1864,11 @@
       showStanding(value);
     }
 
-    function completeSync(value) {
+    function completeSync(value, replay) {
       stopSync();
       showResultStatus(value);
-      watchSession(true);
+      showRestart(false, replay);
+      watchSession(replay === undefined);
       try {
         const saved = readResult();
         if (saved?.visitKey === value.visitKey && !saved.visitNo && !saved.rejected) saveResult(value);
@@ -1886,7 +1887,7 @@
       const status = get('save-state');
       status.textContent = sync.attempt ? '다시 저장 중…' : '저장 중…';
       const { visitKey: key, reason, round, elapsedMs } = value;
-      const { visitNo, standing, error } = await postData('/api/result', {
+      const { visitNo, standing, replay, error } = await postData('/api/result', {
         key, reason, round, elapsedMs: Math.round(elapsedMs), types: value.types, readyAge: readyAge(value.readyAt)
       });
       if (resultSync !== sync) return;
@@ -1914,7 +1915,7 @@
       }
       value.visitNo = visitNo;
       value.standing = standing;
-      completeSync(value);
+      completeSync(value, replay);
     }
     get('retry-save').onclick = recordResult;
     window.addEventListener('online', recordResult);
@@ -1925,30 +1926,30 @@
       approvedRestart = approved;
       restart.hidden = !approved && !replay;
     }
-    let sessionTimer;
-    let sessionWatch;
+    let sessionTimer, sessionWatch;
     function watchSession(immediate = false) {
       clearTimeout(sessionTimer);
       sessionWatch = null;
       const value = displayedResult;
-      const key = value ? value.visitKey : visitKey;
+      const key = value?.visitKey ?? visitKey;
       if (!GAME_CONFIG.recordVisits || !key || document.hidden || (value && !value.visitNo)) return;
-      const watch = {};
-      sessionWatch = watch;
+      sessionWatch = check;
       const failed = value && value.reason !== 'clear';
       const since = Date.now();
+      let seen = immediate ? -Infinity : since;
       async function check() {
-        if (sessionWatch !== watch || document.hidden) return;
-        const { allowed, replay } = await postData('/api/session', { key, nextKey: value?.nextKey });
-        if (sessionWatch !== watch || document.hidden) return;
+        if (sessionWatch !== check || document.hidden) return;
+        const peek = !!value && Date.now() - seen < 35000;
+        const { allowed, replay } = await postData('/api/session', { key, nextKey: value?.nextKey, peek });
+        if (sessionWatch !== check || document.hidden) return;
+        if (!peek) seen = Date.now();
         if (value && !restart.disabled) showRestart(failed && allowed === true, replay === true);
         schedule();
       }
       function schedule() {
-        const age = Date.now() - since;
-        // 결과를 켜 둔 채 떠나도 계속 요청하지 않는다. 복귀·새로고침 시 즉시 확인한다.
-        const delay = failed && age < 60000 ? 5000 : 25000;
-        if (value && age + delay > 300000) return;
+        const now = Date.now();
+        const delay = !value ? 25000 : failed && now-since < 60000 ? 5000 : Math.max(5000,seen+40000-now);
+        if (value && now+delay > since+300000) return;
         sessionTimer = setTimeout(check, delay);
       }
       if (immediate) check();
@@ -3237,10 +3238,10 @@
       }
       function renderTotals(data) {
         const s = data.stats;
-        const totals = running() ? [['전체 발급', s.total], ['미사용', s.unused], ['입장', s.admitted],
-          ['만료', s.total - s.unused - s.admitted], ['탈락', s.lost]] :
-          [['전체 발급', data.issuedCount], ['미사용', s.unused], ['참여 완료', s.finished],
-          ['클리어', s.cleared], ['탈락', s.lost]];
+        const totals = [['전체 발급', data.issuedCount], ['미사용', s.unused]];
+        if (running()) totals.push(['입장', s.admitted], ['만료', s.total - s.unused - s.admitted]);
+        else totals.push(['참여 완료', s.finished], ['클리어', s.cleared]);
+        totals.push(['탈락', s.lost]);
         get('totals').replaceChildren(...totals.map(([label, value]) => {
           const box = el('div');
           box.append(el('span', label), el('b', value.toLocaleString('ko-KR')));
@@ -3278,7 +3279,7 @@
         const offset = (state.page - 1) * data.pageSize;
         const total = data.total ?? (data.hasMore ? null : offset + data.rows.length);
         get('matches').textContent = total === null ? (offset + 1) + '–' + (offset + data.rows.length) + '번째'
-          : total.toLocaleString('ko-KR') + '건';
+          : countText(total);
         get('empty-list').hidden = !!data.rows.length;
         const ticket = get('ticket');
         const usable = code => data.rows.some(row => row.code === code && row.result === 'unused');
@@ -3370,9 +3371,12 @@
         get('page-label').textContent = pages === null ? state.page + '쪽' : state.page + ' / ' + pages;
         get('prev-page').disabled = state.page === 1;
         get('next-page').disabled = pages !== null && state.page >= pages;
-        get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
+        checkedNow();
       }
 
+      function checkedNow() {
+        get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
+      }
       const report = get('report');
       const period = get('period');
       const reportDate = get('report-date');
@@ -3437,6 +3441,12 @@
         }));
         bars('hour-bars', hours);
         bars('day-bars', dates);
+        measures('code-stats', [
+          ['전체 발급', countText(c.issued)], ['사용', fraction(c.used, c.issued)],
+          ['미사용', fraction(c.issued - c.used - c.expired, c.issued)], ['만료', fraction(c.expired, c.issued)]
+        ]);
+        checkedNow();
+        if (running()) return;
         let reached = p.finished;
         renderLossTable('round-data', GAME_CONFIG.roundCardCounts.map((_, i) => {
           const { wrong, timeout } = rounds.find(r => r.round === i + 1) ?? { wrong: 0, timeout: 0 };
@@ -3450,11 +3460,6 @@
           ['참여 완료', countText(p.finished)], ['상품 미지급', countText(p.due)],
           ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)]
         ]);
-        measures('code-stats', [
-          ['전체 발급', countText(c.issued)], ['사용', fraction(c.used, c.issued)],
-          ['미사용', fraction(c.issued - c.used - c.expired, c.issued)], ['만료', fraction(c.expired, c.issued)]
-        ]);
-        get('checked-at').textContent = kst.format(new Date()).slice(-8) + ' 기준';
       }
       async function refreshReport() {
         const id = ++serial;

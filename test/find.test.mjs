@@ -2,6 +2,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { resultPolls } from './result-polls.mjs';
+
+test('퀴즈 결과는 첫 설정을 재조회하지 않고 승인 조회가 끝날 때도 최근 1분 접속을 유지한다', async () => {
+  for (const reason of ['clear','wrong','timeout']) {
+    const calls = await resultPolls(reason);
+    assert.ok(calls.every(c => c.path === '/api/session'));
+    assert.equal(calls.length, reason === 'clear' ? 7 : 18);
+    if (reason !== 'clear') {
+      assert.deepEqual(calls.slice(0,12).map(c=>c.at), Array.from({length:12},(_,i)=>(i+1)*5000));
+    }
+    const beats = calls.filter(c=>!c.peek).map(c=>c.at);
+    assert.equal(beats.length, 7);
+    let previous = 0;
+    for (const at of [...beats,300000]) {
+      assert.ok(at - previous <= 40000);
+      previous = at;
+    }
+  }
+});
 
 // 화면을 띄우지 않고 실제 설정과 출제·카드 생성 함수를 실행한다.
 const html = readFileSync(new URL('../find/index.html', import.meta.url), 'utf8');

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { resultPolls } from './result-polls.mjs';
 
 const html = readFileSync(new URL('../runner/index.html', import.meta.url), 'utf8');
 const engine = html.match(/<script id="runner-engine">([\s\S]*?)<\/script>/)[1];
@@ -1388,6 +1389,30 @@ test('통계 두 사본이 모두 실패해도 다른 탭이 합산한 판을 �
   assert.equal(a.load(true).stats.distance,146);
   assert.equal(a.temporary,false);
   assert.equal(b.load().stats.runs,2);
+});
+
+test('달리기 결과 저장 응답으로 다시 하기를 표시하고 5분간 여섯 번만 갱신한다',async ()=>{
+  const calls=await resultPolls('lost');
+  assert.ok(calls.every(c=>c.path==='/api/replay?game=runner'));
+  assert.deepEqual(calls.map(c=>c.at/1000),[30,60,120,180,240,300]);
+  for (const replay of [false,true]) {
+    const page=runnerPage(new TestStorage(),'open');
+    const paths=[];
+    page.env.fetch=async path=>{
+      paths.push(path);
+      return Response.json({visitNo:1,replay});
+    };
+    const settle=()=>new Promise(resolve=>setImmediate(resolve));
+    page.action();
+    await settle();
+    page.env.frame(3000);
+    page.finish(100);
+    await settle();
+    page.flush();
+    await settle();
+    assert.equal(page.get('again').hidden,!replay);
+    assert.deepEqual(paths,['/api/start','/api/result']);
+  }
 });
 
 test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새 판과 이어 달리기를 구분한다',async ()=>{
