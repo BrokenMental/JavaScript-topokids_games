@@ -6,7 +6,7 @@
 - [ ] 실제 스마트폰에서 캐릭터 찾기 음악 재생과 음소거, 달리기 시작 안내와 최고 거리, 두 게임의 다시 하기 ON/OFF와 결과 버튼 배치를 확인한다.
 - [ ] 실제 스마트폰에서 두 게임의 우측 상단 참가 코드와 관리자 목록의 코드·일일 입장 번호·날짜·게임별 헤더 색상, 기기·브라우저·이전 경로 표시를 대조한다.
 
-[프로젝트 이름과 GitHub 연결 변경](todo_logs/todo_log_2026-12-31.md#프로젝트-이름과-github-연결-변경)을 로컬에 반영했다. [새 저장소](https://github.com/BrokenMental/JavaScript-topokids_games)의 main과 기존 원격의 마지막 커밋은 같다. 다음 푸시 전에는 [Workers Builds 연결](README.md#현재-배포-방식)이 새 저장소와 main을 가리키는지 확인한다.
+[프로젝트 이름과 GitHub 연결 변경](todo_logs/todo_log_2026-12-31.md#프로젝트-이름과-github-연결-변경)부터 참가 코드 확대까지 [9개 커밋을 main에 푸시](todo_logs/todo_log_2026-12-31.md#관리자-설정과-참가-코드-개선-버전-main-푸시와-자동-빌드)했다. [f62cb91](https://github.com/BrokenMental/JavaScript-topokids_games/commit/f62cb910c9e6e50fab503a67698d347fe736360f)의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163800739478)이 성공했다. 운영 화면과 DB는 직접 확인하지 않았다.
 
 [게임 선택 화면으로 접속 QR 통합](todo_logs/todo_log_2026-12-31.md#게임-선택-화면으로-접속-qr-통합), [별빛 달리기 자동 발급과 관리자 게임별 색상](todo_logs/todo_log_2026-12-31.md#별빛-달리기-자동-발급과-관리자-게임별-색상), [관리자 게임 탭과 한 줄 통계 및 달리기 탈락 집계](todo_logs/todo_log_2026-12-31.md#관리자-게임-탭과-한-줄-통계-및-달리기-탈락-집계), [게임 선택 화면과 관리자 접속 제어](todo_logs/todo_log_2026-12-31.md#게임-선택-화면과-관리자-접속-제어)와 [두 게임 통합과 달리기 기록 복구](todo_logs/todo_log_2026-12-31.md#두-게임-통합과-달리기-기록-복구)를 구현하고 검증했다. [main 푸시와 자동 빌드](todo_logs/todo_log_2026-12-31.md#두-게임-통합-버전-main-푸시와-자동-빌드)가 완료됐다. [753ac31](https://github.com/BrokenMental/JavaScript-topokids_games/commit/753ac31203f64ac84b219e1a1ddaa6236f04c9de)의 Workers Builds가 성공했다. 운영 D1 준비는 사용자 실행 보고 기준이며 실제 운영 응답과 DB 상태는 직접 확인하지 않았다. 이전 [요청 기록](todo_logs/todo_log_2026-12-29.md#두-게임의-입장과-운영-개선-계획)과 [통합 운영 기준](docs/game-operations-plan.md)을 참고한다.
 
