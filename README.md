@@ -123,6 +123,8 @@ node 'C:\dev\project\topokids_games\tools\issue-admin-key.mjs' recovery
 2. [관리자 페이지](https://game.topokids.workers.dev/admin)에서 토포키즈 로고를 **10초 안에 20번** 눌러 복구 창을 여세요.
 3. 일회용 키와 새 비밀번호 **5자**를 입력하고 비밀번호를 한 번 더 입력한 뒤 **변경하기**를 누르세요. 모든 관리자 기기에서 로그아웃됩니다. 새 비밀번호로 다시 로그인하세요.
 
+키 상태만 확인하려면 관리자가 D1 콘솔에서 [읽기 전용 조회](tools/check-recovery.sql)를 실행하세요. 키 원문과 검증값은 표시하지 않습니다. `verifier_present`는 등록 형식이 맞다는 뜻이며 보유한 키의 일치 여부는 판정하지 않습니다. `setup_required`는 최초 설정이 필요한 상태입니다. `used`와 `registration_required`는 복구가 필요할 때 새 키를 발급해야 합니다. 복구를 마친 뒤 `used`가 표시되는 것은 정상입니다.
+
 D1에는 키의 검증값만 저장되어 원문을 다시 볼 수 없습니다. **키를 잃어버렸거나 다음에 다시 복구할 때는 새 키를 발급하고 등록하세요.** 이전 버전에서 D1에 원문으로 저장한 키는 사용할 수 없습니다.
 
 처음 비밀번호를 등록하는 경우에만 위 명령의 `recovery`를 `setup`으로 바꾸고 [최초 설정 절차](docs/knowledge/booth-admin.md#2-최초-비밀번호-설정)를 따르세요. 로컬 시험 서버에서는 서버를 실행한 터미널에 `recovery`를 입력하면 시험용 키가 발급됩니다. [차단 해제와 복구 안내](docs/knowledge/booth-admin.md#3-차단-해제와-비밀번호-복구) · [변경과 검증 기록](todo_logs/todo_log_2026-12-31.md#최초-설정과-복구-키의-일회성-검증)

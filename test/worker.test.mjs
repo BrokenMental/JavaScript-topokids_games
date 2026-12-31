@@ -106,7 +106,12 @@ test('최초 설정 키 확인과 동시 등록, 재설정 금지, 동일 출처
 test('D1 복구 키로만 관리자 차단을 풀고 모든 세션과 이전 키를 폐기한다', async t => {
   const { db, send, admin, login, issue, issueRecovery } = await setup(t);
   const readKey = () => db.prepare('SELECT recovery_key FROM admission_settings').get().recovery_key;
+  const statusSql = readFileSync(new URL('../tools/check-recovery.sql', import.meta.url), 'utf8');
+  const status = () => ({...db.prepare(statusSql).get()});
+  db.prepare("UPDATE admission_settings SET recovery_key = 'legacy' WHERE id = 1").run();
+  assert.deepEqual(status(), {recovery_status: 'registration_required'});
   const recoveryKey = issueRecovery();
+  assert.deepEqual(status(), {recovery_status: 'verifier_present'});
   assert.notEqual(readKey(), recoveryKey);
   const proof = randomProof();
   const recover = (key = recoveryKey, from = origin) => send('/admin', {
@@ -125,6 +130,7 @@ test('D1 복구 키로만 관리자 차단을 풀고 모든 세션과 이전 키
   const results = await Promise.all([recover(), recover()]);
   assert.deepEqual(results.map(r => r.status).sort(), [200, 403]);
   assert.notEqual(readKey(), recoveryKey);
+  assert.deepEqual(status(), {recovery_status: 'used'});
   assert.equal((await recover()).status, 403);
   assert.equal(db.prepare('SELECT count(*) AS n FROM admin_sessions').get().n, 0);
   assert.equal(db.prepare('SELECT network FROM admin_attempts').get().network, 'other');
