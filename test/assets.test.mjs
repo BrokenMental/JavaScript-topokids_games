@@ -105,7 +105,9 @@ test('게임 선택은 대표 그림만 불러오며 QR을 포함해 400KB 미�
 test('공용 접속 QR은 선택 화면에만 있고 게임과 관리자에서 전용 QR을 만들지 않는다', () => {
   const lobby = read('index.html').toString();
   assert.equal(lobby.match(/id="qr"/g)?.length,1);
-  assert.match(lobby,/접속 QR/);
+  const qr=lobby.match(/<button id="qr"[^>]*>[\s\S]*?<\/button>/)[0];
+  assert.match(qr,/aria-label="접속 QR 열기" aria-haspopup="dialog"/);
+  assert.match(qr,/>\s*<svg [^>]*aria-hidden="true"[\s\S]*<\/svg>\s*<\/button>$/);
   assert.doesNotMatch(lobby,/#code=|location\.replace/);
   for (const path of ['find/index.html','runner/index.html']) {
     const page = read(path).toString();

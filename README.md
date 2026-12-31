@@ -59,7 +59,7 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 두 게임의 결과 화면에는 같은 다섯 캐릭터 로고가 표시됩니다. 하단의 **집 아이콘**은 게임 선택 화면으로, 인스타그램 아이콘 옆에 **토포키즈**라고 적힌 버튼은 토포키즈 인스타그램으로 연결됩니다. 관리자에서 게임별 **다시 하기**를 켜면 두 버튼 위에 새 판을 시작하는 버튼이 한 줄로 나타납니다. 기본은 OFF이며 새 판에도 현재 입장 설정이 적용됩니다. 캐릭터 찾기의 탈락자 개별 승인은 별도로 유지됩니다.
 
-게임 선택 화면에서는 로고 아래에서 게임을 고르고 하단의 QR 옆 인스타그램 아이콘으로 같은 프로필을 엽니다. 세 곳 모두 [Android Chrome의 인텐트](https://developer.chrome.com/docs/android/intents)에서 앱과 웹 대체 주소를 지정합니다. iPhone은 [유니버설 링크](https://developer.apple.com/documentation/xcode/supporting-universal-links-in-your-app)를 사용합니다. 앱이 없거나 기기가 웹을 우선하면 브라우저에서 열립니다.
+게임 선택 화면은 모바일에서도 왼쪽에 캐릭터 찾기, 오른쪽에 별빛 달리기를 한 줄로 표시합니다. 하단 중앙의 QR 아이콘을 누르면 접속 QR이 열리고, 옆의 인스타그램 아이콘을 누르면 토포키즈 프로필이 열립니다. 세 곳 모두 [Android Chrome의 인텐트](https://developer.chrome.com/docs/android/intents)에서 앱과 웹 대체 주소를 지정합니다. iPhone은 [유니버설 링크](https://developer.apple.com/documentation/xcode/supporting-universal-links-in-your-app)를 사용합니다. 앱이 없거나 기기가 웹을 우선하면 브라우저에서 열립니다.
 
 캐릭터 찾기의 **♫** 버튼으로 배경음악을 켜고 끌 수 있습니다. 별빛 달리기는 첫 출발 전에 **게임 방법**을 보여 줍니다. 새 판과 재개 모두 3초를 센 뒤 출발합니다. 결과 상단에서 시간·별·피버·최대 콤보와 최고 기록을 한눈에 볼 수 있습니다. 소리 버튼 옆의 **⚙️ 화면 설정**에서 화질과 화면 흔들림을 조절합니다. 달리는 중에 설정을 열면 게임이 일시 정지됩니다.
 
