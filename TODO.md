@@ -1,5 +1,7 @@
 # topokids_games 진행 상태
 
+- [x] 2026-12-31 [디스크 사용량 검증](README.md#반복-실행과-디스크-사용량) 절차 반영 및 기존 산출물 점검 완료 · [게임·자산·Worker 테스트 기록](todo_logs/todo_log_2026-12-31.md#개발-산출물-정리와-반복-검증)
+
 ## 두 게임의 다음 작업
 
 - [x] [달리기 첫 1km 주자 교대와 시작 버튼 통합](todo_logs/todo_log_2026-12-31.md#달리기-첫-1km-주자-교대와-시작-버튼-통합)을 [main에 푸시](todo_logs/todo_log_2026-12-31.md#달리기-주자-교대와-버튼-변경-푸시)했다. 68ce082의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163989890863)이 성공했다. 첫 1,000m에는 다섯 주자가 200m씩 한 번씩 달린다. 시작과 다시 하기 버튼 폭을 184px로 줄였다.
