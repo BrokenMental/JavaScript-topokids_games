@@ -260,7 +260,7 @@ async function sessionStatus(db, { key, nextKey }) {
   return row ? reply(200, { allowed: row.allowed === 1, replay: row.replay === 1 }) : reply(404);
 }
 
-const questionTypes = ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture', 'text'];
+const questionTypes = ['match', 'picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture', 'text'];
 const failedType = "CASE WHEN v.result IN ('wrong','timeout') THEN json_extract(v.question_types, '$[#-1]') END";
 
 function validResult({ reason, round, elapsedMs, types }) {

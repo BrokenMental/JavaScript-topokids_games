@@ -46,11 +46,11 @@ node tools/local-admin.mjs
 <summary><strong>자동 테스트와 모바일 확인 항목</strong></summary>
 
 ```powershell
-node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test/worker.test.mjs
+node --test --test-isolation=none test/assets.test.mjs test/find.test.mjs test/runner.test.mjs test/worker.test.mjs
 ```
 
 - 480px 이하 세로 화면에서 카드 간격, 점프 조작, 코드 입력과 결과 화면을 확인합니다.
-- 토포키즈 퀴즈에서 일반 보기 수가 9 → 12 → 15 → 20 → 25장인지, 이미지가 부족하면 글자 보기가 나오는지 확인합니다. 새로고침 후 진행 시간과 결과 복원도 확인합니다.
+- 토포키즈 퀴즈의 [라운드별 문제](docs/find.md#문제-유형과-라운드)는 같은 그림 찾기로 시작합니다. 일반 보기는 6 → 9 → 12 → 16 → 20장입니다. 순서 기억하기는 5장 중 3번 선택하고, 그림이 부족하면 글자 문제가 나오는지 확인합니다. 새로고침 후 진행 시간과 결과 복원도 확인합니다.
 - 토포키즈 달리기에서 일시 정지 후 이어 달리기와 새 판을 구분하고 종료 후 [기록 복원](docs/runner.md#설정과-검증)을 확인합니다.
 
 </details>

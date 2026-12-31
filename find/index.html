@@ -1499,12 +1499,15 @@
       previewSeconds: 3,
       roundSeconds: 5,
       feedbackMs: 450,
-      roundCardCounts: [9, 12, 15, 20, 25],
-      roundVarieties: [3, 4, 5, 5, 5],
-      questionTypes: ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture'],
-      sequenceLengths: [2, 3, 3, 4, 5],
+      roundCardCounts: [6, 9, 12, 16, 20],
+      roundVarieties: [3, 3, 4, 4, 5],
+      questionTypes: [
+        ['match'], ['picture'], ['findByName', 'chooseName'],
+        ['pieces', 'sequence'], ['missingName', 'missingPicture']
+      ],
+      sequenceLengths: [2, 3, 3, 3, 5],
       // 진행 순서별 힌트 한 변의 길이 (원본의 짧은 변 기준)
-      hintSizes: [0.50, 0.45, 0.40, 0.35, 0.30],
+      hintSizes: [0.50, 0.65, 0.40, 0.35, 0.30],
       useImages: 'auto',
       // 각 캐릭터의 바깥 윤곽이 포함되는 세 위치 [가로, 세로]
       characters: {
@@ -1517,6 +1520,7 @@
     };
 
     const TYPE_LABELS = {
+      match: '같은 그림 찾기',
       picture: '그림 찾기', findByName: '이름 보고 찾기', chooseName: '이름 맞히기', pieces: '조각 찾기',
       sequence: '순서 기억하기', missingName: '빠진 이름 찾기', missingPicture: '빠진 얼굴 찾기', text: '글자 찾기'
     };
@@ -1588,7 +1592,7 @@
     const characters = [];
     let question;
     let targets;
-    let types;
+    let types, roundConfig = GAME_CONFIG;
     let roundEndsAt;
     let resetTaps = 0;
     let resetDeadline = 0;
@@ -2113,12 +2117,12 @@
       if (type === 'sequence') return shuffle([...characters]).map(choice => ({ choice }));
       const others = type === 'text' ? ['오답'] : characters.filter(c => c !== target);
       const varieties = type === 'missingName' || type === 'missingPicture' ? 5
-        : Math.min(count, GAME_CONFIG.roundVarieties[roundIndex] ?? characters.length);
-      // 나누어떨어지지 않을 때 추가 한 장을 받을 캐릭터도 무작위로 정한다.
+        : Math.min(count, roundConfig.roundVarieties[roundIndex] ?? characters.length);
+      // 남는 카드도 무작위로 배분한다.
       const pool = shuffle([target, ...shuffle(others).slice(0, varieties - 1)]);
       let points;
       if (type === 'pieces') {
-        // 정답과 오답 모두 같은 수의 부위를 섞고 힌트로 보여 준 부위는 제외한다.
+        // 힌트 부위를 빼고 친구별 부위 수를 맞춘다.
         points = pool.map(c => shuffle([...(c === target ? answerPoints : c.centers)]));
         const limit = Math.min(2, ...points.map(list => list.length));
         points = points.map(list => list.slice(0, limit));
@@ -2182,7 +2186,7 @@
 
     function cropBounds(image, [x, y]) {
       const { naturalWidth: width, naturalHeight: height } = image;
-      const fraction = GAME_CONFIG.hintSizes[roundIndex] ?? 0.25;
+      const fraction = roundConfig.hintSizes[roundIndex] ?? 0.25;
       const size = Math.round(Math.min(width, height) * (types[roundIndex] === 'pieces' ? Math.min(.35, fraction) : fraction));
       const left = Math.max(0, Math.min(width - size, Math.round(width * x - size / 2)));
       const top = Math.max(0, Math.min(height - size, Math.round(height * y - size / 2)));
@@ -2199,21 +2203,16 @@
       return hint;
     }
 
-    function randomTypes(rounds) {
-      const available = GAME_CONFIG.questionTypes.filter(type => {
-        if (type === 'missingName' || type === 'missingPicture') return characters.length === 5;
-        if (type === 'sequence') return characters.length >= 3 && characters.length <= 5;
-        return true;
-      });
-      if (!available.length) return Array(rounds).fill('picture');
-      const plan = [];
-      while (plan.length < rounds) plan.push(...shuffle([...available]));
-      return plan.slice(0, rounds);
+    function randomTypes() {
+      const plan = GAME_CONFIG.questionTypes.map(pick);
+      if (characters.length < 3 || characters.length > 5) plan[3] = 'pieces';
+      if (characters.length !== 5) plan[4] = GAME_CONFIG.questionTypes[2].find(type => type !== plan[2]);
+      return plan;
     }
 
     function makeSequence(first) {
       const order = [first];
-      const length = Math.min(GAME_CONFIG.sequenceLengths[roundIndex], characters.length * 2);
+      const length = Math.min(roundConfig.sequenceLengths[roundIndex], characters.length * 2);
       while (order.length < length) {
         const candidates = characters.filter(friend => friend !== order.at(-1) &&
           order.filter(item => item === friend).length < 2);
@@ -2273,11 +2272,12 @@
       if (type === 'findByName') {
         return { target, type, prompt: '이름을 보고 그 친구의 얼굴을 골라요.', hint: target.name };
       }
-      if (type === 'chooseName') {
+      if (type === 'match' || type === 'chooseName') {
         const hint = drawPortrait(target.image);
         hint.setAttribute('role', 'img');
         hint.setAttribute('aria-label', '캐릭터');
-        return { target, type, prompt: '그림을 보고 그 친구의 이름을 골라요.', hint };
+        return { target, type, hint, prompt: type === 'match'
+          ? '그림과 똑같은 친구를 골라요.' : '그림을 보고 그 친구의 이름을 골라요.' };
       }
       if (type === 'pieces' && characters.every(c => c.centers.length)) {
         // 이미지 가장자리 보정까지 마친 원본 픽셀 범위로 겹침을 검사한다.
@@ -2301,9 +2301,9 @@
 
     let layout;
     function checkpoint(phase, until, friendIndex) {
-      // 그림 자체는 보관하지 않고 같은 탭에서 같은 보기와 마감 시각을 복원한다.
+      // 그림 대신 보기 순서와 마감 시각을 저장한다.
       const snapshot = { visitKey, visitCode, readyAt, phase, until, friendIndex, roundIndex, elapsedMs, layout, types,
-        targets: targets.map(c => c?.name ?? null) };
+        guided: roundConfig === GAME_CONFIG, targets: targets.map(c => c?.name ?? null) };
       try {
         sessionStorage.setItem(RUN_KEY, JSON.stringify(snapshot));
       } catch {
@@ -2344,8 +2344,8 @@
       get('round-title').textContent = progress + ' · ' + question.label;
       get('preview-art').replaceChildren();
       game.hidden = true;
-      // 설명 단계에서 모든 보기를 그려 두고 힌트가 끝나면 함께 공개한다.
-      const count = sequence ? characters.length : GAME_CONFIG.roundCardCounts[roundIndex];
+      // 설명 중 미리 그려 힌트 뒤에 공개한다.
+      const count = sequence ? characters.length : roundConfig.roundCardCounts[roundIndex];
       const columns = sequence || count === 15 ? 3 : Math.round(Math.sqrt(count));
       cards.classList.toggle('sequence', sequence);
       cards.classList.toggle('dense', columns >= 4);
@@ -2359,8 +2359,7 @@
       layout = { type: question.type, hintPoint: question.hintPoint, members: question.members?.map(c => c.name),
         entered: sequence && original?.type === 'sequence' ? original.entered : 0,
         deck: deck.map(({ choice, point }) => ({ name: choice.name ?? choice, point })) };
-      // 공개 전에 그리므로 숨은 카드의 레이아웃을 강제로 계산하지 않는다.
-      // 최대 480px인 게임판에서 열 간격과 카드 안쪽 여백 약 14px을 뺀다.
+      // 숨은 카드를 측정하지 않고 게임판에서 간격과 여백을 뺀다.
       const cell = Math.ceil(Math.min(innerWidth, 480) / columns) - 14;
       const side = Math.max(128, Math.min(144, cell) * portraitScale);
       cards.replaceChildren(...deck.map((item, i) => makeCard(item, i, side)));
@@ -2772,6 +2771,11 @@
     get('ready').onclick = () => enterRounds();
 
     function play(saved) {
+      // 진행 중이던 판은 이전 난이도로 마친다.
+      roundConfig = saved && !saved.guided ? {
+        roundCardCounts:[9,12,15,20,25], roundVarieties:[3,4,5,5,5],
+        hintSizes:[.5,.45,.4,.35,.3], sequenceLengths:[2,3,3,4,5]
+      } : GAME_CONFIG;
       loadResultLogo();
       stopSync();
       readyAt = saved?.readyAt;
@@ -2799,7 +2803,7 @@
         if (!['ready', 'meet'].includes(saved.phase)) return enterRounds(saved);
       } else {
         const rounds = GAME_CONFIG.roundCardCounts.length;
-        types = randomTypes(rounds);
+        types = randomTypes();
         const pool = characters.length >= 2 ? [...characters] : [];
         while (pool.length < rounds) pool.push(null);
         targets = shuffle(pool).slice(0, rounds);

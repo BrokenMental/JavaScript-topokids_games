@@ -581,6 +581,16 @@ test('실제 출제 유형별 집계와 탈락 필터는 이전 기록과 재전
   assert.deepEqual(await stats('2020-01-01'), []);
 });
 
+test('첫 라운드 같은 그림 찾기는 기존 그림 조각 힌트와 별도로 집계한다', async t => {
+  const {admin,issue,start,finish}=await setup(t);
+  const key=uuid();
+  await start((await issue()).code,key);
+  assert.equal((await finish(key,{...wrong,round:1,types:['match']})).status,200);
+  assert.equal((await admin('list',{filter:'lost:match'})).total,1);
+  assert.equal((await admin('list',{filter:'lost:picture'})).total,0);
+  assert.deepEqual((await admin('statistics',{day:'all'})).types,[{type:'match',shown:1,wrong:1,timeout:0}]);
+});
+
 test('잘못된 출제 기록을 거부해도 정상 결과를 제출할 수 있다', async t => {
   const { issue, start, finish } = await setup(t);
   const key = uuid();
