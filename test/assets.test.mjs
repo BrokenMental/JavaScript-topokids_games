@@ -26,7 +26,7 @@ test('게임 선택에는 로고와 QR, 인스타그램이 있고 세 화면 모
   assert.doesNotMatch(home,/어떤 게임을 할까요|id="refresh"/);
   assert.match(home,/id="qr"/);
   for (const page of [home,read('find/index.html').toString(),read('runner/index.html').toString()]) {
-    assert.match(page,/aria-label="토포키즈 인스타그램"/);
+    assert.match(page,/aria-label="토포키즈 인스타그램"[^>]*><svg .*<\/svg>토포키즈<\/a>/);
     assert.match(page,/package=com\.instagram\.android;S\.browser_fallback_url='\+encodeURIComponent/);
     assert.ok(page.includes('https://www.instagram.com/') && page.includes('topokki_08'));
   }
