@@ -1,6 +1,6 @@
 # 토포키즈 퀴즈
 
-[게임 선택 화면](https://game.topokids.workers.dev/)에서 **토포키즈 퀴즈**를 선택합니다. 개발 중에는 [로컬 테스트](../README.md#로컬-테스트)를 이용하고, 행사에서는 [참가 코드 발급](knowledge/booth-admin.md#4-배포-후-확인과-현장-사용)을 먼저 확인하세요.
+[게임 선택 화면](https://game.topokids.workers.dev/)에서 **퀴즈**를 선택합니다. 개발 중에는 [로컬 테스트](../README.md#로컬-테스트)를 이용하고, 행사에서는 [참가 코드 발급](knowledge/booth-admin.md#4-배포-후-확인과-현장-사용)을 먼저 확인하세요.
 
 ## 게임 진행
 

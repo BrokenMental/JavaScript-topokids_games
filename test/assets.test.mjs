@@ -4,13 +4,13 @@ import test from 'node:test';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url));
 
-test('게임 선택과 각 게임의 제목, 관리자 이름이 일치한다',()=>{
+test('메인 카드에는 짧은 이름을 쓰고 게임과 관리자에는 전체 이름을 쓴다',()=>{
   const home=read('index.html').toString();
   const quiz=read('find/index.html').toString();
   const run=read('runner/index.html').toString();
   assert.ok(home.includes('<title>토포키즈를 즐겨라!</title>'));
+  assert.deepEqual(Array.from(home.matchAll(/<h2>([^<]+)<\/h2>/g),m=>m[1]),['퀴즈','달리기']);
   for (const [page,name] of [[quiz,'토포키즈 퀴즈'],[run,'토포키즈 달리기']]) {
-    assert.ok(home.includes('<h2>'+name+'</h2>'));
     assert.ok(page.includes('<title>'+name+'</title>'));
     assert.ok(page.replace(/<\/?em>/g,'').includes('>'+name+'</h1>'));
     assert.ok(quiz.includes('role="switch" disabled>'+name+'</button>'));
