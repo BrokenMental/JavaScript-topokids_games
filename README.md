@@ -153,7 +153,7 @@ D1에는 키의 검증값만 저장되어 원문을 다시 볼 수 없습니다.
 
 ### Cloudflare D1 참여 기록 준비
 
-[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0013](migrations/0013_visit_history.sql)까지 확인하세요. 접속 환경, 입장 번호, 다시 하기 또는 재시작 관련 열이 빠지면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
+[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0014](migrations/0014_resume_lookup.sql)까지 확인하세요. [0013](migrations/0013_visit_history.sql)까지 적용했다면 오래된 판 삭제를 위한 0014 인덱스만 추가하면 됩니다. 접속 환경, 입장 번호, 다시 하기 또는 재시작 관련 열이 빠지면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
 
 ### 현재 배포 방식
 

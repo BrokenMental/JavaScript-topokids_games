@@ -313,6 +313,16 @@ test('같은 IP에서도 최근 응답과 진행 라운드는 세션별로 구�
   assert.equal((await active()).rows[0].result, 'wrong');
 });
 
+test('오래된 판 삭제 시 외래 키 확인을 위해 참여 내역 전체를 읽지 않는다', t => {
+  const { db, close } = fixture();
+  t.after(close);
+  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
+  const plan = db.prepare('EXPLAIN QUERY PLAN DELETE FROM game_visits WHERE visit_no = ?')
+    .all(1).map(row => row.detail).join('\n');
+  assert.doesNotMatch(plan, /SCAN game_visits\b/);
+  assert.match(plan, /SEARCH game_visits .*\(resumed_from=\?\)/);
+});
+
 for (const game of ['character','runner']) {
   test(game+' 같은 코드 재시작은 완료할 때마다 최근 세 결과만 남기고 발급과 중복 요청을 구분한다',async t=>{
     const {db,admin,send,finish}=await setup(t);
@@ -724,10 +734,11 @@ test('기존 6자리 기록과 새 4자리 코드를 분리하고 잘못된 길�
   assert.equal((await admin('list', { query: '000042' })).total, 0);
 });
 
-test('4자리 마지막 한 개를 찾고 수량 부족 시 일부만 발급하지 않는다', async t => {
+test('전날 다른 게임이 발급한 코드도 제외하고 남은 4자리 수량이 부족하면 일부만 발급하지 않는다', async t => {
   const { db, issue, admin } = await setup(t);
   db.exec("WITH RECURSIVE nums(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM nums WHERE n<9998) " +
-    "INSERT INTO game_visits(code, issue_key) SELECT printf('%06d',n),'v4:'||n FROM nums");
+    "INSERT INTO game_visits(code, issue_key, game, issued_at) " +
+    "SELECT printf('%06d',n),'v4:'||n,'runner',datetime('now','-1 day') FROM nums");
   t.mock.method(crypto, 'getRandomValues', a => a.fill(0));
   assert.equal((await admin('issue', { key: uuid(), count: 2 })).status, 507);
   assert.equal((await issue()).code, '9999');
