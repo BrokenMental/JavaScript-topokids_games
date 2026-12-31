@@ -264,14 +264,15 @@ async function sessionStatus(db, { key, nextKey }) {
     db.prepare(`UPDATE game_visits SET last_seen=unixepoch('now')
       WHERE game='character' AND visit_key=? AND (last_seen IS NULL OR last_seen <= unixepoch('now')-20)
         AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.retry_of=game_visits.visit_no)`).bind(key),
-    db.prepare(`SELECT v.result IN ('wrong','timeout') AND
+    db.prepare(`SELECT a.enabled AND a.replay AS replay,
+      a.enabled AND v.result IN ('wrong','timeout') AND
       ((v.restart_until > unixepoch('now') AND c.visit_no IS NULL)
        OR (c.visit_key=? AND c.result='pending')) AS allowed
-      FROM game_visits v LEFT JOIN game_visits c ON c.retry_of=v.visit_no
+      FROM game_visits v JOIN game_access a ON a.game=v.game LEFT JOIN game_visits c ON c.retry_of=v.visit_no
       WHERE v.game='character' AND v.visit_key=?`).bind(nextKey ?? null, key)
   ]);
   const row = status.results[0];
-  return row ? reply(200, { allowed: row.allowed === 1 }) : reply(404);
+  return row ? reply(200, { allowed: row.allowed === 1, replay: row.replay === 1 }) : reply(404);
 }
 
 const questionTypes = ['picture', 'findByName', 'chooseName', 'pieces', 'sequence', 'missingName', 'missingPicture', 'text'];
@@ -404,10 +405,13 @@ async function issue(db, { key, count = 1, retryOf, game }) {
 const pageSize = 10;
 const recent = "v.last_seen > unixepoch('now') - 60 AND c.visit_no IS NULL";
 const accessFields = `(SELECT enabled FROM game_access WHERE game='character') AS character_open,
-  (SELECT enabled FROM game_access WHERE game='runner') AS runner_open`;
+  (SELECT enabled FROM game_access WHERE game='runner') AS runner_open,
+  (SELECT replay FROM game_access WHERE game='character') AS character_replay,
+  (SELECT replay FROM game_access WHERE game='runner') AS runner_replay`;
 
-function withAccess({ character_open, runner_open, ...values }) {
-  return { access: { character: !!character_open, runner: !!runner_open }, ...values };
+function withAccess({ character_open, runner_open, character_replay, runner_replay, ...values }) {
+  return { access: { character: !!character_open, runner: !!runner_open },
+    replay: { character: !!character_replay, runner: !!runner_replay }, ...values };
 }
 
 async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsOnly = false }) {
@@ -476,8 +480,8 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const { access, direct_entry, auto_code, direct, deadline, clock, ...stats } = withAccess(totals.results[0]);
-  const data = { game, access, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
+  const { access, replay, direct_entry, auto_code, direct, deadline, clock, ...stats } = withAccess(totals.results[0]);
+  const data = { game, access, replay, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
     rows: rows.results.slice(0, pageSize), alerts: alerts.results, pageSize };
   if (rowsOnly) return reply(200, { ...data, hasMore: rows.results.length > pageSize });
   return reply(200, { ...data, stats, directCount: direct,
@@ -524,17 +528,19 @@ async function statistics(db, { game, day = 'today' }) {
       count(*) FILTER (WHERE q.key + 1 = round_no AND result='timeout') AS timeout`,
       'GROUP BY q.value ORDER BY shown DESC, q.value', false, 'JOIN json_each(v.question_types) q')
   ]);
-  const { access, ...playStats } = withAccess(plays.results[0]);
-  return reply(200, { game, day, today, access, plays: playStats, codes: codes.results[0],
+  const { access, replay, ...playStats } = withAccess(plays.results[0]);
+  return reply(200, { game, day, today, access, replay, plays: playStats, codes: codes.results[0],
     rounds: rounds.results, dates: dates.results, hours: hours.results, types: types.results });
 }
 
 async function admin(db, body) {
   if (body.game === 'runner' && ['allowRestart','prize'].includes(body.action)) return reply(400);
   switch (body.action) {
-    case 'access': {
+    case 'access':
+    case 'replay': {
       if (typeof body.enabled !== 'boolean' || body.confirmed !== true) return reply(400);
-      const row = await db.prepare('UPDATE game_access SET enabled=? WHERE game=? RETURNING game,enabled')
+      const field = body.action === 'access' ? 'enabled' : 'replay';
+      const row = await db.prepare(`UPDATE game_access SET ${field}=? WHERE game=? RETURNING game,${field} AS enabled`)
         .bind(Number(body.enabled), body.game).first();
       return row ? reply(200, { game: row.game, enabled: !!row.enabled }) : reply(503);
     }
@@ -620,6 +626,12 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const route = url.pathname;
   if (request.method === 'GET' || request.method === 'HEAD') {
+    if (route === '/api/replay') {
+      const game = url.searchParams.get('game');
+      if (!Object.hasOwn(pages, game)) return reply(400);
+      const row = await env.DB.prepare('SELECT enabled, replay FROM game_access WHERE game=?').bind(game).first();
+      return reply(200, { enabled: !!(row?.enabled && row.replay) });
+    }
     if (['/', '/index', '/index.html'].includes(route)) return gamePage(env, url);
     for (const [game, path] of Object.entries(pages)) {
       if (route === path.slice(0, -1)) return Response.redirect(new URL(path + url.search, url), 308);
@@ -644,7 +656,7 @@ async function handle(request, env) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400);
   // 기존 캐릭터 클라이언트는 game을 보내지 않는다. 설정 변경에는 명시적인 대상이 필요하다.
-  if (body.game === undefined && body.action !== 'access') body.game = 'character';
+  if (body.game === undefined && !['access','replay'].includes(body.action)) body.game = 'character';
   if (!['character', 'runner'].includes(body.game)) return reply(400);
   if (route === '/admin') return handleAdmin(request, env, body);
   if (route !== '/api/visit' && (typeof body.key !== 'string' || !keyPattern.test(body.key))) return reply(400);
@@ -680,8 +692,8 @@ async function handle(request, env) {
   if (restart && (typeof body.restartFrom !== 'string' || !keyPattern.test(body.restartFrom)
     || body.restartFrom === body.key || body.code !== undefined || body.direct !== undefined)) return reply(400);
   if (attempt && !direct && !restart && (typeof body.code !== 'string' || !/^\d{4}$/.test(body.code))) return reply(400);
-  if (!(await env.DB.prepare('SELECT enabled FROM game_access WHERE game=?').bind(body.game).first())?.enabled)
-    return reply(423);
+  const gate = await env.DB.prepare('SELECT enabled, replay FROM game_access WHERE game=?').bind(body.game).first();
+  if (!gate?.enabled || (body.replay && !gate.replay)) return reply(423);
   let mode;
   if (direct) {
     // 자동 발급 직후 응답을 잃은 탭은 허용 시간이 지나도 이미 입장한 판을 찾을 수 있다.

@@ -172,7 +172,10 @@ function runnerPage(storage, access) {
   `,env);
   return {
     get,events,env,
-    action(){ get('run-action').onclick({}); },
+    action(){
+      get('run-action').onclick({});
+      if(get('rules').open) get('ready').onclick();
+    },
     finish(distance){
       env.current.distance=distance;
       env.current.reason='rush';
@@ -182,18 +185,21 @@ function runnerPage(storage, access) {
   };
 }
 
-test('일시 정지 때 즉시 최고 거리를 표시하고 경신 폭은 이번 판의 중간 기록과 구분한다',()=>{
+test('일시 정지 때 최고 거리를 갱신하고 경신 폭은 이번 판의 중간 기록과 구분한다',()=>{
   const storage=new TestStorage(), key='topokids-runner-v1';
-  runnerRecords(storage,key).save(resultAt(126));
   const page=runnerPage(storage);
+  runnerRecords(storage,key).save(resultAt(126));
   page.action();
   page.env.current.distance=315;
   page.get('run-pause').onclick();
-  assert.equal(page.get('run-best').textContent,'최고 315 m');
+  assert.equal(page.get('run-best').textContent,'최고 거리 315 m');
+  assert.equal(page.get('run-best').hidden,true);
   page.action();
   page.env.frame(3100);
   page.finish(350);
   page.flush();
+  assert.equal(page.get('run-best').hidden,false);
+  assert.equal(page.get('run-best').textContent,'최고 거리 350 m');
   assert.match(page.get('run-goal').textContent,/\+224m/);
   assert.equal(runnerRecords(storage,key).load().stats.runs,2);
   assert.match(runnerPage(storage).get('run-goal').textContent,/\+224m/);
@@ -207,7 +213,7 @@ test('충돌 연출 중 다른 탭에서 지우면 예약된 결과 화면도 �
   runnerRecords(storage,key).clear();
   page.events.storage({key,newValue:null});
   page.flush();
-  assert.equal(page.get('run-best').textContent,'최고 0 m');
+  assert.equal(page.get('run-best').textContent,'최고 거리 0 m');
   assert.equal(page.get('run-action').firstElementChild.textContent,'달리기 시작');
   assert.equal(runnerRecords(storage,key).load().last,null);
 });
@@ -1221,6 +1227,7 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   const page=runnerPage(new TestStorage(),'open');
   const {get,env}=page, requests=[];
   env.fetch=async (path,options)=>{
+    if(path==='/api/replay?game=runner') return Response.json({enabled:true});
     const body=JSON.parse(options.body);
     if (body.direct) return Response.json({},{status:428});
     requests.push(body);
@@ -1254,10 +1261,13 @@ test('관리형 달리기는 응답 유실 재시도만 같은 키를 쓰며 새
   page.finish(52);
   assert.deepEqual(requests[2],{game:'runner',key:requests[0].key,reason:'lost'});
   page.flush();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get('again').hidden,false);
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
   get('code').value='0043';
   await enter();
+  assert.equal(requests[3].replay,true);
   assert.notEqual(requests[3].key,requests[0].key);
   assert.notEqual(env.current,race);
   const closed=runnerPage(new TestStorage(),'closed');
@@ -1271,6 +1281,7 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
   const {env,events,get}=page, losses=[];
   env.navigator={onLine:false};
   env.fetch=async (url,options)=>{
+    if(url==='/api/replay?game=runner') return Response.json({enabled:false});
     if(url==='/api/start') return Response.json({visitNo:1});
     assert.equal(url,'/api/result');
     assert.equal(options.keepalive,true);
@@ -1283,6 +1294,9 @@ test('달리기 탈락 통신이 끊겨도 결과를 보여 주고 복귀 시 �
   page.finish(125);
   page.flush();
   await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get('run-title').textContent,'125 m');
+  assert.ok(get('again').hidden && get('run-action').hidden && !get('run-links').hidden);
+  page.action();
   assert.equal(get('run-title').textContent,'125 m');
   assert.equal(losses.length,1);
   env.navigator.onLine=true;
@@ -1297,6 +1311,7 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   const {env,get}=page, requests=[];
   env.location.hash='';
   env.fetch=async (path,options)=>{
+    if(path==='/api/replay?game=runner') return Response.json({enabled:true});
     const data=JSON.parse(options.body);
     if (path==='/api/result') return Response.json({visitNo:1});
     requests.push(data);
@@ -1324,6 +1339,7 @@ test('달리기는 시작할 때만 자동 발급하고 응답 유실·이어 �
   page.flush();
   assert.equal(get('run-code').textContent,'코드 0042');
   assert.equal(runnerPage(storage,'open').get('run-code').textContent,'코드 0042');
+  await new Promise(resolve=>setImmediate(resolve));
   page.action();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(requests.length,3);

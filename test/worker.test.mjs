@@ -908,6 +908,34 @@ test('미발급·잘못된 값은 거부하고 DB 오류를 노출하지 않는�
   assert.deepEqual(await finish(key, success), { status: 503 });
 });
 
+test('다시 하기는 게임별 기본 OFF이며 관리자 두 탭, 결과와 재입장에 적용된다',async t=>{
+  const {admin,send,issue,start,finish}=await setup(t);
+  const action={action:'replay',game:'character',enabled:true,confirmed:true};
+  assert.equal((await send('/admin',action)).status,401);
+  assert.equal((await admin('replay',{enabled:true,confirmed:true})).status,400);
+  assert.equal((await admin('replay',{game:'runner',enabled:true})).status,400);
+  assert.equal((await admin('replay',{...action,enabled:'yes'})).status,400);
+  assert.equal((await send('/api/replay?game=other')).status,400);
+  const key=uuid();
+  await start((await issue()).code,key);
+  await finish(key,success);
+  assert.deepEqual((await admin('list')).replay,{character:false,runner:false});
+  assert.equal((await send('/api/session',{key})).replay,false);
+  const next={key:uuid(),code:(await issue()).code,replay:true};
+  assert.equal((await send('/api/start',next)).status,423);
+  await admin('replay',action);
+  assert.equal((await send('/api/session',{key})).replay,true);
+  assert.equal((await send('/api/start',next)).status,200);
+  assert.deepEqual((await admin('statistics')).replay,{character:true,runner:false});
+  await admin('replay',{...action,game:'runner'});
+  assert.equal((await send('/api/replay?game=runner')).enabled,false);
+  await admin('access',{game:'runner',enabled:true,confirmed:true});
+  assert.equal((await send('/api/replay?game=runner')).enabled,true);
+  await admin('replay',{...action,enabled:false});
+  assert.deepEqual((await admin('list',{rowsOnly:true})).replay,{character:false,runner:true});
+  assert.equal((await send('/api/session',{key})).replay,false);
+});
+
 test('신규 입장 네 조합에서 게임 주소와 관리자, 기존 판과 직접 입장을 분리한다', async t => {
   const { admin, send, env, db, issue, start, finish } = await setup(t);
   const worker = (await import('../worker.mjs')).default;

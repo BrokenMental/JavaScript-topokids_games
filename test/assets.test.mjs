@@ -21,6 +21,13 @@ test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만�
   assert.ok(bytes < 500_000, bytes + ' bytes');
 });
 
+test('찾기 배경음악은 사용 시에만 읽고 배포 대상에 포함한다', () => {
+  const audio=read('find/memory.mp3');
+  assert.ok(audio.length>0 && audio.length<200_000);
+  assert.match(read('find/index.html').toString(), /<audio .*src="\/find\/memory.mp3" preload="none" loop/);
+  assert.match(read('.assetsignore').toString(), /^!\/find\/memory\.mp3$/m);
+});
+
 test('두 게임의 장기 캐시 규칙은 정적 그림에만 적용된다', () => {
   for (const path of ['_headers', 'runner/_headers']) {
     const rule = '/images/*\n  Cache-Control: public, max-age=604800';

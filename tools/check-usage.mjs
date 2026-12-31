@@ -44,6 +44,8 @@ async function play(game, {code}, i) {
     const loss = {game,key,reason:'lost'};
     await post('result',loss);
     if (i%10===0) await post('result',loss);
+    // 결과를 5분간 열어 두고 다시 하기 설정을 30초 간격으로 확인한다.
+    for (let n=0;n<11;n++) await call('/api/replay?game=runner');
     return;
   }
   for (let round=1;round<=5;round++) await post('ready',{key,round});

@@ -47,6 +47,10 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 ## 현장 운영
 
+두 게임의 결과 화면에는 **게임 선택**과 **인스타그램**이 표시됩니다. 관리자에서 게임별 **다시 하기**를 켜면 두 버튼 사이에 새 판을 시작하는 버튼이 나타납니다. 기본은 OFF이며 새 판에도 현재 입장 설정이 적용됩니다. 캐릭터 찾기의 탈락자 개별 승인은 별도로 유지됩니다.
+
+캐릭터 찾기의 **♫** 버튼으로 배경음악을 켜고 끌 수 있습니다. 별빛 달리기는 첫 출발 전에 **게임 방법**을 보여 줍니다. **화면 설정**을 펼치면 화질과 화면 흔들림을 조절할 수 있습니다.
+
 참가자 화면 오른쪽 위에 표시되는 **코드 0042**와 같은 4자리 참가 코드를 해당 게임의 **참여 내역**에서 검색하세요. 앞자리 0도 입력하세요. 게임별 일일 입장 번호는 관리자에게만 표시됩니다. [기기·브라우저 정보 읽기](docs/knowledge/booth-admin.md#입장-번호와-접속-환경)
 
 <details>
@@ -99,7 +103,7 @@ node --test --test-isolation=none test/assets.test.mjs test/runner.test.mjs test
 
 ### Cloudflare D1 참여 기록 준비
 
-[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0010](migrations/0010_daily_entry.sql)까지 확인하세요. 접속 환경 또는 입장 번호 열이 빠지면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
+[Worker](worker.mjs)는 [Wrangler 설정](wrangler.jsonc)의 `DB` 바인딩을 사용합니다. 기존 DB를 백업하고 [D1 준비 절차](docs/knowledge/booth-admin.md#1-d1-준비)에 따라 [마이그레이션](migrations/)을 [0011](migrations/0011_replay.sql)까지 확인하세요. 접속 환경, 입장 번호 또는 다시 하기 열이 빠지면 입장과 관리자 목록 조회가 실패합니다. 이미 있는 열을 다시 추가하지 마세요.
 
 ### 현재 배포 방식
 
