@@ -889,12 +889,22 @@
       --soft:#67597d; --edge:#e5dcf3; color:#382452;
     }
     #admin .games {
-      display:grid; gap:8px; margin:16px 0; padding:12px; border-radius:14px; background:var(--tint);
+      display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:16px 0; padding:12px; border-radius:14px; background:var(--tint);
     }
     #manage-game, .game-switches {
       display:grid; grid-template-columns:5rem repeat(2,minmax(0,1fr)); gap:8px; align-items:center;
     }
     #admin .games strong, .game-switches { color:var(--soft); font-size:.82rem; }
+    #admin .game-switches {
+      padding:6px 12px 9px; row-gap:2px; border:1px solid var(--edge);
+      background:white; border-radius:12px;
+    }
+    #admin .game-switches strong { color:var(--panel); font-size:.92rem; }
+    #admin .game-switches small { grid-column:1 / -1; }
+    @media (min-width:960px) {
+      #admin .games { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #manage-game { grid-column:1 / -1; }
+    }
     #manage-game label {
       position:relative; padding:12px 0; border-radius:10px; background:white;
       text-align:center; font-weight:750; cursor:pointer;
@@ -914,19 +924,19 @@
       background:#64716f; color:white; font:800 11px system-ui; letter-spacing:0; padding:0 7px;
       justify-content:flex-end;
     }
-    #admin .track::before {
+    #admin [role=switch] .track::before {
       content:""; position:absolute; left:3px; width:20px; height:20px; border-radius:50%; background:white;
       box-shadow:0 1px 3px #0003;
     }
     #admin [aria-checked=true] .track { background:var(--tone,var(--accent)); justify-content:flex-start; }
     #admin [aria-checked=true] .track::before { transform:translateX(32px); }
     @media (prefers-reduced-motion:no-preference) {
-      #admin .track::before { transition:transform .16s; }
+      #admin [role=switch] .track::before { transition:transform .16s; }
     }
     @media (max-width:560px) {
       #admin .game-switches button { flex-direction:column; gap:4px; padding:3px 0; }
     }
-    #admin.runner :is(#direct-count,.rounds,#play-stats-container),
+    #admin.runner :is(.rounds,#play-stats-container),
     #admin.runner #ledger-table :is(td,th):is(:nth-child(5),:nth-child(8)) { display: none; }
     #admin #report-date { width: 155px; }
     #report .bar { margin-bottom: 16px; }
@@ -1058,7 +1068,10 @@
       #admin .unused-only td:nth-child(3)::before { display: inline; margin-right: 8px; }
     }
     @media (max-width: 480px) {
-      #admin .games { padding-inline:8px; }
+      #admin .games { padding:8px; gap:8px; }
+      #admin .game-switches { padding-inline:8px; }
+      #admin .game-switches strong { font-size:.83rem; }
+      #admin .game-switches small { font-size:.78rem; }
       #manage-game, .game-switches { grid-template-columns:4.2rem repeat(2,minmax(0,1fr)); gap:4px; }
       #admin .games strong, #admin .game-switches button { font-size:.75rem; }
     }
@@ -1171,14 +1184,14 @@
         <strong id="access-label">게임 접속</strong>
         <button id="character-access" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-access" role="switch" disabled>별빛 달리기</button>
+        <small id="access-note">OFF인 게임은 진행 중인 판만 유지됩니다.</small>
       </div>
-      <small id="access-note">OFF인 게임은 진행 중인 판만 유지됩니다.</small>
-      <div id="replay" class="game-switches" role="group" aria-labelledby="replay-label">
+      <div id="replay" class="game-switches" role="group" aria-labelledby="replay-label" aria-describedby="replay-note">
         <strong id="replay-label">다시 하기</strong>
         <button id="character-replay" role="switch" disabled>캐릭터 찾기</button>
         <button id="runner-replay" role="switch" disabled>별빛 달리기</button>
+        <small id="replay-note">ON이면 결과에 다시 하기 버튼이 표시됩니다.</small>
       </div>
-      <small>ON이면 결과에 다시 하기 버튼이 표시됩니다.</small>
     </div>
     <nav class="tabs" aria-label="관리자 메뉴">
       <button id="manage-tab" aria-pressed="true" aria-controls="management">참여 관리</button>
@@ -1199,12 +1212,8 @@
       <div id="totals" aria-label="참여 통계"></div>
     </div>
     <div id="entry-mode" class="bar">
-      <div><small id="mode-game"></small><strong id="mode-note"></strong><small id="mode-time" hidden></small><small id="direct-count"></small></div>
+      <div><small id="mode-game"></small><strong id="mode-note"></strong><small id="mode-time" hidden></small></div>
       <div class="duration">
-        <label for="entry-kind">입장 방식</label>
-        <select id="entry-kind">
-          <option value="auto">코드 자동 발급</option><option value="direct">코드 없이 입장</option>
-        </select>
         <label for="direct-minutes">허용 시간</label>
         <select id="direct-minutes">
           <option value="0">직접 끌 때까지</option><option value="10">10분</option>
@@ -1230,7 +1239,6 @@
             <option value="preparing">준비 중</option><option value="pending">진행 중</option><option value="clear">클리어</option>
             <option value="lost">탈락</option><option value="due">지급 대기</option>
             <option value="paid">지급 완료</option>
-            <option value="direct">코드 없이 입장</option>
             <optgroup label="탈락한 문제 유형" id="lost-filter"></optgroup>
           </select>
           <button type="submit">검색</button><button type="reset">검색 초기화</button>
@@ -3031,7 +3039,6 @@
       }
       function failure(error) {
         if (error === 507) return '남은 4자리 코드가 발급 수량보다 적습니다. 발급 수량을 줄여 주세요.';
-        if (error === 412) return '기존 DB의 참가 코드 열을 최신 구조로 이전한 뒤 다시 시도하세요.';
         if (error === 403) return '관리자 권한을 확인한 뒤 다시 로그인하세요.';
         if (error === 409) return '이미 처리됐거나 상태가 바뀌었습니다. 내역을 다시 확인하세요.';
         return '응답을 확인하지 못했습니다. 연결과 로그인 상태를 확인하고 새로고침하세요.';
@@ -3052,9 +3059,6 @@
         return show;
       }
       const directEntry = get('direct-entry');
-      const entryKind = get('entry-kind');
-      const modeName = () => entryKind.selectedOptions[0].textContent;
-      entryKind.onchange = () => { if (!directEntry.disabled) showSwitch(directEntry, modeName(), false); };
       const duration = get('direct-minutes');
       let modeEnd;
       let countdowns = [];
@@ -3062,10 +3066,8 @@
         const enabled = directEntry.getAttribute('aria-checked') !== 'true';
         const minutes = enabled ? Number(duration.value) : 0;
         const limit = minutes ? minutes + '분 뒤 자동으로 종료됩니다.' : '직접 끌 때까지 유지됩니다.';
-        const autoCode = enabled && (running() || entryKind.value === 'auto');
-        const warning = autoCode ? '시작할 때마다 4자리 코드가 발급되고 즉시 사용됩니다. ' : '';
-        if (enabled && !confirm(gameNames[state.game] + '에서 누구나 코드 입력 없이 시작할 수 있습니다. ' + warning + limit + ' 켤까요?')) return;
-        change({ action: 'directEntry', enabled, autoCode, confirmed: enabled, minutes });
+        if (enabled && !confirm(gameNames[state.game] + '에서 게임 시작 시 4자리 코드를 자동 발급하고 바로 사용합니다. ' + limit + ' 켤까요?')) return;
+        change({ action: 'directEntry', enabled, autoCode: enabled, confirmed: enabled, minutes });
       };
       function remaining(seconds) {
         const digits = n => String(n).padStart(2, '0');
@@ -3093,29 +3095,25 @@
         }
         if (modeEnd && !directEntry.disabled) {
           const left = Math.ceil((modeEnd - now) / 1000);
-          if (left <= 0) renderMode({ directEntry: false });
+          if (left <= 0) renderMode({ autoCode: false });
           else get('mode-time').textContent = '자동 종료까지 ' + remaining(left);
         }
       }
-      function renderMode({ directEntry: enabled, autoCode, directUntil, clock }) {
+      function renderMode({ autoCode: enabled, directUntil, clock }) {
         get('entry-mode').hidden = false;
         get('mode-game').textContent = gameNames[state.game] + ' 입장 설정';
         modeEnd = directUntil ? performance.now() + (directUntil - clock) * 1000 : null;
         get('mode-time').hidden = !modeEnd;
         duration.hidden = duration.labels[0].hidden = enabled;
-        if (running()) entryKind.value = 'auto';
-        else if (enabled) entryKind.value = autoCode ? 'auto' : 'direct';
-        entryKind.hidden = entryKind.labels[0].hidden = enabled || running();
-        showSwitch(directEntry, modeName(), enabled);
+        showSwitch(directEntry, '코드 자동 발급', enabled);
         get('entry-mode').classList.toggle('enabled', enabled);
-        get('mode-note').textContent = !enabled ? '게임 시작에 참가 코드가 필요합니다.'
-          : (autoCode ? '4자리 자동 발급' : '코드 없이 입장') + ' · ' + (directUntil
+        get('mode-note').textContent = !enabled ? '참가자가 4자리 코드를 직접 입력합니다.'
+          : '4자리 자동 발급 · ' + (directUntil
             ? kst.format(new Date(directUntil * 1000)).slice(-8) + ' 자동 종료' : '직접 끌 때까지 유지');
         if (modeEnd) tickClocks();
       }
       function renderTotals(data) {
         const s = data.stats;
-        get('direct-count').textContent = '코드 없이 입장한 기록 ' + data.directCount.toLocaleString('ko-KR') + '건';
         const totals = running() ? [['전체 발급', s.total], ['미사용', s.unused], ['입장', s.admitted],
           ['만료', s.total - s.unused - s.admitted], ['탈락', s.lost]] :
           [['전체 발급', data.issuedCount], ['미사용', s.unused], ['참여 완료', s.finished],
@@ -3186,7 +3184,7 @@
           if (row.daily_no) entry.append(el('small', day));
           const who = (row.daily_no ? day + ' ' + entryLabel(row.daily_no) : stamp(row.visited_at))
             + (row.code ? ' (코드 ' + row.code + ')' : '');
-          const code = addCell(row.code ?? '코드 없이');
+          const code = addCell(row.code ?? '—');
           if (row.automatic) code.append(el('small', '자동 발급'));
           else if (row.code && row.visited_at && !row.restarted_from) code.append(el('small', '수동 입력'));
           if (row.restarted_from) code.append(el('small', row.previous_number ? row.previous_day.slice(5) + ' ' + row.previous_number + '번 재시작' : '재시작'));
@@ -3227,11 +3225,11 @@
             }, 'primary'));
           } else if (['wrong', 'timeout'].includes(row.result)) {
             if (row.next_visit) action.textContent = row.next_number ? row.next_day.slice(5) + ' ' + row.next_number + '번으로 연결됨' : '재시작됨';
+            else if (!row.code) action.textContent = '—';
             else if (row.restart_until) {
               action.append('재시작 허용 중', el('small', kst.format(new Date(row.restart_until * 1000)).slice(-8) + '까지'));
             } else action.append(button('재시작 허용', () => {
-              if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? '
-                + (row.code ? '참가 코드는 그대로 유지됩니다.' : '코드 없이 다시 시작합니다.')))
+              if (confirm(who + '의 탈락 화면에서 5분간 한 번 다시 시작하도록 허용할까요? 참가 코드는 그대로 유지됩니다.'))
                 change({ action: 'allowRestart', no: n, confirmed: true });
             }, 'primary'));
           } else {
@@ -3323,8 +3321,7 @@
         renderLossTable('type-data', types.map(row => ({ ...row, label: TYPE_LABELS[row.type] })));
         measures('play-stats', [
           ['참여 완료', countText(p.finished)], ['상품 미지급', countText(p.due)],
-          ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)],
-          ['코드 없이 입장', countText(p.direct)]
+          ['오답', fraction(p.wrong, lost)], ['시간 초과', fraction(p.timeout, lost)]
         ]);
         measures('code-stats', [
           ['전체 발급', countText(c.issued)], ['사용', fraction(c.used, c.issued)],
@@ -3414,7 +3411,7 @@
           if (body.action === 'access' || body.action === 'replay') showAccess(body.game, undefined, body.action);
           if (body.action === 'directEntry' && response.error >= 500) {
             get('mode-time').hidden = true;
-            showSwitch(directEntry, modeName(), undefined);
+            showSwitch(directEntry, '코드 자동 발급', undefined);
             get('mode-note').textContent = '입장 설정 변경 여부를 확인할 수 없습니다. 새로고침하세요.';
             return;
           }
@@ -3485,7 +3482,6 @@
         modeEnd = null;
         directEntry.disabled = true;
         get('entry-mode').hidden = true;
-        entryKind.value = 'auto';
         duration.value = '0';
         passDialog.close();
         totalsDue = 0;

@@ -183,25 +183,6 @@ function admitted(row, withCode = false) {
     ...(withCode ? { code: row.code.slice(-4) } : {}) });
 }
 
-async function startDirect(db, key, network, info) {
-  // 직전 상태 조회 후 운영자가 모드를 껐거나 IP를 차단했을 수도 있다.
-  const row = await db.prepare(`
-    INSERT INTO game_visits(issue_key, visit_key, network, visited_at, result, last_seen, device, browser, entry_source, daily_no)
-    SELECT 'direct:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending', unixepoch('now'), ?3, ?4, ?5, ${nextDaily("'character'")}
-    FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=0
-      AND NOT EXISTS (SELECT 1 FROM game_visits WHERE visit_key=?1)
-      AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?2 AND blocked=1)
-    ON CONFLICT DO NOTHING RETURNING visit_no, daily_no
-  `).bind(key, network, ...info).first();
-  if (row) return admitted(row);
-  const same = await db.prepare(`SELECT visit_no, daily_no FROM game_visits v
-    WHERE visit_key=? AND code IS NULL AND resumed_from IS NULL AND result='pending'
-      AND NOT EXISTS (SELECT 1 FROM game_visits WHERE parent_no=v.visit_no)
-      AND EXISTS (SELECT 1 FROM ${admission} WHERE ${openCharacter} AND enabled=1 AND auto_code=0)
-      AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=? AND blocked=1)`).bind(key, network).first();
-  return same ? admitted(same) : reply(428);
-}
-
 async function start(db, body, network, info) {
   const { key, game } = body;
   // 기존 D1의 6자리 UNIQUE 제약을 유지한다. 예전 00xxxx 발급 건과도 충돌하지 않는다.
@@ -265,7 +246,7 @@ async function sessionStatus(db, { key, nextKey }) {
       WHERE game='character' AND visit_key=? AND (last_seen IS NULL OR last_seen <= unixepoch('now')-20)
         AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.parent_no=game_visits.visit_no)`).bind(key),
     db.prepare(`SELECT a.enabled AND a.replay AS replay,
-      a.enabled AND v.result IN ('wrong','timeout') AND
+      a.enabled AND coalesce(v.code,v.inherited_code) IS NOT NULL AND v.result IN ('wrong','timeout') AND
       ((v.restart_until > unixepoch('now') AND c.visit_no IS NULL)
        OR (c.visit_key=? AND c.result='pending')) AS allowed
       FROM game_visits v JOIN game_access a ON a.game=v.game LEFT JOIN game_visits c ON c.parent_no=v.visit_no
@@ -340,6 +321,7 @@ async function restartVisit(db, { key, restartFrom }, network, info) {
     SELECT 'v4:restart:' || ?1, ?1, ?2, CURRENT_TIMESTAMP, 'pending', unixepoch('now'),
       ?3, ?4, ?5, v.visit_no, coalesce(v.code,v.inherited_code), ${nextDaily("'character'")}
     FROM game_visits v WHERE v.visit_key=?6 AND v.game='character' AND ${openCharacter}
+      AND coalesce(v.code,v.inherited_code) IS NOT NULL
       AND v.result IN ('wrong','timeout') AND v.restart_until > unixepoch('now')
       AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.parent_no=v.visit_no)
       AND NOT EXISTS (SELECT 1 FROM ip_activity WHERE network=?2 AND blocked=1)
@@ -437,7 +419,7 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     pending: "v.result = 'pending' AND v.started_at IS NOT NULL AND c.visit_no IS NULL",
     clear: "v.result = 'clear'", lost: game === 'runner' ? 'v.runner_lost_at IS NOT NULL' : "v.result IN ('wrong','timeout')",
     due: "v.result = 'clear' AND v.prize_at IS NULL", paid: 'v.prize_at IS NOT NULL',
-    direct: 'coalesce(v.code,v.inherited_code) IS NULL', active: recent, auto: "v.issue_key GLOB 'v4:auto:*'"
+    active: recent, auto: "v.issue_key GLOB 'v4:auto:*'"
   };
   for (const type of questionTypes) filters['lost:' + type] = `(${failedType}) = '${type}'`;
   if (typeof rowsOnly !== 'boolean' || !positive(page) || page > 1000000 || typeof query !== 'string' || query.length > 32
@@ -454,13 +436,12 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
   const now = Math.floor(Date.now() / 1000);
   const mode = admissionFor(game);
   const status = `${accessFields},
-    (SELECT enabled FROM ${mode}) AS direct_entry,
-    (SELECT auto_code FROM ${mode}) AS auto_code,
-    (SELECT deadline FROM ${mode}) AS deadline, unixepoch('now') AS clock`;
+    (SELECT enabled AND auto_code FROM ${mode}) AS auto_code,
+    (SELECT deadline FROM ${mode} WHERE auto_code=1) AS deadline, unixepoch('now') AS clock`;
   // 목록만 자동 갱신할 때는 한 행 더 읽어 다음 페이지 유무를 확인한다.
   const statements = [
     db.prepare(rowsOnly ? `SELECT ${status}` : `SELECT count(*) AS total, count(${game === 'runner' ? 'v.runner_lost_at' : 'v.finished_at'}) AS finished,
-      count(v.code) AS issued, count(*) FILTER (WHERE ${filters.direct}) AS direct, ${status},
+      count(v.code) AS issued, count(*) FILTER (WHERE coalesce(v.code,v.inherited_code) IS NULL) AS direct, ${status},
       ${game === 'runner' ? 'count(v.visited_at) AS admitted,' : ''}
       count(*) FILTER (WHERE v.result='clear') AS cleared,
       count(*) FILTER (WHERE ${filters.lost}) AS lost,
@@ -472,7 +453,7 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
         CASE WHEN v.issue_key GLOB 'v4:restart:*' THEN v.parent_no END AS restarted_from,
         p.daily_no AS previous_number, date(p.visited_at,'+9 hours') AS previous_day,
         c.visit_no AS next_visit, c.daily_no AS next_number, date(c.visited_at,'+9 hours') AS next_day,
-        CASE WHEN c.visit_no IS NULL AND v.restart_until > unixepoch('now') THEN v.restart_until END AS restart_until,
+        CASE WHEN c.visit_no IS NULL AND coalesce(v.code,v.inherited_code) IS NOT NULL AND v.restart_until > unixepoch('now') THEN v.restart_until END AS restart_until,
         CASE WHEN v.runner_lost_at IS NOT NULL THEN 'lost'
           WHEN v.game='runner' AND v.visited_at IS NOT NULL THEN 'admitted'
           WHEN ${filters.expired} THEN 'expired' WHEN ${filters.preparing} THEN 'preparing'
@@ -495,8 +476,8 @@ async function dashboard(db, { game, page = 1, query = '', filter = 'all', rowsO
     statements.push(args.length ? count.bind(...args) : count);
   }
   const [totals, rows, alerts, count] = await db.batch(statements);
-  const { access, replay, direct_entry, auto_code, direct, issued, deadline, clock, ...stats } = withAccess(totals.results[0]);
-  const data = { game, access, replay, directEntry: direct_entry === 1, autoCode: !!(direct_entry && auto_code), directUntil: deadline, clock,
+  const { access, replay, auto_code, direct, issued, deadline, clock, ...stats } = withAccess(totals.results[0]);
+  const data = { game, access, replay, directEntry: auto_code === 1, autoCode: auto_code === 1, directUntil: deadline, clock,
     rows: rows.results.slice(0, pageSize), alerts: alerts.results, pageSize };
   if (rowsOnly) return reply(200, { ...data, hasMore: rows.results.length > pageSize });
   return reply(200, { ...data, stats, directCount: direct, issuedCount: issued,
@@ -565,32 +546,27 @@ async function admin(db, body) {
       if (!positive(body.no) || body.confirmed !== true) return reply(400);
       const row = await db.prepare(`UPDATE game_visits SET restart_until=unixepoch('now')+300
         WHERE game='character' AND visit_no=? AND result IN ('wrong','timeout')
-          AND coalesce(restart_until,0) <= unixepoch('now')
+          AND coalesce(code,inherited_code) IS NOT NULL AND coalesce(restart_until,0) <= unixepoch('now')
           AND NOT EXISTS (SELECT 1 FROM game_visits c WHERE c.parent_no=game_visits.visit_no)
         RETURNING visit_no`).bind(body.no).first();
       return reply(row ? 200 : 409);
     }
     case 'directEntry': {
       const minutes = body.minutes === undefined ? 0 : body.minutes;
-      const automatic = body.autoCode ?? false;
-      if (typeof automatic !== 'boolean' || (automatic && !body.enabled)) return reply(400);
+      // 구버전의 미발급 모드 요청은 허용하지 않는다. 끌 때만 autoCode 생략이 가능하다.
+      if ((body.autoCode ?? false) !== body.enabled) return reply(400);
       if (![0, 10, 30, 60].includes(minutes) || (!body.enabled && minutes)) return reply(400);
       if (typeof body.enabled !== 'boolean' || (body.enabled && body.confirmed !== true)) return reply(400);
       if (body.game === 'runner') {
-        if (body.enabled && !automatic) return reply(400);
         const row = await db.prepare(`UPDATE runner_auto_code SET enabled=?1,
           ends_at=CASE WHEN ?2>0 THEN unixepoch('now')+?2 END WHERE id=1
           RETURNING enabled, ends_at, unixepoch('now') AS clock`).bind(Number(body.enabled), minutes * 60).first();
         return row ? reply(200, { directEntry: !!row.enabled, autoCode: !!row.enabled,
           directUntil: row.ends_at, clock: row.clock }) : reply(503);
       }
-      if (body.enabled && !automatic) {
-        const columns = await db.prepare('PRAGMA table_info(game_visits)').all();
-        if (columns.results.find(c => c.name === 'code')?.notnull !== 0) return reply(412);
-      }
       const [, , status] = await db.batch([
         db.prepare('UPDATE admission_settings SET direct_entry=?, auto_code=? WHERE id=1')
-          .bind(Number(body.enabled && !minutes), Number(automatic)),
+          .bind(Number(body.enabled && !minutes), Number(body.enabled)),
         db.prepare(`UPDATE admission_timer SET ends_at=CASE WHEN ?1=0 THEN 0 ELSE unixepoch('now')+?1 END
           WHERE id=1`).bind(minutes * 60),
         db.prepare(`SELECT enabled, auto_code, deadline, unixepoch('now') AS clock FROM ${admission}`)
@@ -716,7 +692,7 @@ async function handle(request, env) {
       FROM ${admissionFor(body.game)} LEFT JOIN game_visits v
         ON v.visit_key=? AND v.game=? AND v.issue_key GLOB 'v4:auto:*' AND v.result='pending'
         AND ${retryWindow}`).bind(body.key, body.game).first();
-    if (!mode?.visit_no && mode?.enabled !== 1) return reply(428);
+    if (!mode?.visit_no && (mode?.enabled !== 1 || mode.auto_code !== 1)) return reply(428);
   }
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return reply(503);
@@ -729,8 +705,7 @@ async function handle(request, env) {
   if (!attempt) return reply(200);
   const info = entryInfo(request, body.source);
   if (restart) return restartVisit(env.DB, body, network, info);
-  if (mode?.auto_code) return startWithCode(env.DB, body, network, info);
-  if (direct) return body.game === 'runner' ? reply(428) : startDirect(env.DB, body.key, network, info);
+  if (direct) return startWithCode(env.DB, body, network, info);
   return start(env.DB, body, network, info);
 }
 

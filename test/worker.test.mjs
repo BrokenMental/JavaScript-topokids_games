@@ -163,7 +163,7 @@ test('입장할 때 코드를 소진하고 준비 완료부터 시작 시간과 
   assert.equal((await send('/api/ready', { key })).status, 409);
 });
 
-test('다른 코드 발급은 준비 중인 판에 영향을 주지 않고 직접 입장과 시작 알림 유실도 처리한다', async t => {
+test('다른 코드 발급은 준비 중인 판에 영향을 주지 않고 자동 발급과 시작 알림 유실도 처리한다', async t => {
   const { admin, issue, start, send, finish, db } = await setup(t);
   const ticket = await issue();
   const key = uuid();
@@ -172,7 +172,7 @@ test('다른 코드 발급은 준비 중인 판에 영향을 주지 않고 직�
   assert.equal((await admin('list', { filter: 'preparing' })).total, 1);
   assert.equal((await send('/api/ready', { key })).status, 200);
   const direct = uuid();
-  await admin('directEntry', { enabled: true, confirmed: true });
+  await admin('directEntry', { enabled: true, autoCode: true, confirmed: true });
   await send('/api/start', { key: direct, direct: true });
   await admin('directEntry', { enabled: false });
   assert.equal((await admin('list', { filter: 'preparing' })).total, 1);
@@ -186,39 +186,53 @@ test('다른 코드 발급은 준비 중인 판에 영향을 주지 않고 직�
   assert.equal((await admin('statistics', { day: 'all' })).plays.started, 3);
 });
 
-test('코드 없는 입장은 확인한 관리자만 켜고 종료 후에도 기존 결과와 발급 코드를 보존한다', async t => {
+test('미발급 설정과 이전 관리자의 요청은 새 입장을 열지 않고 수동 코드와 기존 결과는 보존한다', async t => {
   const { db, send, admin, issue, start, finish } = await setup(t);
-  const direct = key => send('/api/start', { key, direct: true });
-  const key = uuid();
   const ticket = await issue();
-  const enable = { enabled: true, confirmed: true };
-  assert.equal((await admin('list')).directEntry, false);
-  assert.equal((await send('/admin', { action: 'directEntry', ...enable })).status, 401);
-  assert.equal((await admin('directEntry', { enabled: true })).status, 400);
-  assert.equal((await direct(key)).status, 428);
-  assert.equal((await admin('directEntry', enable)).directEntry, true);
-  assert.equal((await direct(key)).visitNo, 2);
-  assert.equal((await direct(key)).visitNo, 2);
-  const row = db.prepare('SELECT network FROM game_visits WHERE visit_no=2').get();
-  await admin('block', { ...row, blocked: true });
-  assert.equal((await direct(uuid())).status, 403);
-  await admin('block', { ...row, blocked: false });
-  const lost = uuid();
-  assert.equal((await direct(lost)).visitNo, 3);
-  assert.equal((await admin('directEntry', { enabled: false })).directEntry, false);
-  assert.equal((await direct(uuid())).status, 428);
-  assert.equal((await finish(key, success)).visitNo, 2);
-  assert.equal((await finish(lost, wrong)).visitNo, 3);
-  assert.equal((await admin('prize', { no: 2 })).status, 200);
-  const list = await admin('list', { filter: 'direct' });
-  assert.equal(list.directEntry, false);
-  assert.equal(list.total, 2);
-  assert.equal(list.directCount, 2);
-  assert.ok(list.rows.every(r => r.code === null && r.visited_at && r.finished_at));
-  assert.equal(list.stats.unused, 1);
-  assert.equal(list.stats.total, 3);
-  assert.equal((await start(ticket.code)).visitNo, 1);
-  assert.equal((await issue()).visit_no, 4);
+  const old = { enabled: true, confirmed: true };
+  assert.equal((await send('/admin', { action: 'directEntry', ...old })).status, 401);
+  for (const args of [old, {...old,autoCode:false}, {...old,minutes:10}, {...old,autoCode:1}])
+    assert.equal((await admin('directEntry',args)).status,400);
+  assert.equal((await admin('list',{filter:'direct'})).status,400);
+  for (const permanent of [0,1]) {
+    db.exec(`UPDATE admission_settings SET direct_entry=${permanent},auto_code=0;
+      UPDATE admission_timer SET ends_at=${permanent ? 0 : "unixepoch('now')+600"}`);
+    for (const rowsOnly of [false,true]) {
+      const data = await admin('list',{rowsOnly});
+      assert.equal(data.directEntry,false);
+      assert.equal(data.autoCode,false);
+      assert.equal(data.directUntil,null);
+    }
+    assert.equal((await send('/api/start',{direct:true,key:uuid()})).status,428);
+  }
+  assert.equal((await admin('list')).stats.total,1);
+  assert.equal((await start(ticket.code)).visitNo,1);
+  const key=uuid();
+  db.prepare(`INSERT INTO game_visits(issue_key,visit_key,visited_at,result,network)
+    VALUES ('direct:'||?1,?1,CURRENT_TIMESTAMP,'pending','legacy')`).run(key);
+  assert.equal((await finish(key,success)).visitNo,2);
+  assert.equal((await admin('prize',{no:2})).status,200);
+  const list=await admin('list');
+  assert.equal(list.issuedCount,1);
+  assert.ok(list.rows.find(r=>r.visit_no===2).prize_at);
+  assert.equal((await admin('directEntry',{...old,autoCode:true})).autoCode,true);
+  assert.match((await send('/api/start',{key:uuid(),direct:true})).code,/^\d{4}$/);
+});
+
+test('과거 미발급 기록은 개별 승인이나 이전 승인으로 새 판을 만들 수 없다', async t => {
+  const { db, send, admin, finish }=await setup(t);
+  const key=uuid();
+  db.prepare(`INSERT INTO game_visits(issue_key,visit_key,visited_at,result,network)
+    VALUES ('direct:'||?1,?1,CURRENT_TIMESTAMP,'pending','legacy')`).run(key);
+  const {visitNo:no}=await finish(key,timeout);
+  assert.equal((await admin('allowRestart',{no,confirmed:true})).status,409);
+  db.exec("UPDATE game_visits SET restart_until=unixepoch('now')+300");
+  assert.equal((await send('/api/session',{key})).allowed,false);
+  assert.equal((await send('/api/start',{key:uuid(),restartFrom:key})).status,409);
+  const list=await admin('list');
+  assert.equal(list.total,1);
+  assert.equal(list.rows[0].restart_until,null);
+  assert.equal(list.rows[0].result,'timeout');
 });
 
 test('자동 발급은 시작할 때 한 번만 사용하고 수동 코드, 차단과 자동 종료를 유지한다', async t => {
@@ -334,7 +348,7 @@ test('관리자가 승인한 탈락 세션만 한 번 재시작하고 응답 유
   assert.equal(list.rows[0].issued_at,null);
   assert.deepEqual(list.rows.map(r=>r.code),[code,code]);
   assert.equal((await admin('list',{query:code})).total,2);
-  assert.equal((await admin('list',{filter:'direct'})).total,0);
+  assert.equal((await admin('list',{filter:'auto'})).total,0);
   assert.equal(list.issuedCount,1);
   assert.equal(list.directCount,0);
   const report = await admin('statistics',{day:'all'});
@@ -372,11 +386,11 @@ test('코드 소진 후 연속 개별 승인도 처음 자동 발급한 0000을 
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
 });
 
-test('코드 없는 입장도 시간 초과 후 재시작할 수 있고 차단 중에는 승인을 소모하지 않는다', async t => {
+test('자동 발급 판도 차단 중에는 승인을 소모하지 않고 해제 후 같은 코드로 재시작한다', async t => {
   const { admin, send, finish, db } = await setup(t);
-  await admin('directEntry', { enabled: true, confirmed: true });
+  await admin('directEntry', { enabled: true, autoCode: true, confirmed: true });
   const key = uuid();
-  const { visitNo: no } = await send('/api/start', { key, direct: true });
+  const { visitNo: no, code } = await send('/api/start', { key, direct: true });
   await admin('directEntry', { enabled: false });
   await finish(key, timeout);
   const { network } = db.prepare('SELECT network FROM game_visits WHERE visit_no=?').get(no);
@@ -387,15 +401,15 @@ test('코드 없는 입장도 시간 초과 후 재시작할 수 있고 차단 �
   await admin('block', { network, blocked: false });
   const child = await restart();
   assert.equal(child.status, 200);
-  assert.equal(child.code, undefined);
-  assert.equal((await admin('list')).issuedCount,0);
-  assert.equal((await admin('list',{filter:'direct'})).total,2);
+  assert.equal(child.code, code);
+  assert.equal((await admin('list')).issuedCount,1);
+  assert.equal((await admin('list',{query:code})).total,2);
 });
 
-test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 중 결과를 보존한다', async t => {
+test('시간제 자동 발급은 DB 시각으로 종료되고 수동 전환과 진행 중 결과를 보존한다', async t => {
   const { admin, db, send, finish } = await setup(t);
-  const startFree = key => send('/api/start', { key, direct: true });
-  const enable = minutes => admin('directEntry', { enabled: true, confirmed: true, minutes });
+  const startAuto = key => send('/api/start', { key, direct: true });
+  const enable = minutes => admin('directEntry', { enabled: true, autoCode: true, confirmed: true, minutes });
   for (const invalid of [1, -10, 90, null, '30']) assert.equal((await enable(invalid)).status, 400);
   assert.equal((await admin('directEntry', { enabled: true, minutes: 10 })).status, 400);
   for (const minutes of [10, 30, 60]) {
@@ -405,22 +419,22 @@ test('시간제 입장은 DB 시각으로 종료되고 수동 전환과 진행 �
     assert.equal((await admin('list')).directUntil, status.directUntil);
   }
   const key = uuid();
-  assert.equal((await startFree(key)).visitNo, 1);
+  assert.equal((await startAuto(key)).visitNo, 1);
   db.exec("UPDATE admission_timer SET ends_at=unixepoch('now')");
-  assert.equal((await startFree(uuid())).status, 428);
+  assert.equal((await startAuto(uuid())).status, 428);
   assert.equal((await admin('list')).directEntry, false);
   assert.equal((await finish(key, success)).visitNo, 1);
   assert.equal((await finish(key, success)).visitNo, 1);
   assert.equal((await admin('list')).stats.finished, 1);
   await enable(30);
   await admin('directEntry', { enabled: false });
-  assert.equal((await startFree(uuid())).status, 428);
+  assert.equal((await startAuto(uuid())).status, 428);
   await enable(10);
   assert.equal((await enable(0)).directUntil, null);
-  assert.equal((await startFree(uuid())).visitNo, 2);
+  assert.equal((await startAuto(uuid())).visitNo, 2);
 });
 
-test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 직접 입장을 구분한다', async t => {
+test('상세 통계는 수동·자동 코드의 발급일과 시작일을 한국 시각으로 나눈다', async t => {
   const { send, admin, db, issue, start, finish } = await setup(t);
   const stats = day => admin('statistics', { day });
   assert.equal((await send('/admin', { action: 'statistics' })).status, 401);
@@ -443,7 +457,7 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   await play(timeout);
   await play();
   await issue();
-  await admin('directEntry', { enabled: true, confirmed: true });
+  await admin('directEntry', { enabled: true, autoCode: true, confirmed: true });
   const key = uuid();
   await send('/api/start', { key, direct: true });
   await finish(key, { ...success, elapsedMs: 3500 });
@@ -454,10 +468,10 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   await play();
   const before = await stats('2020-01-01');
   assert.equal(before.plays.started, 0);
-  assert.deepEqual(before.codes, { issued: 5, used: 4, expired: 1 });
+  assert.deepEqual(before.codes, { issued: 6, used: 5, expired: 1 });
   const next = await stats('2020-01-02');
   assert.deepEqual(next.plays, { started: 5, finished: 4, cleared: 2, wrong: 1, timeout: 1,
-    pending: 1, direct: 1, due: 1,
+    pending: 1, direct: 0, due: 1,
     average: 3000, fastest: 2500, slowest: 3500 });
   assert.equal(next.codes.issued, 0);
   assert.deepEqual(next.dates, [{ day: '2020-01-02', n: 5 }]);
@@ -467,7 +481,7 @@ test('상세 통계는 시작일과 발급일을 한국 시각으로 나누고 �
   assert.equal(all.plays.pending, 2);
   assert.equal(all.plays.started, 6);
   assert.equal(all.dates.length, 2);
-  assert.equal(all.codes.issued, 6);
+  assert.equal(all.codes.issued, 7);
 });
 
 test('실제 출제 유형별 집계와 탈락 필터는 이전 기록과 재전송을 구분한다', async t => {
@@ -865,7 +879,7 @@ test('게임별 입장 순번은 한국 날짜별로 부여하며 미사용·실
     [[first.visit_no,2],[second.visit_no,1]]);
   db.exec("UPDATE game_visits SET visited_at=datetime(visited_at,'-1 day') WHERE visited_at IS NOT NULL");
   assert.equal((await start(unused.code)).dailyNo,1);
-  await admin('directEntry',{confirmed:true,enabled:true});
+  await admin('directEntry',{confirmed:true,enabled:true,autoCode:true});
   const direct={direct:true,key:uuid()};
   assert.equal((await send('/api/start',direct)).dailyNo,2);
   assert.equal((await send('/api/start',direct)).dailyNo,2);
@@ -907,10 +921,11 @@ test('입장 번호별 기기와 경로는 최초 입장 때만 기록하고 일
   const alert = (await admin('list')).alerts[0];
   assert.equal(alert.visit_no,retry.visitNo);
   assert.equal(alert.browser,'삼성 인터넷');
-  await admin('directEntry',{enabled:true,confirmed:true});
+  await admin('directEntry',{enabled:true,autoCode:true,confirmed:true});
   const direct = await enter({key:uuid(),direct:true,source:'https://example.test/private'},'Android 10; K; wv) Chrome/123 KAKAOTALK');
-  const noCode = await row(direct.visitNo);
-  assert.deepEqual([noCode.device,noCode.browser,noCode.entry_source],['Android','카카오톡',null]);
+  const issued = await row(direct.visitNo);
+  assert.equal(issued.code,direct.code);
+  assert.deepEqual([issued.device,issued.browser,issued.entry_source],['Android','카카오톡',null]);
   const game='runner';
   await admin('access',{game,enabled:true,confirmed:true});
   await admin('directEntry',{game,enabled:true,autoCode:true,confirmed:true});
@@ -987,7 +1002,7 @@ test('다시 하기는 게임별 기본 OFF이며 관리자 두 탭, 결과와 �
   assert.equal((await send('/api/session',{key})).replay,false);
 });
 
-test('신규 입장 네 조합에서 게임 주소와 관리자, 기존 판과 직접 입장을 분리한다', async t => {
+test('신규 입장 네 조합에서 게임 주소와 관리자, 기존 판과 자동 발급을 분리한다', async t => {
   const { admin, send, env, db, issue, start, finish } = await setup(t);
   const worker = (await import('../worker.mjs')).default;
   const page = path => worker.fetch(new Request(origin + path), env);

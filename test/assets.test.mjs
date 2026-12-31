@@ -21,6 +21,18 @@ test('캐릭터 찾기에서 사용하는 모든 그림과 HTML이 500KB 미만�
   assert.ok(bytes < 500_000, bytes + ' bytes');
 });
 
+test('관리자는 코드 자동 발급만 전환하고 접속과 다시 하기 설명을 각각 묶는다', () => {
+  const page = read('find/index.html').toString();
+  assert.doesNotMatch(page, /코드 없(?:이|는) 입장|id="entry-kind"|value="direct"|id="direct-count"/);
+  assert.match(page, /id="direct-entry"[^>]*>코드 자동 발급<\/button>/);
+  for (const id of ['access','replay']) {
+    const group = page.split('<div id="' + id + '"')[1].split('</div>')[0];
+    assert.ok(group.includes('aria-describedby="' + id + '-note"'));
+    assert.ok(group.includes('<small id="' + id + '-note"'));
+    for (const game of ['character','runner']) assert.ok(group.includes('id="' + game + '-' + id + '"'));
+  }
+});
+
 test('찾기 배경음악은 사용 시에만 읽고 배포 대상에 포함한다', () => {
   const audio=read('find/memory.mp3');
   assert.ok(audio.length>0 && audio.length<200_000);
