@@ -2,7 +2,7 @@
 
 ## 두 게임의 다음 작업
 
-- [x] [달리기 첫 1km 주자 교대와 시작 버튼 통합](todo_logs/todo_log_2026-12-31.md#달리기-첫-1km-주자-교대와-시작-버튼-통합)을 로컬에서 검증했다. 첫 1,000m에는 다섯 주자가 200m씩 한 번씩 달린다. 시작과 다시 하기 버튼 폭을 184px로 줄였다. 미배포.
+- [x] [달리기 첫 1km 주자 교대와 시작 버튼 통합](todo_logs/todo_log_2026-12-31.md#달리기-첫-1km-주자-교대와-시작-버튼-통합)을 [main에 푸시](todo_logs/todo_log_2026-12-31.md#달리기-주자-교대와-버튼-변경-푸시)했다. 68ce082의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163989890863)이 성공했다. 첫 1,000m에는 다섯 주자가 200m씩 한 번씩 달린다. 시작과 다시 하기 버튼 폭을 184px로 줄였다.
 - [ ] 실제 스마트폰에서 달리기 첫 1,000m에 다섯 캐릭터가 한 번씩 달리는지, 시작과 다시 하기 버튼이 세로·가로 화면에서 누르기 편한지 확인한다.
 
 - [링크 썸네일과 QR 공유 버튼을 main에 푸시](todo_logs/todo_log_2026-12-31.md#링크-썸네일과-qr-공유-버튼-푸시)했다. 4299d04의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163962516048)이 성공했다.
