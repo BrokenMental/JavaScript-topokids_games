@@ -8,6 +8,8 @@
 
 ## 두 게임의 다음 작업
 
+- [ ] **사전 검토 · 달리기 교대와 찾기 화면** — 스마트폰 검수에서 [접근성](https://github.com/BrokenMental/dev-root-base/blob/29a0c31ec88c0cc62e22c02c614a31eba300554a/dev-knowledge-base/production-tools.md#조작과-배포-참고-자료)과 [Easings](https://github.com/BrokenMental/dev-root-base/blob/29a0c31ec88c0cc62e22c02c614a31eba300554a/dev-knowledge-base/production-tools.md#화면-디자인과-입력-반응-참고-자료)를 참고한다. 첫 1km 교대 시 주자와 거리가 색 없이도 구분되는지, 전환 중 다시 하기 입력이 중복되지 않는지 본다. 캐릭터 찾기에서도 가로·세로 전환 후 선택 표시가 남는지 확인한다. [검토 기록](todo_logs/todo_log_2027-01-02.md#개발-도구-사전-검토-항목-추가)
+
 - [x] [달리기 첫 1km 주자 교대와 시작 버튼 통합](todo_logs/todo_log_2026-12-31.md#달리기-첫-1km-주자-교대와-시작-버튼-통합)을 [main에 푸시](todo_logs/todo_log_2026-12-31.md#달리기-주자-교대와-버튼-변경-푸시)했다. 68ce082의 [Workers Builds: game](https://github.com/BrokenMental/JavaScript-topokids_games/runs/163989890863)이 성공했다. 첫 1,000m에는 다섯 주자가 200m씩 한 번씩 달린다. 시작과 다시 하기 버튼 폭을 184px로 줄였다.
 - [ ] 실제 스마트폰에서 달리기 첫 1,000m에 다섯 캐릭터가 한 번씩 달리는지, 시작과 다시 하기 버튼이 세로·가로 화면에서 누르기 편한지 확인한다.
 
